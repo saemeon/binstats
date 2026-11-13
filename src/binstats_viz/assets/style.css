@@ -1,0 +1,64 @@
+body { margin: 0; background: #fff; color: #222; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; }
+.page { display: flex; min-height: 100vh; }
+.sidebar { width: 280px; flex-shrink: 0; padding: 16px; border-right: 1px solid #e5e5e5; background: #fafafa; }
+.sidebar h3 { margin: 20px 0 8px; }
+.sidebar h3:first-child { margin-top: 0; }
+.main { flex-grow: 1; padding: 16px 24px; min-width: 0; }
+
+/* filter sections */
+.facet { border-bottom: 1px solid #e5e5e5; padding: 10px 0; }
+.facet summary { font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+.facet summary::after { content: "−"; color: #888; }
+.facet:not([open]) summary::after { content: "+"; }
+.facet summary::-webkit-details-marker { display: none; }
+.options { margin-top: 6px; }
+.options label { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; }
+.option { display: flex; justify-content: space-between; flex-grow: 1; }
+.option .count { color: #888; font-variant-numeric: tabular-nums; }
+.option.empty { color: #bbb; }
+.facet-links { margin-top: 4px; }
+.facet input[type=number] { width: 100%; margin-top: 6px; padding: 4px; box-sizing: border-box; }
+.note { color: #888; font-size: 12px; }
+
+/* view controls and active filters */
+.control { margin-bottom: 10px; }
+.control input[type=number] { width: 100%; padding: 4px; box-sizing: border-box; }
+.control > label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+.chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; min-height: 30px; }
+.chip-list { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip { border: 1px solid #c9c9c9; background: #f1f1f1; border-radius: 16px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.chip:hover { background: #e4e4e4; }
+.chip .x { margin-left: 8px; color: #666; }
+.link { background: none; border: none; color: #2563eb; cursor: pointer; padding: 0 8px 0 0; font-size: 13px; }
+.link:hover { text-decoration: underline; }
+.options .dash-options-list-option-text { flex-grow: 1; }
+.option .count { margin-left: 12px; }
+
+/* pages */
+.nav { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid #e5e5e5; }
+.nav a { color: #2563eb; text-decoration: none; }
+.nav a.current { color: #222; font-weight: 600; }
+
+/* cards: one composed series each */
+.card { background: #fff; border: 1px solid #e5e5e5; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.card-actions { margin-top: 6px; }
+.series-button { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #e5e5e5; border-radius: 6px; padding: 6px 10px; margin: 4px 0; cursor: pointer; font-size: 13px; }
+.series-button:hover { border-color: #2563eb; }
+/* the drawer: a card's configuration, beside the page */
+.drawer { position: fixed; top: 0; right: 0; width: 360px; height: 100vh; overflow-y: auto; background: #fafafa; border-left: 1px solid #ddd; box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08); padding: 16px; box-sizing: border-box; z-index: 10; }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+
+/* the cockpit: a slim sidebar, charts in frames with a gear, one settings panel */
+.sidebar.slim { width: 230px; }
+.frame { border: 1px solid #e5e5e5; border-radius: 6px; margin: 0 0 12px; padding: 4px 8px 8px; }
+.frame-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #666; padding: 2px 0 4px; }
+.gear { background: none; border: none; font-size: 16px; cursor: pointer; color: #666; padding: 0 2px; }
+.gear:hover { color: #2563eb; }
+.drawer.docked { position: sticky; top: 0; flex-shrink: 0; box-shadow: none; z-index: auto; }
+
+/* the save panel under each chart */
+.save { margin: 0 0 12px 0; font-size: 13px; }
+.save summary { display: inline; }
+.save-panel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; }
+.save-field { width: 180px; font-size: 13px; padding: 2px 6px; border: 1px solid #ddd; border-radius: 4px; }
+.save-choice { width: 150px; font-size: 13px; }
