@@ -35,7 +35,8 @@ Homepage = "https://github.com/saemeon/binstats"
 Repository = "https://github.com/saemeon/binstats"
 
 [dependency-groups]
-test = ["pytest", "pytest-cov", "scipy", "pyarrow"]
+# dash-cockpit: the conformance check of the cockpit backend (binstats_viz.backend)
+test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit"]
 doc = [
     "mkdocs",
     "mkdocs-material",
@@ -50,6 +51,9 @@ dev = [
     { include-group = "test" },
     { include-group = "doc" },
 ]
+
+[tool.uv.sources]
+dash-cockpit = { path = "../dash-cockpit", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0", "setuptools-scm>=8.0"]
