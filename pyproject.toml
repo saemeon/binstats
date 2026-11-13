@@ -35,8 +35,9 @@ Homepage = "https://github.com/saemeon/binstats"
 Repository = "https://github.com/saemeon/binstats"
 
 [dependency-groups]
-# dash-cockpit: the conformance check of the cockpit backend (binstats_viz.backend)
-test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit"]
+# dash-cockpit: the conformance check of the cockpit backend (binstats_viz.backend), and
+# with its extra report the demo's Word report (examples/viz_demo/report.py)
+test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit[report]"]
 doc = [
     "mkdocs",
     "mkdocs-material",
@@ -54,6 +55,7 @@ dev = [
 
 [tool.uv.sources]
 dash-cockpit = { path = "../dash-cockpit", editable = true }
+dash-reportbuilder = { path = "../dash-reportbuilder", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0", "setuptools-scm>=8.0"]

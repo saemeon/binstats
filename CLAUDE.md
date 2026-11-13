@@ -5,7 +5,7 @@ Two packages in `src/`: `binstats` (statistics on binned distributions) and
 design and its reasons), `docs/histogram_api.md` (why functions, not methods),
 `docs/binstats_viz_composition.md` (how the viewer composes series). Examples:
 `examples/binstats/` (mkdocs-gallery), `examples/viz_demo/` (the viewer on synthetic
-pages). Benchmarks: `benchmarks/operations.py`.
+pages; `cockpit.py` two pages in dash-cockpit, `report.py` their Word report, headless). Benchmarks: `benchmarks/operations.py`.
 
 ## Environment
 
