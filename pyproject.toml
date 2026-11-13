@@ -1,0 +1,128 @@
+[project]
+name = "binstats"
+dynamic = ["version"]
+description = "Statistics and interactive views of binned distributions"
+keywords = []
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Simon Niederberger", email = "s.niederberger@hotmail.com" },
+]
+maintainers = [
+    { name = "Simon Niederberger", email = "s.niederberger@hotmail.com" },
+]
+requires-python = ">=3.11"
+# pandas 3 changes row order and dtypes the tests rely on: 2.x until checked
+dependencies = ["numpy", "pandas>=2.2,<3", "polars", "narwhals"]
+
+[project.optional-dependencies]
+# binstats_viz, the Dash viewer
+viz = ["dash", "plotly", "matplotlib"]
+# PySpark frames as input; the code runs on Spark 3
+spark = ["pyspark==3.5.4"]
+# binstats.charts and the tables of binstats.prep_*_plot (imported there only)
+charts = ["matplotlib"]
+
+[project.urls]
+Homepage = "https://github.com/saemeon/binstats"
+Repository = "https://github.com/saemeon/binstats"
+
+[dependency-groups]
+test = ["pytest", "pytest-cov", "scipy", "pyarrow"]
+doc = [
+    "mkdocs",
+    "mkdocs-material",
+    "mkdocstrings[python]",
+    "mike",
+    "mkdocs-gallery",
+]
+dev = [
+    "ruff",
+    "prek",
+    "ty",
+    { include-group = "test" },
+    { include-group = "doc" },
+]
+
+[build-system]
+requires = ["setuptools>=61.0", "setuptools-scm>=8.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools_scm]
+version_scheme = "post-release"
+local_scheme = "no-local-version"
+# a repository without commits has no version to read yet
+fallback_version = "0.1.0"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+binstats = ["py.typed"]
+binstats_viz = ["assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib --cov=src --cov-report=term-missing"
+norecursedirs = '.*'
+filterwarnings = [
+    "ignore::FutureWarning",
+    "ignore::pytest.PytestDeprecationWarning",
+    "ignore::DeprecationWarning",
+]
+
+[tool.ty.src]
+include = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+src = ["src"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "W",   # pycodestyle
+    "F",   # pyflakes
+    "N",   # naming according to PEP8
+    "D",   # pydocstyle
+    "PD",  # pandas linter
+    "NPY", # numpy linter
+    "I",   # import formatting
+    "UP",  # python version/upgrade checks
+    "ANN", # type annotations
+]
+ignore = [
+    "E501",   # line length is left to the formatter
+    "D100",   # modules often have no docstring
+    "D104",   # packages typically have no docstring
+    "D107",   # docstrings at the class, not the __init__ level
+    "N812",   # allow importing lowercase as non-lowercase
+    "ANN401", # allow Any as a type hint
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = [
+    "F403", # allow *-imports in __init__.py files
+    "F401", # ignore unused imports in __init__.py files
+]
+# tests, examples and benchmarks hold no re-usable code: no type hints enforced
+"tests/**/*.py" = ["ANN", "D103"]
+"benchmarks/**/*.py" = ["ANN"]
+# the first docstring line is the mkdocs example header: no period needed
+"examples/**/*.py" = ["D400"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["binstats", "binstats_viz"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = true

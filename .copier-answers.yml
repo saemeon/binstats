@@ -1,0 +1,15 @@
+# Written by copier, committed with the package: it is what `copier update`
+# reads to know which template, which version, and which answers. Edit the
+# answers here and run `copier update` rather than re-rendering by hand.
+_commit: 0b90b7c
+_src_path: /Users/simonniederberger/Git/pytemplate
+author_email: s.niederberger@hotmail.com
+author_name: Simon Niederberger
+description: Statistics and interactive views of binned distributions
+github_user: saemeon
+keywords: ''
+license: MIT
+module_name: binstats
+package_name: binstats
+python_min: '3.11'
+use_docs: true
