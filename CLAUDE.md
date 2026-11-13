@@ -114,7 +114,8 @@ does (tested). Layers, each using only those before it:
   `cockpit-docked`), `callbacks` (wiring only: one store of values per page), `app.build`;
 - `backend`: a page as a backend of dash-cockpit (`~/Git/dash-cockpit`), plain mappings,
   importing nothing of it: the page one group (its controls, a checklist per facet,
-  actions), each slot a view drawn by a tile, write-backs through `on_event`; a tile
+  actions; in sections), each slot a view drawn by a tile that may own its chart's
+  `CHART_OWN` keys (`ownable`), write-backs through `on_event`; a tile
   draws what the own app draws for the same values (tested). dash-cockpit is a test-only
   dependency (`check_backend`); the own app does not use it. What fits and what not:
   `docs/cockpit_fit.md`; example `examples/viz_demo/cockpit.py`.

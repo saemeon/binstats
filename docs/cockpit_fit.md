@@ -15,7 +15,8 @@ example `examples/viz_demo/cockpit.py`.
 | a slot (map, chart, distribution, flows, weights, data) | a view; a tile draws it |
 | the slot's menu of views, `view:<slot>` | a control of the tile |
 | a view's own controls, `<slot>.<view>.<key>` | controls of the tile, same keys |
-| a chart's own settings, `plot:<slot>:…` with "Own: …" | dropped: the cockpit's generic "Own" lets a tile set any key of its group |
+| a chart's own settings, `plot:<slot>:…` with "Own: …" | the cockpit's "Own", limited to the same keys: each view's `ownable` is its slot's `controls.CHART_OWN` |
+| the sidebar's sections (series, view, filters) | the controls' `section`: `Series <n>`, `View`, `Period`, `Bins`, `Filters`, one collapsible section each |
 | the page memo | one memo per page inside the backend (its keys already hold the selection and the series) |
 | the store and its link (`?s=`, sparse) | node values; the cockpit's link (pinned by default, sparse as an option) |
 
@@ -30,7 +31,7 @@ The five write-backs:
    `on_event`.
 3. Add a series, Duplicate series i: actions; `on_event` returns the keys of
    `controls.compose`.
-4. "Own: …": the cockpit's own, no hook.
+4. "Own: …": the cockpit's own, no hook, for the keys of the view's `ownable`.
 5. The number of a statistic's handles: `on_event` of a `change` returns its slider
    respread (`state.spread_handles`).
 
@@ -47,29 +48,39 @@ The five write-backs:
   (a series' moving mean) redraws the tiles that use it; a click on the map selects the
   region for every tile and the navbar's checklist follows; Add series adds a line; a
   sparse link reproduces every tile.
+- In the browser after the fixes below: the navbar scrolls to "Add series" (in View) and
+  the click adds a series; the sections fold; a fan tile's settings offer "Own" for its
+  four keys only, in the sections View and Period; the copied pinned link (compressed,
+  about 2,100 characters) opens the same page with the same figures, and the other page
+  draws too.
+
+## Solved in dash-cockpit since the spike
+
+- **The navbar scrolls** (it was `overflow: visible`): the controls below the window,
+  "Add series" among them, can be reached.
+- **"Own" offers only what a tile may own**: `View.ownable`, honoured by the settings
+  drawer and by write-back. The backend gives each slot its `CHART_OWN` keys present in
+  the group: the chart four or five switches (by, sa, period, ref, min_count; sa only on a
+  page with seasonal adjustment), the distribution three, the map three or four, the
+  others none. A key a tile may not own is written into the group.
+- **Sections are drawn**: the controls of a group (navbar) and of the settings drawer
+  are grouped by `section`, one collapsible section each, in first-seen order; a section
+  whose controls are all hidden is hidden. The amounts page: Series 1–4, View, Period,
+  Bins, Filters (Series 1 open).
+- **Pinned links are compressed** when that is shorter (zlib, prefix `z.`): the example's
+  two pages pin to 2,040 characters (16,518 plain; 351 sparse), within the limit of
+  16,000 (tested). A link still over the limit is refused with a note, never written
+  sparse instead.
+- **The set-up is lazy**: `dash_cockpit.Lazy(page.name, partial(backend, page),
+  page.title)`; the backend (and its histogram) is made once, on the first visit of its
+  page. Copying a pinned link makes every page's backend (a pinned link needs every
+  control).
 
 ## What does not fit (yet)
 
-- **The navbar does not scroll.** A page's group has about 160 controls (four series,
-  each statistic's parameters); about 30 are shown (a series' controls only while it is
-  shown, `when` added by the backend), but they are longer than the window, and the
-  navbar's overflow is visible: the controls below the window cannot be reached
-  (dash-cockpit).
-- **"Own" offers every inherited key.** A tile's settings list about 150 switches; the
-  own app offered a chart five (`controls.CHART_OWN`). The cockpit has no way for a view
-  to say which group keys a tile may own.
-- **Sections are not drawn.** The controls' `section` (`card:<i>`, `filters`, `page`)
-  is a hint the shell ignores: one flat list, where the own app has a panel per series.
-- **Pinned links are long.** A page pins every key of its group (about 160 values and
-  each facet's checked values): one page with five tiles gives a link of about 8,500
-  characters; two pages 16,500, over dash-cockpit's limit of 16,000, so the link is
-  refused ("link too long"). A sparse link of the same state has 1,700.
 - **Facet counts stay in the own app.** The cockpit's options are static; the weights
   under the other filters (`update_facets`) and the chips of the active filters are not
   drawn.
-- **The set-up is not lazy.** The controls depend on the histogram (its periods, the
-  views it supports), so `backend(page)` loads it (lazily scanned) and checks it when the
-  app is built, not on the first visit of the page.
 - **Threads.** The backend computes one tile at a time (a lock): plotly builds figures
   with state that is not thread-safe. Run the app with `threaded=False` or accept the
   serialisation.
@@ -77,3 +88,4 @@ The five write-backs:
   own app's store does.
 - A failing view is a note "could not be computed" (the cockpit's), where the own app
   draws the error's type in the figure.
+- A backend that fails to load draws a note on its page; its tiles say "Not available".
