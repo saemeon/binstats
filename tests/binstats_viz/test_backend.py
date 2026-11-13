@@ -17,8 +17,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "viz_d
 
 import pages  # noqa: E402
 from dash_cockpit.core import as_backend, check_backend  # noqa: E402
+from dash_cockpit.core.controls import sections  # noqa: E402
 from dash_cockpit.core.saved import decode_link, encode_link  # noqa: E402
-from dash_cockpit.core.state import handle_event, index, resolve, run_node, set_values  # noqa: E402
+from dash_cockpit.core.state import (  # noqa: E402
+    handle_event,
+    index,
+    inherited,
+    resolve,
+    run_node,
+    set_values,
+    write,
+)
 
 from binstats_viz import build, controls, data, keys, state, steps, views  # noqa: E402
 from binstats_viz.backend import GROUP, backend, facet_key  # noqa: E402
@@ -44,6 +53,29 @@ def test_the_backend_imports_no_cockpit_and_no_dash():
     code = "import sys; import binstats_viz.backend; print('dash' in sys.modules, 'dash_cockpit' in sys.modules)"
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert result.stdout.strip().splitlines()[-1] == "False False"
+
+
+def test_a_tile_may_own_what_its_chart_owns_in_the_own_app(backends):
+    found = backends[PAGE.name]
+    assert {slot: view.ownable for slot, view in found.views.items()} == {
+        "chart": ("by", "period", "ref", "min_count"), "distribution": ("by", "period", "min_count"), "map": ("period", "ref", "min_count"),
+        "weights": (), "data": (),
+    }  # fmt: skip
+    assert [c.key for c in inherited(_state("chart"), TILE, backends)] == ["by", "period", "ref", "min_count"]
+    # a key the tile may not own is written into the group
+    after, _ = write(set_values(_state("chart"), TILE, {keys.card(0, "stat"): ["mean"]}), TILE, {keys.card(0, "stat"): ["median"]}, backends)
+    assert index(after)[GROUP_ID]["values"][keys.card(0, "stat")] == ["median"]
+
+
+def test_the_group_controls_are_in_the_own_apps_sections(backends):
+    controls = backends[PAGE.name].groups[GROUP].controls
+    found = {name: [c.key for c in members] for name, members in sections(controls)}
+    assert list(found) == ["Series 1", "Series 2", "Series 3", "Series 4", "View", "Period", "Bins", "Filters"]
+    assert all(k.startswith(keys.card(0, "")) or k == "duplicate:0" for k in found["Series 1"])
+    assert {"by", "add"} <= set(found["View"]) and found["Period"] == ["period", "ref"] and "clear" in found["Filters"]
+    assert "duplicate:1" in found["Series 2"] and all(c.section for c in controls)
+    # a tile's own controls have no section: drawn as they are
+    assert {c.section for c in backends[PAGE.name].views["chart"].controls} == {""}
 
 
 def _state(slot: str, group: dict | None = None, tile: dict | None = None) -> dict:
