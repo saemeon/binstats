@@ -18,7 +18,9 @@ Statistics and interactive views of binned distributions. Two packages:
 - **`binstats_viz`**: a Dash app of views of any binstats histogram. Describe each page
   (`Page`: the histogram, facets, presets, a `Distribution` or `Contributions`, optionally
   a map) and call `build(pages, title)`. The design:
-  [docs/binstats_viz_composition.md](docs/binstats_viz_composition.md).
+  [docs/binstats_viz_composition.md](docs/binstats_viz_composition.md). A page is also a
+  backend of a dash-cockpit (`binstats_viz.backend.backend(page)`, plain mappings):
+  [docs/cockpit_fit.md](docs/cockpit_fit.md).
 
 ## Installation
 
@@ -83,6 +85,7 @@ A demo with four synthetic pages (a map, flows, contributions, a cross-section):
 
 ```bash
 uv run python examples/viz_demo/app.py            # http://127.0.0.1:8050
+uv run python examples/viz_demo/cockpit.py        # two pages in a dash-cockpit (test group)
 ```
 
 Importing `binstats` or `binstats_viz` does not import Dash; `binstats_viz.build` does.

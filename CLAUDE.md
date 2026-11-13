@@ -16,6 +16,8 @@ pages). Benchmarks: `benchmarks/operations.py`.
 - pandas is pinned below 3 (pandas 3 changes results the tests check).
 - Spark tests start a local session (fixture `spark` in `tests/binstats/conftest.py`)
   and are skipped without Java; run them with `PYSPARK_PYTHON=.venv/bin/python`.
+- dash-cockpit is a test-only dependency from `../dash-cockpit` (editable,
+  `[tool.uv.sources]`): the backend's tests skip without it.
 
 ## Validating a change — always
 
@@ -109,7 +111,13 @@ does (tested). Layers, each using only those before it:
   chart a `View` in a slot, offered by what the page and histogram support, `facts`),
   `controls` (what can be set, as data: `spec.Control`, groups, coercion, the link);
 - `layout` (how a kind of control looks, where sections go: `sidebar`, `cockpit`,
-  `cockpit-docked`), `callbacks` (wiring only: one store of values per page), `app.build`.
+  `cockpit-docked`), `callbacks` (wiring only: one store of values per page), `app.build`;
+- `backend`: a page as a backend of dash-cockpit (`~/Git/dash-cockpit`), plain mappings,
+  importing nothing of it: the page one group (its controls, a checklist per facet,
+  actions), each slot a view drawn by a tile, write-backs through `on_event`; a tile
+  draws what the own app draws for the same values (tested). dash-cockpit is a test-only
+  dependency (`check_backend`); the own app does not use it. What fits and what not:
+  `docs/cockpit_fit.md`; example `examples/viz_demo/cockpit.py`.
 
 Four concerns stay apart: computing (statistics, steps, compute: no UI), configuring
 (controls), placing (the arrangement), drawing a control (components). What a project
