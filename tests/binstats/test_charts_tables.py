@@ -1,0 +1,442 @@
+"""The bridge from histograms to binstats.charts: binstats.prep_<kind>_plot.
+
+``tests/charts`` tests the charts themselves; these test the tables a histogram gives.
+"""
+
+import inspect
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import binstats
+from binstats import (
+    charts,
+    prep_fan_plot,
+    prep_heatmap_plot,
+    prep_ridge_plot,
+    prep_shares_plot,
+)
+from binstats.charts import (
+    plot_fan,
+    plot_heatmap,
+    plot_ridge,
+    plot_shares,
+)
+from binstats.charts._common import check_coords
+
+from .conftest import ZERO_TOL
+
+
+def test_binstats_imports_charts_only_inside_its_functions():
+    """Binstats loads without binstats.charts; binstats/plot.py imports it late."""
+    import ast  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    import binstats  # noqa: PLC0415
+
+    tree = ast.parse((Path(binstats.__file__).parent / "plot.py").read_text())
+    top = {n.module for n in tree.body if isinstance(n, ast.ImportFrom) and n.module}
+    assert not any("charts" in m for m in top)
+
+
+def _hist(d):
+    """Turn a dist-frame fixture into a histogram with the value axis ``x``."""
+    return d.rename(
+        columns={"time": "date", "lo": "x_lo", "hi": "x_hi", "weight": "count"}
+    )
+
+
+def _prep_fan(d, *args, **kwargs):
+    return prep_fan_plot(_hist(d), "x", *args, **kwargs)
+
+
+def _prep_shares(d, *args, **kwargs):
+    return prep_shares_plot(_hist(d), "x", *args, group="group", **kwargs)
+
+
+def _prep_heatmap(d, *args, **kwargs):
+    return prep_heatmap_plot(_hist(d), "x", *args, **kwargs)
+
+
+def _prep_ridge(d, *args, **kwargs):
+    return prep_ridge_plot(_hist(d), "x", *args, group="group", **kwargs)
+
+
+# the zero bin [-ZERO_TOL, ZERO_TOL) holds the pivot 0: it is the pivot bin
+LIKERT = [-np.inf, -0.1, -0.05, -ZERO_TOL, ZERO_TOL, 0.05, 0.1, np.inf]
+
+
+def is_zero(c):
+    return (c["bin_lo"] == -ZERO_TOL) & (c["bin_hi"] == ZERO_TOL)
+
+
+def one(d):
+    return d[d["group"] == "a"]
+
+
+def test_fan(binned):
+    c = _prep_fan(binned, quantiles="quartiles")
+    assert set(c["label"]) == {"25-75%", "median"}
+    band = c[c["label"] == "25-75%"]
+    assert (band["dist"] >= 0).all()
+    plot_fan(c)
+
+
+def test_stacked_self_adds_to_one(binned):
+    c = _prep_shares(one(binned), LIKERT)
+    tops = c.groupby("x")["dist"].sum()
+    assert np.allclose(tops, 1.0)
+    plot_shares(c)
+
+
+def test_stacked_base_shares(binned):
+    c = _prep_shares(one(binned), LIKERT, normalize="base")
+    tops = c.groupby("x")["dist"].sum().sort_index()
+    # attrition: the stacks reach 1 in January, less after
+    assert tops.iloc[0] == pytest.approx(1.0)
+    assert (tops.iloc[1:] < 1).all()
+    plot_shares(c)
+
+
+def test_areas_and_steps_take_one_group(binned):
+    c = _prep_shares(binned, LIKERT)
+    for kind in ("area", "step"):
+        with pytest.raises(ValueError, match="one group"):
+            plot_shares(c, kind=kind)
+    plot_shares(c, kind="bar")
+
+
+@pytest.mark.parametrize("kind", ["area", "step", "bar"])
+def test_every_kind_draws_both_stackings(binned, kind):
+    for pivot in (None, 0.0):
+        fig = plot_shares(_prep_shares(one(binned), LIKERT, pivot=pivot), kind=kind)
+        assert fig.axes[0].has_data()
+
+
+def test_diverging_zero_bin_first_above_axis(binned):
+    c = _prep_shares(binned, LIKERT, pivot=0.0)
+    zero = c[is_zero(c)]
+    assert (zero["floor"] == 0).all() and (zero["dist"] >= 0).all()
+    assert (c[c["bin_hi"] <= -ZERO_TOL]["dist"] <= 0).all()
+    # nearest the axis first: [-5%, -tol) starts at the axis, the tail furthest out
+    near = c[(c["bin_lo"] == -0.05) & (c["bin_hi"] == -ZERO_TOL)]
+    assert (near["floor"] == 0).all()
+    # each bar adds up to 100% in absolute size
+    assert np.allclose(
+        c.groupby(["x", "group"])["dist"].apply(lambda v: v.abs().sum()), 1.0
+    )
+    plot_shares(c, kind="bar")
+
+
+def test_diverging_straddling_bin_is_the_pivot_bin(binned):
+    c = _prep_shares(one(binned), [-np.inf, -0.05, 0.05, np.inf], pivot=0.0)
+    mid = c[(c["bin_lo"] == -0.05) & (c["bin_hi"] == 0.05)]
+    assert (mid["floor"] == 0).all() and (mid["dist"] > 0).all()
+    with pytest.raises(ValueError, match="within the edges"):
+        _prep_shares(binned, [0.01, 0.05, np.inf], pivot=0.0)
+
+
+def test_heatmap(binned):
+    e = np.round(np.linspace(-0.1, 0.1, 21), 6)
+    e = np.sort(np.concatenate([e[e != 0], [-ZERO_TOL, ZERO_TOL]]))
+    c = _prep_heatmap(one(binned), e)
+    assert np.allclose(
+        c["z"] * (c["bin_hi"] - c["bin_lo"]), _prep_shares(one(binned), e)["dist"]
+    )
+    plot_heatmap(c)
+
+
+def test_ridge_defaults(binned):
+    grid = np.round(np.linspace(-0.1, 0.1, 81), 6)
+    c = _prep_ridge(binned, grid, smooth=0.005)
+    assert (c["dist"] >= 0).all()
+    newest = c["row"].max()
+    assert (c.loc[c["row"] == newest, "floor"] == 0).all()
+    plot_ridge(c)
+
+
+def test_ridge_drop_leaves_bins_out_of_the_curves(binned):
+    grid = np.round(np.linspace(-0.1, 0.1, 81), 6)
+    zero = (-ZERO_TOL, ZERO_TOL)
+    dropped = _prep_ridge(binned, grid, drop=[zero])
+    kept = _prep_ridge(binned, grid)
+    at0 = kept["x"].abs() < ZERO_TOL
+    # the zero bin is out of the curves, so they are lower there
+    assert dropped.loc[at0, "dist"].max() < kept.loc[at0, "dist"].max()
+    assert "bin_lo" not in dropped.columns
+    plot_ridge(dropped)
+
+
+def test_ridge_drop_must_fit_bins(binned):
+    grid = np.round(np.linspace(-0.1, 0.1, 81), 6)
+    with pytest.raises(ValueError, match="reach across"):
+        _prep_ridge(binned, grid, drop=[(-0.001, 0.0005)])
+
+
+def test_ridge_grid_into_open_tail_raises(binned):
+    with pytest.raises(ValueError, match="open tail"):
+        _prep_ridge(binned, np.linspace(-0.5, 0.5, 11))
+
+
+def test_check_coords_rejects_inconsistent(binned):
+    c = _prep_fan(binned)
+    c.loc[0, "value"] += 1
+    with pytest.raises(ValueError, match="floor \\+ dist"):
+        check_coords(c)
+
+
+def test_diverging_pivot_side_negative(binned):
+    c = _prep_shares(binned, LIKERT, pivot_side="negative", pivot=0.0)
+    zero = c[is_zero(c)]
+    assert (zero["floor"] == 0).all() and (zero["dist"] <= 0).all()
+    # the next bin down starts where the zero bin ends
+    near = c[(c["bin_lo"] == -0.05) & (c["bin_hi"] == -ZERO_TOL)]
+    near = near.set_index(["x", "group"])
+    assert np.allclose(near["floor"], zero.set_index(["x", "group"])["value"])
+    plot_shares(c, kind="bar")
+
+
+def test_diverging_pivot_side_center(binned):
+    c = _prep_shares(binned, LIKERT, pivot_side="center", normalize="base", pivot=0.0)
+    zero = c[is_zero(c)].set_index(["x", "group"])
+    assert np.allclose(zero["floor"], -zero["value"])  # symmetric about the axis
+    above = c[(c["bin_lo"] == ZERO_TOL) & (c["bin_hi"] == 0.05)]
+    above = above.set_index(["x", "group"])
+    below = c[(c["bin_lo"] == -0.05) & (c["bin_hi"] == -ZERO_TOL)]
+    below = below.set_index(["x", "group"])
+    assert np.allclose(above["floor"], zero["value"])
+    assert np.allclose(below["floor"], zero["floor"])
+    plot_shares(c, kind="bar")
+
+
+def test_shares_x_is_the_period_start(binned):
+    c = _prep_shares(one(binned), LIKERT, pivot=0.0)
+    assert set(c["x"]) == set(one(binned)["time"])
+    # two groups side by side within the period, the first at its start
+    g = _prep_shares(binned, LIKERT, pivot=0.0)
+    first, second = g[g["sub"] == 0], g[g["sub"] == 1]
+    assert set(first["x"]) == set(binned["time"])
+    assert (second["x"].to_numpy() > first["x"].to_numpy()).all()
+    assert (second["x"].dt.month.to_numpy() == first["x"].dt.month.to_numpy()).all()
+
+
+def test_base_is_first_of_year_whatever_the_day(binned):
+    shifted = binned.assign(time=binned["time"] + pd.Timedelta(days=14))
+    a = _prep_shares(one(binned), LIKERT, normalize="base")["dist"].to_numpy()
+    b = _prep_shares(one(shifted), LIKERT, normalize="base")["dist"].to_numpy()
+    assert np.allclose(a, b)
+
+
+def _cbar_axes(fig):
+    return fig.axes[1:]
+
+
+@pytest.mark.parametrize(
+    ("ends", "extend"), [("auto", "both"), ("open", "both"), ("closed", "neither")]
+)
+def test_stacked_colorbar_ends(binned, ends, extend):
+    c = _prep_shares(one(binned), LIKERT)
+    ax = plot_shares(c, legend="colorbar", colorbar_ends=ends).axes[0]
+    (cax,) = _cbar_axes(ax.figure)
+    assert cax._colorbar.extend == extend
+    assert ax.get_legend() is None
+
+
+def test_stacked_colorbar_auto_closed_for_finite_edges(binned):
+    c = _prep_shares(one(binned), [-0.2, -0.05, 0.05, 0.2])
+    (cax,) = _cbar_axes(plot_shares(c, legend="colorbar"))
+    assert cax._colorbar.extend == "neither"
+    labels = [t.get_text() for t in cax.get_yticklabels()]
+    assert labels == ["-20%", "-5%", "5%", "20%"]
+
+
+def test_diverging_colorbar(binned):
+    ax = plot_shares(
+        _prep_shares(binned, LIKERT, pivot=0.0), legend="colorbar", kind="bar"
+    ).axes[0]
+    (cax,) = _cbar_axes(ax.figure)
+    assert cax._colorbar.extend == "both"
+    assert ax.get_legend() is None
+    labels = [t.get_text() for t in cax.get_yticklabels()]
+    assert labels == ["-10%", "-5%", "-0.01%", "0.01%", "5%", "10%"]
+
+
+def test_heatmap_colorbar_open_when_capped(binned):
+    c = _prep_heatmap(one(binned), [-0.2, -0.1, -ZERO_TOL, ZERO_TOL, 0.1, 0.2])
+    capped = _prep_heatmap(
+        one(binned), [-0.2, -0.1, -ZERO_TOL, ZERO_TOL, 0.1, 0.2], vmax=c["z"].max() / 2
+    )
+    (cax,) = _cbar_axes(plot_heatmap(capped))
+    assert cax._colorbar.extend == "max"
+    (cax,) = _cbar_axes(plot_heatmap(c))
+    assert cax._colorbar.extend == "neither"
+
+
+def test_ridge_shade_front_row_darkest(binned):
+    grid = np.round(np.linspace(-0.1, 0.1, 81), 6)
+    ax = plot_ridge(
+        _prep_ridge(binned[binned["group"] == "a"], grid), fill="shade"
+    ).axes[0]
+    fills = sorted(ax.collections, key=lambda p: p.get_paths()[0].vertices[:, 1].min())
+    grey = [p.get_facecolor()[0][0] for p in fills]  # red channel, bottom row first
+    assert grey[0] == 0.0
+    assert grey == sorted(grey)
+
+
+def test_fan_caps_a_quantile_in_an_open_tail():
+    # 30% of the mass beyond the last finite edge: the 90% quantile is in the tail
+    d = pd.DataFrame(
+        {
+            "time": pd.Timestamp("2024-01-01"),
+            "group": "all",
+            "lo": [-np.inf, -0.1, 0.0, 0.1],
+            "hi": [-0.1, 0.0, 0.1, np.inf],
+            "weight": [0.0, 35.0, 35.0, 30.0],
+        }
+    )
+    with pytest.warns(UserWarning, match="open tail"):
+        c = _prep_fan(d, quantiles="deciles")
+    band = c[c["label"].str.startswith("10-90%")]
+    assert band["value"].iloc[0] == pytest.approx(0.1)  # the last finite edge
+    assert np.isfinite(band["floor"]).all()
+    plot_fan(c)
+
+
+def test_fan_leaves_an_empty_period_empty():
+    d = pd.DataFrame(
+        {
+            "time": pd.to_datetime(["2024-01-01", "2024-02-01"]).repeat(2),
+            "group": "all",
+            "lo": [0.0, 1.0] * 2,
+            "hi": [1.0, 2.0] * 2,
+            "weight": [1.0, 1.0, 0.0, 0.0],
+        }
+    )
+    c = _prep_fan(d, quantiles="quartiles")
+    feb = c[c["x"] == pd.Timestamp("2024-02-01")]
+    assert feb["value"].isna().all()
+
+
+def test_ridge_rejects_bad_direction(binned):
+    grid = np.linspace(-0.05, 0.05, 11)
+    with pytest.raises(KeyError, match="sideways"):
+        _prep_ridge(binned, grid, direction="sideways")
+
+
+def test_stacked_rejects_colliding_labels_and_short_colours(binned):
+    grid = LIKERT
+    with pytest.raises(ValueError, match="same label"):
+        _prep_shares(one(binned), grid, label_fmt=lambda lo, hi: "x")
+    with pytest.raises(ValueError, match="one colour per bin"):
+        _prep_shares(one(binned), grid, colors=["red"])
+
+
+@pytest.fixture
+def by_amount():
+    """Return a histogram over a amount axis and growth, no time axis."""
+    rng = np.random.default_rng(1)
+    amount = [-np.inf, 3000.0, 6000.0, np.inf]
+    growth = np.round(np.linspace(-0.1, 0.1, 41), 6)
+    rows = [
+        {"amount_lo": lo, "amount_hi": hi, "x_lo": a, "x_hi": b, "count": int(c)}
+        for lo, hi in zip(amount[:-1], amount[1:], strict=True)
+        for a, b, c in zip(
+            growth[:-1], growth[1:], rng.integers(1, 50, 40), strict=True
+        )
+    ]
+    return pd.DataFrame(rows)
+
+
+def test_ridge_over_an_interval_axis(by_amount):
+    names = {-np.inf: "low", 3000.0: "middle", 6000.0: "high"}
+    grid = np.round(np.linspace(-0.09, 0.09, 37), 6)
+    c = prep_ridge_plot(
+        by_amount, "x", grid, x="amount", x_labels=names, order="oldest_first"
+    )
+    assert c.groupby("label")["floor"].first().to_dict() == {
+        "low": 0.0,
+        "middle": 1.0,
+        "high": 2.0,
+    }
+    assert set(c["row"]) == set(names)  # the lower edges
+    plot_ridge(c)
+
+
+def test_fan_shares_heatmap_over_a_category(binned):
+    h = _hist(binned).drop(columns="date")  # rows: the groups
+    fan = prep_fan_plot(h, "x", quantiles="quartiles", x="group", x_labels={"a": "A"})
+    assert sorted(fan["x"].unique()) == [0.0, 1.0]
+    assert set(fan["row"]) == {"A", "b"}
+    plot_fan(fan)
+    shares = prep_shares_plot(h, "x", LIKERT, x="group")
+    assert np.allclose(shares.groupby("x")["dist"].sum(), 1.0)
+    plot_shares(shares, kind="bar")
+    heat = prep_heatmap_plot(h, "x", [-0.1, 0.0, 0.1], x="group", interpolate=True)
+    assert set(heat["row"]) == {"a", "b"}
+    plot_heatmap(heat)
+
+
+KINDS = ["fan", "ridge", "shares", "heatmap"]
+
+
+#: The export function of each chart.
+EXPORT = {
+    "fan": charts.fan_table,
+    "ridge": charts.ridge_table,
+    "shares": charts.shares_table,
+    "heatmap": charts.heatmap_table,
+}
+
+
+#: An option per kind that changes the coords.
+OPTION = {
+    "fan": {"alpha": 0.5},
+    "ridge": {"height": 0.5},
+    "shares": {"pivot": 0.0},
+    "heatmap": {"vmax": 10.0},
+}
+
+
+def _inputs(kind):
+    rows = pd.date_range("2024-01-01", periods=3, freq="MS")
+    edges = np.array([-0.02, 0.0, 0.02, 0.04])
+    points = np.linspace(-0.02, 0.04, 7)
+    return {
+        "fan": {r: ([0.25, 0.5, 0.75], [-0.01, 0.0, 0.01]) for r in rows},
+        "ridge": {r: (points, np.exp(-(points**2) / 1e-4)) for r in rows},
+        "shares": {r: (edges, [0.2, 0.5, 0.3]) for r in rows},
+        "heatmap": {r: (edges, [0.2, 0.5, 0.3]) for r in rows},
+    }[kind]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_prep_passes_coords_options_with_their_defaults(kind):
+    coords_params = inspect.signature(EXPORT[kind]).parameters
+    prep = inspect.signature(getattr(binstats, f"prep_{kind}_plot")).parameters
+    first = next(iter(coords_params))
+    for name in prep.keys() & coords_params.keys() - {first}:
+        assert prep[name].default == coords_params[name].default, name
+
+
+def test_prep_plots_take_any_engine_and_interval_groups():
+    pl = pytest.importorskip("polars")
+    rng = np.random.default_rng(0)
+    panel = pd.DataFrame(
+        {
+            "date": rng.choice(pd.date_range("2024-01-01", periods=3, freq="MS"), 3000),
+            "amount": rng.choice([1000, 4000, 7000], 3000),
+            "growth": rng.normal(0.02, 0.02, 3000),
+        }
+    )
+    edges = [-np.inf, *np.round(np.linspace(-0.3, 0.3, 61), 6), np.inf]
+    h = binstats.histogram(
+        panel, {"date": None, "amount": [-np.inf, 3000, 6000, np.inf], "growth": edges}
+    )
+    lazy = pl.from_pandas(h).lazy()
+    assert len(prep_fan_plot(lazy, "growth", quantiles="quartiles")) > 0
+    grid = np.round(np.linspace(-0.1, 0.1, 21), 6)
+    ridge = prep_ridge_plot(h, "growth", grid, group="amount")
+    assert ridge["group"].nunique() == 3
+    with pytest.raises(KeyError, match="no axis"):
+        prep_fan_plot(h, "growth", x="nope")
