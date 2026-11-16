@@ -15,11 +15,11 @@ pytest.importorskip("dash")
 pytest.importorskip("dash_cockpit")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "viz_demo"))
 
-import pages  # noqa: E402
-from dash_cockpit.core import as_backend, check_backend  # noqa: E402
-from dash_cockpit.core.controls import sections  # noqa: E402
-from dash_cockpit.core.saved import decode_link, encode_link  # noqa: E402
-from dash_cockpit.core.state import (  # noqa: E402
+import pages
+from dash_cockpit.core import as_backend, check_backend
+from dash_cockpit.core.controls import sections
+from dash_cockpit.core.saved import decode_link, encode_link
+from dash_cockpit.core.state import (
     handle_event,
     index,
     inherited,
@@ -29,9 +29,9 @@ from dash_cockpit.core.state import (  # noqa: E402
     write,
 )
 
-from binstats_viz import build, controls, data, keys, state, steps, views  # noqa: E402
-from binstats_viz.backend import GROUP, backend, facet_key  # noqa: E402
-from binstats_viz.layout import cid  # noqa: E402
+from binstats_viz import build, controls, data, keys, state, steps, views
+from binstats_viz.backend import GROUP, backend, facet_key
+from binstats_viz.layout import cid
 
 PAGE = pages.AMOUNTS
 GROUP_ID, TILE = "amounts-1", "amounts-2"

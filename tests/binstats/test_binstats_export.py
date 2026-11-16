@@ -52,7 +52,7 @@ def test_keys_are_numpy_sorted_and_keep_the_date_unit():
 
 def test_null_values_are_nan_and_groups_add_missing_ones():
     result = binstats.quantile(H, "x", Q, by=BY)
-    q, jan = binstats.export(result, "q", by=BY)[JAN_A]
+    _q, jan = binstats.export(result, "q", by=BY)[JAN_A]
     assert np.isnan(jan[0]) and np.isnan(jan[2]) and jan[1] == pytest.approx(0.5)
     groups = binstats.total(H, "x", by=BY)
     every = binstats.export(result, "q", by=BY, groups=groups)

@@ -13,3 +13,11 @@ Done with `/project-setup migrate` (toolkit spec §7, §8, §12). Labels: `hub: 
 CLAUDE.md 158 → 29 lines: the layer lists and rules went to `devdocs/architecture.md`, gotchas to `devdocs/memory.md`, the pandas 3 follow-up to ROADMAP.md. `docs/cockpit_fit.md` moved to `devdocs/` (README link fixed).
 Dropped from CLAUDE.md: "report numbers, never claim an unrun check" (global "Verify before claiming"); KISS, module-qualified calls, named results, docstring rules for `binstats` and module docstrings (`rules/python.md`); LF line endings (`.gitattributes`). No auto-memory folder existed.
 Not part of this migration: tooling to spec §9, including ruff `D417` (one toolkit item for all repos).
+
+## [2026-11-16] done | Tooling baseline
+Toolkit item "Tooling baseline".
+- prek config from pytemplate (builtin hooks, ruff-pre-commit v0.17.5 with `ruff-check --fix` and `ruff-format`, ty).
+- `uv.lock` committed (no longer ignored).
+- `test` group pulls the extras `viz`, `spark`, `charts`, so `uv sync` sets up everything.
+- ruff: library rules added (`B`, `C4`, `SIM`, `RUF`, `PERF`, `D417`); 220 errors fixed (177 by `--fix`), loop lambdas bind their loop variables as defaults, 3 `noqa` with reasons.
+- Tests run in copies outside the repo, before (main) and after (branch): 836 passed → 836 passed.

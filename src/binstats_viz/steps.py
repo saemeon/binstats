@@ -229,7 +229,7 @@ def seasonal(page: Page) -> dict[str, Step]:
 
 
 def month_index(time: str) -> pl.Expr:
-    """Return a period's month as a number (year × 12 + month), whatever its day: month arithmetic for month-start and month-end dates alike."""
+    """Return a period's month as a number (year x 12 + month), whatever its day: month arithmetic for month-start and month-end dates alike."""
     return pl.col(time).dt.year().cast(pl.Int64) * 12 + pl.col(time).dt.month().cast(pl.Int64)
 
 

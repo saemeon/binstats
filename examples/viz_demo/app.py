@@ -13,10 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # pages, synthetic, saving
 
-import pages  # noqa: E402
-import saving  # noqa: E402
+import pages
+import saving
 
-from binstats_viz import build  # noqa: E402
+from binstats_viz import build
 
 if __name__ == "__main__":
     arrangement = sys.argv[1] if len(sys.argv) > 1 else "sidebar"

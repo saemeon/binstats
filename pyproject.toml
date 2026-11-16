@@ -37,7 +37,7 @@ Repository = "https://github.com/saemeon/binstats"
 [dependency-groups]
 # dash-cockpit: the conformance check of the cockpit backend (binstats_viz.backend), and
 # with its extra report the demo's Word report (examples/viz_demo/report.py)
-test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit[report]"]
+test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit[report]", "binstats[viz,spark,charts]"]
 doc = [
     "mkdocs",
     "mkdocs-material",
@@ -103,6 +103,12 @@ select = [
     "I",   # import formatting
     "UP",  # python version/upgrade checks
     "ANN", # type annotations
+    "B",   # bugbear
+    "C4",  # comprehensions
+    "SIM", # simplify
+    "RUF", # ruff-specific rules
+    "PERF", # perflint
+    "D417", # all parameters documented (off under the numpy convention)
 ]
 ignore = [
     "E501",   # line length is left to the formatter

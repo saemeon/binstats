@@ -30,7 +30,7 @@ def native(func: Callable[..., Any]) -> Callable[..., Any]:
     wrapped = nw.narwhalify(func)
 
     @functools.wraps(func)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
         out = wrapped(*args, **kwargs)
         return out.reset_index(drop=True) if isinstance(out, pd.DataFrame) else out
 
@@ -41,7 +41,7 @@ def native(func: Callable[..., Any]) -> Callable[..., Any]:
 _NARROW = (nw.Int8, nw.Int16, nw.Int32, nw.UInt8, nw.UInt16, nw.UInt32)
 
 
-def _widened(frame: Any) -> Any:  # noqa: ANN401
+def _widened(frame: Any) -> Any:
     """Return `frame` with its narrow integer measures cast to Int64.
 
     Polars and pandas sum an Int32 column in 32 bits, and a large count wraps around;
@@ -72,13 +72,13 @@ def _in_library_of(out: IntoFrame, source: IntoFrame) -> IntoFrame:
     frame = nw.from_native(source)
     impl = frame.implementation
     if impl.is_polars():
-        import polars as pl  # noqa: PLC0415
+        import polars as pl
 
         eager = pl.from_pandas(out)
         return eager.lazy() if isinstance(frame, nw.LazyFrame) else eager
     if impl.is_pyspark():
-        import pyarrow as pa  # noqa: PLC0415
-        from pyspark.sql.pandas.types import from_arrow_schema  # noqa: PLC0415
+        import pyarrow as pa
+        from pyspark.sql.pandas.types import from_arrow_schema
 
         # the input's session; the schema from the frame, so an empty result works
         spark = source.sparkSession
@@ -129,7 +129,7 @@ def output(*, sort: bool) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
 
     def decorate(func: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             ordered = kwargs.pop("sort", sort)
             if args:
                 args = (_widened(args[0]), *args[1:])

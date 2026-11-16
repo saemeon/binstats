@@ -160,5 +160,3 @@ _local_notes.md
 # setuptools-scm generated version file
 src/*/_version.py
 
-# A library resolves for its dependents, not for itself.
-uv.lock

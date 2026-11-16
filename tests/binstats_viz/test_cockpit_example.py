@@ -9,10 +9,10 @@ pytest.importorskip("dash_mantine_components")
 pytest.importorskip("dash_cockpit")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "viz_demo"))
 
-import cockpit  # noqa: E402
-import dash_cockpit  # noqa: E402
-from dash_cockpit.core import as_backend  # noqa: E402
-from dash_cockpit.core.saved import (  # noqa: E402
+import cockpit
+import dash_cockpit
+from dash_cockpit.core import as_backend
+from dash_cockpit.core.saved import (
     COMPRESSED,
     decode_link,
     encode_link,
@@ -20,7 +20,7 @@ from dash_cockpit.core.saved import (  # noqa: E402
     pin,
     too_long,
 )
-from dash_cockpit.core.state import resolve, run_node  # noqa: E402
+from dash_cockpit.core.state import resolve, run_node
 
 TILES = [n["id"] for n in cockpit.START["nodes"] if "view" in n]
 

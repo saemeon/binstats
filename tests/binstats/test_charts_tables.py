@@ -4,6 +4,7 @@
 """
 
 import inspect
+import itertools
 
 import numpy as np
 import pandas as pd
@@ -30,10 +31,10 @@ from .conftest import ZERO_TOL
 
 def test_binstats_imports_charts_only_inside_its_functions():
     """Binstats loads without binstats.charts; binstats/plot.py imports it late."""
-    import ast  # noqa: PLC0415
-    from pathlib import Path  # noqa: PLC0415
+    import ast
+    from pathlib import Path
 
-    import binstats  # noqa: PLC0415
+    import binstats
 
     tree = ast.parse((Path(binstats.__file__).parent / "plot.py").read_text())
     top = {n.module for n in tree.body if isinstance(n, ast.ImportFrom) and n.module}
@@ -340,7 +341,7 @@ def by_amount():
     growth = np.round(np.linspace(-0.1, 0.1, 41), 6)
     rows = [
         {"amount_lo": lo, "amount_hi": hi, "x_lo": a, "x_hi": b, "count": int(c)}
-        for lo, hi in zip(amount[:-1], amount[1:], strict=True)
+        for lo, hi in itertools.pairwise(amount)
         for a, b, c in zip(
             growth[:-1], growth[1:], rng.integers(1, 50, 40), strict=True
         )

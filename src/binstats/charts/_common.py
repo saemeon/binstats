@@ -37,7 +37,7 @@ COLORS: dict[str, str] = {
 
 def new_axes(*, figsize: tuple[float | None, float | None] | None = None) -> tuple[Any, Any]:
     """Return a new figure and axes from pyplot; an unset size (None) from ``rcParams``."""
-    import matplotlib.pyplot as plt  # noqa: PLC0415 -- importing the charts loads no pyplot
+    import matplotlib.pyplot as plt
 
     if figsize is not None:
         width, height = mpl.rcParams["figure.figsize"]
@@ -184,7 +184,7 @@ def span(x: pd.Series, width: Any) -> Any:
 def period_days(times: Sequence[Any]) -> float:
     """Return the median spacing of the times in days, 30 for a single time."""
     t = pd.to_datetime(pd.Series(sorted(set(times))))
-    if len(t) < 2:  # noqa: PLR2004
+    if len(t) < 2:
         return 30.0
     return float(t.diff().dt.total_seconds().median()) / 86400
 
@@ -274,7 +274,7 @@ def row_labels(
     if is_time(rows):
         if time_fmt is None:
             days = period_days(rows)
-            time_fmt = "%Y" if days >= 365 else "%Y-%m" if days >= 28 else "%Y-%m-%d"  # noqa: PLR2004
+            time_fmt = "%Y" if days >= 365 else "%Y-%m" if days >= 28 else "%Y-%m-%d"
         default = pd.to_datetime(rows).dt.strftime(time_fmt)
     else:
         default = rows.map(lambda v: f"{v:g}" if isinstance(v, float) else str(v))
@@ -310,7 +310,7 @@ def bin_table(
     bounds, values = [], []
     for b, v in shares.values():
         b = np.asarray(b, dtype=float)
-        bounds.append(b if b.ndim == 2 else np.column_stack([b[:-1], b[1:]]))  # noqa: PLR2004
+        bounds.append(b if b.ndim == 2 else np.column_stack([b[:-1], b[1:]]))
         values.append(np.asarray(v, dtype=float))
     number = {bin_: i for i, bin_ in enumerate(sorted({tuple(r) for b in bounds for r in b}))}
     n = [len(b) for b in bounds]

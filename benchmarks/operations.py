@@ -91,71 +91,71 @@ def main() -> None:
         timed(
             "project full -> date x yoy",
             engine,
-            lambda: binstats.project(f, "date", "yoy"),
+            lambda f=f: binstats.project(f, "date", "yoy"),
         )
         timed(
             "project full -> date x amount x yoy",
             engine,
-            lambda: binstats.project(f, "date", "amount", "yoy"),
+            lambda f=f: binstats.project(f, "date", "amount", "yoy"),
         )
         timed(
             "rebin amount (large)",
             engine,
-            lambda: binstats.rebin(lg, "amount", AMOUNT_GROUPS),
+            lambda lg=lg: binstats.rebin(lg, "amount", AMOUNT_GROUPS),
         )
         timed(
             "quantile median by date (small)",
             engine,
-            lambda: binstats.quantile(s, "yoy", by="date"),
+            lambda s=s: binstats.quantile(s, "yoy", by="date"),
         )
         timed(
             "quantile 13 levels by date (small)",
             engine,
-            lambda: binstats.quantile(
+            lambda s=s: binstats.quantile(
                 s, "yoy", list(np.linspace(0.1, 0.9, 13)), by="date"
             ),
         )
         timed(
             "quantile median by date, amount (large)",
             engine,
-            lambda: binstats.quantile(lg, "yoy", by=["date", "amount"]),
+            lambda lg=lg: binstats.quantile(lg, "yoy", by=["date", "amount"]),
         )
         timed(
             "total by date (small)",
             engine,
-            lambda: binstats.total(s, "yoy", by="date"),
+            lambda s=s: binstats.total(s, "yoy", by="date"),
         )
         timed(
             "mass YOY_BANDS by date (small)",
             engine,
-            lambda: binstats.mass(s, "yoy", YOY_BANDS, by="date"),
+            lambda s=s: binstats.mass(s, "yoy", YOY_BANDS, by="date"),
         )
         timed(
             "density ridge grid by date (small)",
             engine,
-            lambda: binstats.density(s, "yoy", YOY_RIDGE_GRID, by="date"),
+            lambda s=s: binstats.density(s, "yoy", YOY_RIDGE_GRID, by="date"),
         )
         timed(
             "boxplot by date (small)",
             engine,
-            lambda: binstats.boxplot(s, "yoy", by="date"),
+            lambda s=s: binstats.boxplot(s, "yoy", by="date"),
         )
         timed(
             "boxplot by date, amount (large)",
             engine,
-            lambda: binstats.boxplot(lg, "yoy", by=["date", "amount"]),
+            lambda lg=lg: binstats.boxplot(lg, "yoy", by=["date", "amount"]),
         )
         timed(
             "normalize by date (small)",
             engine,
-            lambda: binstats.normalize(s, by="date"),
+            lambda s=s: binstats.normalize(s, by="date"),
         )
     for engine in ("pandas", "polars"):
         sz = engines[engine](size)
         timed(
             "decompose_mean yoy by size",
             engine,
-            lambda: binstats.decompose_mean(
+            lambda engine=engine: binstats.decompose_mean(
                 engines[engine](
                     full[
                         ["date", "company_size", "yoy_lo", "yoy_hi", "count", "sum_yoy"]
@@ -172,7 +172,7 @@ def main() -> None:
         timed(
             "decompose_quantile median by size",
             engine,
-            lambda: binstats.decompose_quantile(
+            lambda sz=sz: binstats.decompose_quantile(
                 sz, "yoy", along="date", ref=YEAR, group="company_size"
             ),
         )

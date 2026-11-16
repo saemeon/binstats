@@ -140,7 +140,7 @@ def by_rows(func: Callable[..., Any]) -> Callable[..., Any]:
     """
 
     @functools.wraps(func)
-    def wrapper(dz: Dense, *args: Any) -> Any:  # noqa: ANN401
+    def wrapper(dz: Dense, *args: Any) -> Any:
         n_groups, n_bins = len(dz.groups), max(dz.lo.shape[1], 1)
         step = max(CHUNK_CELLS // n_bins, 1)
         if n_groups <= step:
@@ -383,7 +383,7 @@ def distances(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> tuple[np.ndarray, 
     """
     d = f - g
     ks = np.abs(d).max(axis=1)
-    width = np.diff(x, axis=-1) if x.ndim == 2 else np.diff(x)[None, :]  # noqa: PLR2004
+    width = np.diff(x, axis=-1) if x.ndim == 2 else np.diff(x)[None, :]
     # The area of |f - g| between two neighbouring points, d0 and d1 the differences
     # there: with the same sign a trapezoid, (|d0| + |d1|) / 2 * width; with opposite
     # signs two triangles meeting where f = g,
@@ -399,7 +399,7 @@ def distances(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> tuple[np.ndarray, 
     area = (np.where(same, (np.abs(d0) + np.abs(d1)) / 2, crossing / 2) * width).sum(
         axis=1
     )
-    agree = (np.abs(d[:, 0]) < 1e-12) & (np.abs(d[:, -1]) < 1e-12)  # noqa: PLR2004
+    agree = (np.abs(d[:, 0]) < 1e-12) & (np.abs(d[:, -1]) < 1e-12)
     wasserstein = np.where(agree, area, np.nan)
     # P(X > Y) = the integral of G dF, by the trapezoid rule over the points, with the
     # cdfs 0 and 1 added at the ends (the open bins)

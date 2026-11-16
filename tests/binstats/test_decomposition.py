@@ -228,7 +228,7 @@ def test_how_keeps_cells_as_in_a_join(example):
 def test_a_one_sided_cell_has_no_min_on_the_other_side(example):
     h = pd.concat([example, pd.DataFrame([_cells(T1, "Micro", 10, 0.05)])])
     h["max_yoy"] = h["sum_yoy"] / h["count"] + 0.01
-    from binstats.comparison import _sides  # noqa: PLC0415
+    from binstats.comparison import _sides
 
     w = _sides(h, "date", YEAR, ["size"], ["count", "max_yoy"]).set_index("size")
     assert w.loc["Micro", "count_ref"] == 0
@@ -315,7 +315,7 @@ def test_since_chains_the_links_to_the_growth_since_the_base():
 
 
 def test_shapley_over_two_groupings():
-    from binstats import decompose_mean_shapley  # noqa: PLC0415
+    from binstats import decompose_mean_shapley
 
     rng = np.random.default_rng(13)
     rows = [

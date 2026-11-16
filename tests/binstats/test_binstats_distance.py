@@ -62,4 +62,4 @@ def test_each_group_against_the_others():
     out = binstats.distance(h, "x", along="g", ref="others").set_index("g")
     # the others of u include the shifted w, so u is not at 0; w is clearly further
     assert out.loc["w", "ks"] > 1.5 * out.loc["u", "ks"]
-    assert out.loc["w", "auc"] > 0.7  # noqa: PLR2004
+    assert out.loc["w", "auc"] > 0.7

@@ -35,7 +35,7 @@ from ._common import (
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
 
-__all__ = ["shares_table", "plot_shares"]
+__all__ = ["plot_shares", "shares_table"]
 
 
 def _bin_colors(bins: pd.DataFrame, colors: Any, pivot: float) -> dict[int, str]:
@@ -104,7 +104,7 @@ def _stack_around(s: pd.DataFrame, pivot: float, pivot_side: str) -> pd.DataFram
     return s
 
 
-def shares_table(  # noqa: PLR0913
+def shares_table(
     shares: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
     *,
     pivot: float | None = None,
@@ -196,10 +196,9 @@ def shares_table(  # noqa: PLR0913
         - ``row``: the label of the x value, if the x values are strings.
     """
     s = bin_table(shares)
-    if pivot is not None:
-        if not s["lo"].min() <= pivot <= s["hi"].max():
-            msg = f"the pivot {pivot:g} must lie within the edges"
-            raise ValueError(msg)
+    if pivot is not None and not s["lo"].min() <= pivot <= s["hi"].max():
+        msg = f"the pivot {pivot:g} must lie within the edges"
+        raise ValueError(msg)
     s = _stack_up(s) if pivot is None else _stack_around(s, pivot, pivot_side)
     bins = s[["bin", "lo", "hi"]].drop_duplicates("bin")
     at = 0.0 if pivot is None else pivot
@@ -272,7 +271,7 @@ def _draw(ax: plt.Axes, s: pd.DataFrame, kind: str, **style: Any) -> None:
     ax.fill_between(x, floor, value, step=step, **style)
 
 
-def plot_shares(  # noqa: PLR0913
+def plot_shares(
     data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
     *,
     pivot: float | None = None,

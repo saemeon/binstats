@@ -13,11 +13,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # pages, synthetic
 
-import dash_cockpit  # noqa: E402
-import pages  # noqa: E402
+import dash_cockpit
+import pages
 
-from binstats_viz import keys  # noqa: E402
-from binstats_viz.backend import GROUP, backend  # noqa: E402
+from binstats_viz import keys
+from binstats_viz.backend import GROUP, backend
 
 FAN = keys.view("chart")
 QUANTILES = keys.option("chart", "fan", "quantiles")

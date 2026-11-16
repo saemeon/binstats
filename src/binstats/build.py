@@ -103,7 +103,7 @@ def _sum_cells(
     return out
 
 
-def bin(df: IntoFrameT, axes: Mapping[str, Sequence[float]]) -> IntoFrameT:  # noqa: A001
+def bin(df: IntoFrameT, axes: Mapping[str, Sequence[float]]) -> IntoFrameT:
     """Add the bin edges ``<x>_lo`` and ``<x>_hi`` of each column ``x`` in `axes`.
 
     Use it when a row needs its bin before the rows are added up, e.g. the income
@@ -197,8 +197,8 @@ def _bin_spark(
     df: SparkDataFrame, grids: dict[str, tuple[float, ...]]
 ) -> SparkDataFrame:
     """Add the bin edges to a PySpark frame, using ``Bucketizer``."""
-    import pyspark.sql.functions as sf  # noqa: PLC0415
-    from pyspark.ml.feature import Bucketizer  # noqa: PLC0415
+    import pyspark.sql.functions as sf
+    from pyspark.ml.feature import Bucketizer
 
     for x, grid in grids.items():
         index, value = f"_{x}_bin", f"_{x}_value"

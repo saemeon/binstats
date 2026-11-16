@@ -35,7 +35,7 @@ def draw(view: View, view_state: ViewState) -> go.Figure:
         return figures.message(figures.EMPTY)
     try:
         return view.draw(view_state)
-    except Exception as error:  # noqa: BLE001 -- one failing view must not break the page
+    except Exception as error:
         logger.exception("view %r on page %r failed", view.label, view_state.page.name)
         return figures.message(f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"[:300])
 
@@ -89,7 +89,7 @@ def synced(
     return found, [*changed, *pushed], pushed
 
 
-def register(  # noqa: PLR0915
+def register(
     app: Dash,
     page: Page,
     prepare: Callable[[tuple, tuple], pl.DataFrame],
@@ -141,7 +141,7 @@ def register(  # noqa: PLR0915
         state={"ids": State(cid(name, "control", ALL), "id"), "stored": State(store, "data")},
         prevent_initial_call=True,
     )
-    def sync(values, add, duplicate, ids, stored):  # noqa: ANN001, ANN202, ARG001
+    def sync(values, add, duplicate, ids, stored):  # noqa: ANN001, ANN202
         """Keep the store in step: a control's change (and what follows from it); Add or Duplicate."""
         current = dict((stored or {}).get("values") or start)
         trigger = ctx.triggered_id
@@ -270,14 +270,14 @@ def register(  # noqa: PLR0915
             },
             prevent_initial_call=True,
         )
-        def save(data_clicks, figure_clicks, stored, checked, title, subtitle, sources, size, format, slot=slot, first=first, views=views):  # noqa: ANN001, ANN202, A002, ARG001, PLR0913
+        def save(data_clicks, figure_clicks, stored, checked, title, subtitle, sources, size, format, slot=slot, first=first, views=views):  # noqa: ANN001, ANN202
             """Save the slot's view: its table as CSV, or its figure through the project's renderer of its kind."""
             coerced, _ = values_of(stored)
             key = coerced.get(keys.view(slot), first)
             view_state = state.view_state(page, prepare, coerced, checked, options=keys.options_of(coerced, slot, key), slot=slot, **composition)
             try:
                 kind, table, yformat = table_of(views[key], view_state)
-            except Exception as error:  # noqa: BLE001 -- a failing view must not break the page
+            except Exception as error:
                 return no_update, f"Nothing to save ({type(error).__name__}: {error})"[:200]
             stem = f"{name}_{key}"
             if ctx.triggered_id["role"] == "save-data":
@@ -288,7 +288,7 @@ def register(  # noqa: PLR0915
             frame = export_.frame_of({"title": title, "subtitle": subtitle, "sources": sources, "figsize": size, "yformat": yformat})
             try:
                 content = render(table.to_pandas(), frame, format or "png")
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 logger.exception("rendering %r on page %r failed", key, name)
                 return no_update, f"The figure failed ({type(error).__name__}: {error})"[:200]
             return dcc.send_bytes(content, f"{stem}.{format or 'png'}"), ""

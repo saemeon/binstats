@@ -8,7 +8,7 @@ naming reference: polars (boost-histogram for `project`, `rebin`)
 Two packages in `src/`: `binstats`, statistics on binned distributions on any engine (pandas, Polars, PySpark), and `binstats_viz`, its Dash viewer. User docs: `docs/histogram.md` (the object, API, design and reasons), `docs/histogram_api.md`, `docs/binstats_viz_composition.md`.
 
 ## Commands
-- Setup: `uv sync --all-extras --group dev` (extras: `viz`, `spark`, `charts`)
+- Setup: `uv sync` (the `test` group pulls the extras `viz`, `spark`, `charts`)
 - Tests: `uv run pytest -q`; Spark tests need Java and `PYSPARK_PYTHON=.venv/bin/python`, else they skip.
 - Lint: `uv run prek run --all-files` (ruff, ruff-format, ty)
 - Viewer demo: `examples/viz_demo/` (`cockpit.py`: two pages in dash-cockpit; `report.py`: their Word report, headless)

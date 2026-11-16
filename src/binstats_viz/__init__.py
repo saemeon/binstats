@@ -104,7 +104,7 @@ __all__ = [
 def __getattr__(name: str) -> object:
     """Import the Dash app only when it is asked for (``build``, ``PageError``)."""
     if name in ("build", "PageError"):
-        from . import app  # noqa: PLC0415 -- keeps Dash out of a plain import
+        from . import app
 
         return getattr(app, name)
     raise AttributeError(name)

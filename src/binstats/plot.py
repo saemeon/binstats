@@ -69,7 +69,7 @@ def _is_date(column: pd.Series) -> bool:
     return len(values) > 0 and isinstance(values.iloc[0], datetime.date)
 
 
-def _cells(  # noqa: PLR0913
+def _cells(
     h: pd.DataFrame,
     axis: str,
     *,
@@ -197,7 +197,7 @@ QUANTILE_SETS: dict[str, tuple[float, ...]] = {
 }
 
 
-def prep_fan_plot(  # noqa: PLR0913
+def prep_fan_plot(
     h: pd.DataFrame,
     axis: str,
     *,
@@ -256,8 +256,8 @@ def prep_fan_plot(  # noqa: PLR0913
     if isinstance(quantiles, str):
         quantiles = QUANTILE_SETS[quantiles]
     levels = [
-        *sorted(v for v in quantiles if v < 0.5),  # noqa: PLR2004
-        *sorted((v for v in quantiles if v > 0.5), reverse=True),  # noqa: PLR2004
+        *sorted(v for v in quantiles if v < 0.5),
+        *sorted((v for v in quantiles if v > 0.5), reverse=True),
         0.5,
     ]
     d = _cells(h, axis, x=x, freq=freq, weight=weight)
@@ -272,7 +272,7 @@ def prep_fan_plot(  # noqa: PLR0913
     # median is not)
     quantiles, n_capped = {}, 0
     for key, (q, v) in plain.items():
-        cap = np.isnan(v) & ~np.isnan(edge[key][1]) & (q != 0.5)  # noqa: PLR2004
+        cap = np.isnan(v) & ~np.isnan(edge[key][1]) & (q != 0.5)
         quantiles[key] = (q, np.where(cap, edge[key][1], v))
         n_capped += int(cap.sum())
     if n_capped:
@@ -281,7 +281,7 @@ def prep_fan_plot(  # noqa: PLR0913
             "their bands are capped at the outermost finite edge",
             stacklevel=2,
         )
-    from .charts.fan import fan_table  # noqa: PLC0415 (lazy: see the module)
+    from .charts.fan import fan_table
 
     return fan_table(
         quantiles,
@@ -319,7 +319,7 @@ def _drop_bins(d: pd.DataFrame, drop: Sequence[tuple[float, float]]) -> pd.DataF
     return rest
 
 
-def prep_ridge_plot(  # noqa: PLR0912, PLR0913, PLR0915
+def prep_ridge_plot(
     h: pd.DataFrame,
     axis: str,
     grid: npt.ArrayLike,
@@ -444,7 +444,7 @@ def prep_ridge_plot(  # noqa: PLR0912, PLR0913, PLR0915
         msg = "normalize must be 'area', 'peak' or 'none'"
         raise ValueError(msg)
     curves = export(dd, "x", by=by, value="density")
-    from .charts.ridge import ridge_table  # noqa: PLC0415 (lazy: see the module)
+    from .charts.ridge import ridge_table
 
     out = ridge_table(
         curves,
@@ -468,7 +468,7 @@ def prep_ridge_plot(  # noqa: PLR0912, PLR0913, PLR0915
 # ---------------------------------------------------------------------------
 
 
-def prep_shares_plot(  # noqa: PLR0913
+def prep_shares_plot(
     h: pd.DataFrame,
     axis: str,
     edges: Sequence[float],
@@ -573,7 +573,7 @@ def prep_shares_plot(  # noqa: PLR0913
         base=base,
         interpolate=interpolate,
     )
-    from .charts.shares import shares_table  # noqa: PLC0415 (lazy: see the module)
+    from .charts.shares import shares_table
 
     return shares_table(
         export(s, ("lo", "hi"), by=["row", "group"], value="share"),
@@ -594,7 +594,7 @@ def prep_shares_plot(  # noqa: PLR0913
 # ---------------------------------------------------------------------------
 
 
-def prep_heatmap_plot(  # noqa: PLR0913
+def prep_heatmap_plot(
     h: pd.DataFrame,
     axis: str,
     edges: Sequence[float],
@@ -671,7 +671,7 @@ def prep_heatmap_plot(  # noqa: PLR0913
         raise ValueError(msg)
     d = _cells(h, axis, x=x, freq=freq, weight=weight)
     s = _shares(d, e, normalize=normalize, base=base, interpolate=interpolate)
-    from .charts.heatmap import heatmap_table  # noqa: PLC0415 (lazy: see the module)
+    from .charts.heatmap import heatmap_table
 
     return heatmap_table(
         export(s, ("lo", "hi"), by=["row", "group"], value="share"),

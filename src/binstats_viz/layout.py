@@ -303,7 +303,7 @@ class Arrangement:
     register: Callable | None = None
 
 
-def sidebar_layout(  # noqa: PLR0913
+def sidebar_layout(
     page: Page, pages: list[Page], controls: list[Control], offered: Mapping[str, Mapping[str, str]], components: Mapping[str, Callable], values: Mapping[str, object] | None = None
 ) -> html.Div:
     """Return a page with every control in the sidebar: the page-wide view, each chart's own, the cards (one section each), the filters; at the stored ``values``."""
@@ -311,16 +311,16 @@ def sidebar_layout(  # noqa: PLR0913
         html.Details(
             [html.Summary(card_title(i)), *_card_controls(page, controls, components, i, values)],
             open=True, className="facet card", id=cid(page.name, "card", str(i)), style={} if card_on(controls, i, values) else {"display": "none"},
-        )  # fmt: skip
+        )
         for i in card_numbers(controls)
-    ]
+    ]  # fmt: skip
     series = [html.H3("Series"), *cards, *_add(page, controls)] if cards else []
     sidebar = [nav(page, pages), *_view(page, controls, components, values), *series, *filters(page, controls, components, values)]
     main = html.Main(_main(page, offered), className="main")
     return html.Div([html.Aside(sidebar, className="sidebar"), main, values_store(page, controls, values)], className="page")
 
 
-def _register_sidebar(app: object, page: Page, controls: list[Control], components: Mapping[str, Callable]) -> None:  # noqa: ARG001
+def _register_sidebar(app: object, page: Page, controls: list[Control], components: Mapping[str, Callable]) -> None:
     """Show each card while its switch is on."""
     numbers = [i for i in card_numbers(controls) if i > 0]
     if not numbers:
@@ -359,7 +359,7 @@ def _framed(page: Page, offered: Mapping[str, Mapping[str, str]], controls: list
     return framed
 
 
-def cockpit_layout(  # noqa: PLR0913
+def cockpit_layout(
     page: Page,
     pages: list[Page],
     controls: list[Control],
@@ -431,7 +431,7 @@ def _register_cockpit(app: object, page: Page, controls: list[Control], componen
         [State(cid(name, "opened"), "data"), State(cid(name, "control", ALL), "value"), State(cid(name, "control", ALL), "id")],
         prevent_initial_call=True,
     )
-    def open_panel(gears, opens, close, stored, opened, drawn, ids):  # noqa: ANN001, ANN202, ARG001, PLR0913
+    def open_panel(gears, opens, close, stored, opened, drawn, ids):  # noqa: ANN001, ANN202
         trigger, values = ctx.triggered_id, (stored or {}).get("values", {})
         closed = ({"display": "none"}, "", [], None)
         if trigger == cid(name, "values"):  # the store changed: close or redraw the panel if it is behind

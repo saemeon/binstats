@@ -73,7 +73,7 @@ def test_layout_fan_from_samples():
 def test_layout_fan_rejects_unpaired_levels_and_missing_median():
     with pytest.raises(ValueError, match="pair up"):
         fan_table({0: ([0.1, 0.5], [0.0, 0.1])})
-    with pytest.raises(ValueError, match="0.5"):
+    with pytest.raises(ValueError, match=r"0.5"):
         fan_table({0: ([0.1, 0.9], [0.0, 0.1])})
     with pytest.raises(ValueError, match="same quantile levels"):
         fan_table({0: ([0.1, 0.5, 0.9], [0, 1, 2]), 1: ([0.2, 0.5, 0.8], [0, 1, 2])})

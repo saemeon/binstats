@@ -27,10 +27,10 @@ from ._common import (
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
 
-__all__ = ["ridge_table", "plot_ridge"]
+__all__ = ["plot_ridge", "ridge_table"]
 
 
-def ridge_table(  # noqa: PLR0913
+def ridge_table(
     densities: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
     *,
     scale: Literal["common", "peak"] = "common",
@@ -153,7 +153,7 @@ def ridge_table(  # noqa: PLR0913
     return check_coords(c[[*COORD_COLUMNS, "row"]])
 
 
-def plot_ridge(  # noqa: PLR0913
+def plot_ridge(
     data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
     *,
     scale: Literal["common", "peak"] = "common",

@@ -72,7 +72,7 @@ def context(
     )
 
 
-def statistic(  # noqa: PLR0913
+def statistic(
     h: pl.DataFrame,
     page: Page,
     stat: str,
@@ -269,7 +269,7 @@ def kinds(cards: Sequence[Card]) -> int:
     return sum(len(card.stats) for card in cards)
 
 
-def _reference(  # noqa: PLR0913
+def _reference(
     source: pl.DataFrame,
     page: Page,
     card: Card,
@@ -321,7 +321,7 @@ def _reference(  # noqa: PLR0913
     return found.select(*time, *keys, ref=pl.col("value")), None
 
 
-def card_series(  # noqa: PLR0913
+def card_series(
     h: pl.DataFrame,
     page: Page,
     card: Card,
@@ -374,7 +374,7 @@ def _first_series(h: pl.DataFrame, page: Page, card: Card, chosen: Mapping[str, 
     return table.select(*keys, "value")
 
 
-def references(  # noqa: PLR0913
+def references(
     h: pl.DataFrame,
     page: Page,
     cards: Sequence[Card],
@@ -399,7 +399,7 @@ def references(  # noqa: PLR0913
     return found
 
 
-def series(  # noqa: PLR0913
+def series(
     h: pl.DataFrame,
     page: Page,
     cards: Sequence[Card],
@@ -451,7 +451,7 @@ def by_group(
     return labelled(table.filter(pl.col("count") >= min_count), page, by, grids, ["part"] if "part" in table.columns else [])
 
 
-def cards_by_group(  # noqa: PLR0913
+def cards_by_group(
     h: pl.DataFrame,
     page: Page,
     cards: Sequence[Card],
@@ -851,6 +851,10 @@ def ridge_table(h: pl.DataFrame, page: Page, *, freq: str = "Y", smooth: float =
 
     Parameters
     ----------
+    h : pl.DataFrame
+        Histogram of the selection.
+    page : Page
+        Page whose axis, time and weight are used.
     freq : {'Y', 'Q', 'M'}
         Period of a ridge.
     smooth : float
@@ -949,7 +953,7 @@ def _parts(table: pl.DataFrame, page: Page, labels: Mapping[str, str]) -> pl.Dat
     return _as_date(long, page).sort("rank", time)
 
 
-def decomposition(  # noqa: PLR0913
+def decomposition(
     h: pl.DataFrame,
     page: Page,
     stat: str,
@@ -977,7 +981,7 @@ def decomposition(  # noqa: PLR0913
 CHANGE_PARTS = {"both": ("composition", "structure"), "composition": ("composition",), "within": ("structure",)}
 
 
-def contributions_by_group(  # noqa: PLR0913
+def contributions_by_group(
     h: pl.DataFrame,
     page: Page,
     stat: str,
@@ -1195,7 +1199,7 @@ def map_problem(page: Page, card: Card, *, pooled: bool = False) -> str | None:
     return None
 
 
-def regional(  # noqa: PLR0913
+def regional(
     h: pl.DataFrame,
     page: Page,
     card: Card,

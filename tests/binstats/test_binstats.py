@@ -315,7 +315,7 @@ def test_with_labels_adds_the_label_before_the_edges(spark, engine, h):
     new = _pandas(binstats.with_labels(_native(h, engine, spark), "yoy"))
     assert new.columns.tolist() == ["date", "size", "yoy", "yoy_lo", "yoy_hi", "count"]
     inside = new.dropna(subset=["yoy_lo"])
-    expected = [labels((a, b))[0] for a, b in zip(inside["yoy_lo"], inside["yoy_hi"])]
+    expected = [labels((a, b))[0] for a, b in zip(inside["yoy_lo"], inside["yoy_hi"], strict=False)]
     assert inside["yoy"].tolist() == expected
     assert new.loc[new["yoy_lo"].isna(), "yoy"].isna().all()
 

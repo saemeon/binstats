@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 
 
 @output(sort=True)
-def decompose_growth(  # noqa: PLR0913
+def decompose_growth(
     h: IntoFrameT,
     measure: str,
     *,
@@ -148,7 +148,7 @@ def decompose_growth(  # noqa: PLR0913
 
 
 @output(sort=True)
-def decompose_mean(  # noqa: PLR0913
+def decompose_mean(
     h: IntoFrameT,
     value: str,
     *,
@@ -253,7 +253,7 @@ def decompose_mean(  # noqa: PLR0913
 
 
 @output(sort=True)
-def decompose_quantile(  # noqa: PLR0913
+def decompose_quantile(
     h: IntoFrameT,
     axis: str,
     q: float | Sequence[float] = 0.5,
@@ -465,7 +465,7 @@ def decompose_quantile(  # noqa: PLR0913
 
 
 @output(sort=True)
-def decompose_variance(  # noqa: PLR0913
+def decompose_variance(
     h: IntoFrameT,
     value: str,
     *,
@@ -582,7 +582,7 @@ def decompose_variance(  # noqa: PLR0913
     return w[[*level, *group_keys, *sides, *parts, "difference"]]
 
 
-def _chain(  # noqa: PLR0913
+def _chain(
     contributions: pd.DataFrame,
     group: list[str],
     *,
@@ -686,7 +686,7 @@ def _switched(
 
 
 @output(sort=True)
-def decompose_mean_shapley(  # noqa: PLR0913
+def decompose_mean_shapley(
     h: IntoFrameT,
     value: str,
     *,
@@ -775,7 +775,7 @@ def decompose_mean_shapley(  # noqa: PLR0913
 
 
 @output(sort=True)
-def decompose_quantile_shapley(  # noqa: PLR0913
+def decompose_quantile_shapley(
     h: IntoFrameT,
     axis: str,
     q: float = 0.5,

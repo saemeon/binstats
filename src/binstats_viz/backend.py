@@ -109,7 +109,7 @@ def _actions(page: Page, cards: int) -> list[dict]:
     return found
 
 
-def backend(  # noqa: C901, PLR0915
+def backend(
     page: Page,
     *,
     views: Mapping[str, Mapping[str, View]] | None = None,

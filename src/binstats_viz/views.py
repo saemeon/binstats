@@ -15,6 +15,7 @@ a new slot key adds a slot.
 """
 
 import dataclasses
+import itertools
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
@@ -511,7 +512,7 @@ def shares(state: ViewState) -> go.Figure:
         axis = content.axis
         width = pl.col(f"{axis}_hi") - pl.col(f"{axis}_lo")
         unmerged = compute.display_edges(state.page, state.selection)
-        finest = min(b - a for a, b in zip(unmerged, unmerged[1:], strict=False) if abs(a) != float("inf") and abs(b) != float("inf"))
+        finest = min(b - a for a, b in itertools.pairwise(unmerged) if abs(a) != float("inf") and abs(b) != float("inf"))
         table = table.with_columns(share=pl.col("share") * finest / width)
     beyond = f"; up to {outside:.1%} beyond the drawn range" if outside >= 0.005 else ""
     width = f" (share per {content.bin_width or 'bin'}{beyond})"

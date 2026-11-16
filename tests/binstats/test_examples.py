@@ -8,7 +8,7 @@ import matplotlib
 import pytest
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
 EXAMPLES = sorted(
     (Path(__file__).parents[2] / "examples" / "binstats").glob("*/plot_*.py")

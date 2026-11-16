@@ -11,11 +11,11 @@ import matplotlib as mpl
 
 mpl.use("Agg")  # files only, no window (the server has no display)
 
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import pandas as pd
 
-from binstats import charts  # noqa: E402
-from binstats_viz.export import Renderers  # noqa: E402
+from binstats import charts
+from binstats_viz.export import Renderers
 
 #: The figure sizes offered, the first the default: name -> inches.
 SIZES = {"publication_full": (6.3, 3.5), "publication_half": (3.1, 3.0), "word_full": (6.3, 4.5)}
@@ -68,7 +68,7 @@ def _distribution(plot: Callable[..., plt.Figure]) -> Callable[[pd.DataFrame, Ma
     """Return a chart of a ``binstats.prep_*`` table, in the frame's size, with its title and sources."""
 
     def draw(table: pd.DataFrame, frame: Mapping[str, str]) -> plt.Figure:
-        figure, ax = plt.subplots(figsize=SIZES.get(frame.get("figsize", ""), SIZES["publication_full"]))
+        _figure, ax = plt.subplots(figsize=SIZES.get(frame.get("figsize", ""), SIZES["publication_full"]))
         return _framed(plot(table, ax=ax), frame)
 
     return draw

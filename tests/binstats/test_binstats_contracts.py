@@ -214,19 +214,18 @@ def test_min_weight_edges_counts_a_group_without_key():
 
 def test_decompose_quantile_keeps_a_group_in_an_open_bin():
     dates = pd.to_datetime(["2023-01-01", "2024-01-01"])
-    rows = []
-    for d in dates:
-        rows.append(  # group b lies wholly in the open top bin
-            pd.DataFrame(
-                {
-                    "date": d,
-                    "g": ["a", "a", "b"],
-                    "x_lo": [0.0, 1.0, 2.0],
-                    "x_hi": [1.0, 2.0, np.inf],
-                    "count": [5, 5, 1],
-                }
-            )
+    rows = [  # group b lies wholly in the open top bin
+        pd.DataFrame(
+            {
+                "date": d,
+                "g": ["a", "a", "b"],
+                "x_lo": [0.0, 1.0, 2.0],
+                "x_hi": [1.0, 2.0, np.inf],
+                "count": [5, 5, 1],
+            }
         )
+        for d in dates
+    ]
     h = pd.concat(rows, ignore_index=True)
     out = binstats.decompose_quantile(h, "x", 0.5, along="date", ref=YEAR, group="g")
     assert set(out["g"]) == {"a", "b"}

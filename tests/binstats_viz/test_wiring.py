@@ -15,9 +15,9 @@ import pytest
 pytest.importorskip("dash")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "viz_demo"))
 
-import pages  # noqa: E402
+import pages
 
-from binstats_viz import (  # noqa: E402
+from binstats_viz import (
     build,
     comparers,
     controls,
@@ -28,7 +28,7 @@ from binstats_viz import (  # noqa: E402
     steps,
     views,
 )
-from binstats_viz.layout import cid  # noqa: E402
+from binstats_viz.layout import cid
 
 PAGE = pages.AMOUNTS
 
@@ -113,7 +113,7 @@ def test_a_change_reaches_the_store_and_an_opened_panel_changes_nothing(cockpit)
     assert new["changed"] == [keys.card(0, "stat")] and new["values"][keys.card(0, "stat")] == ["mean", "gini"]
     # closed and opened again: the panel shows the stored value
     _, body = layout.opened_section(PAGE, found, layout.COMPONENTS, keys.section(0), new["values"])
-    assert dict((i["key"], v) for i, v in _drawn(body))[keys.card(0, "stat")] == ["mean", "gini"]
+    assert {i["key"]: v for i, v in _drawn(body)}[keys.card(0, "stat")] == ["mean", "gini"]
 
 
 def test_a_switch_own_starts_from_the_page_value(cockpit):
@@ -254,7 +254,7 @@ def test_a_group_comparison_groups_every_view_alike():
 @pytest.fixture(scope="module")
 def saving_app() -> tuple:
     pytest.importorskip("matplotlib")  # the distribution views' figures
-    import saving  # noqa: PLC0415
+    import saving
 
     app = build([PAGE], "Test", renderers=saving.renderers())
     h = data.load(PAGE)

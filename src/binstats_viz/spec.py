@@ -505,7 +505,7 @@ class Page:
         found = self.__dict__.get("_statistics")  # a frozen dataclass: the cache bypasses __setattr__
         if found is None:
             from . import (
-                statistics,  # noqa: PLC0415 -- the constructors build on this module's types
+                statistics,
             )
 
             found = statistics.offered(self)
@@ -535,7 +535,7 @@ def validate(page: Page) -> list[str]:
             problems.append(f"facet {axis!r}: give labels or grids, not both or neither")
     for axis in [*page.by, *page.always_by]:
         if axis not in page.facets:
-            problems.append(f"grouping {axis!r} is not a facet")
+            problems.append(f"grouping {axis!r} is not a facet")  # noqa: PERF401 - one check after the other reads better
     for key, preset in page.presets.items():
         if preset.default not in preset.options:
             problems.append(f"preset {key!r} has no option {preset.default!r}")
@@ -555,9 +555,11 @@ def validate(page: Page) -> list[str]:
                 if missing := _sorted(keys - known):
                     problems.append(f"map: regions without {name}: {missing[:5]}")
     if page.flows is not None:
-        for axis in (page.flows.origin, page.flows.destination):
-            if axis not in categories:
-                problems.append(f"flows axis {axis!r} is not a category facet")
+        problems.extend(
+            f"flows axis {axis!r} is not a category facet"
+            for axis in (page.flows.origin, page.flows.destination)
+            if axis not in categories
+        )
     content = page.content
     if isinstance(content, Distribution):
         if content.stat not in page.statistics():

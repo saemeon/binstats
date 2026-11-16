@@ -20,7 +20,7 @@ from ._axes import (
     measures,
     quantile_edges,
 )
-from .build import bin, histogram  # noqa: A004
+from .build import bin, histogram
 from .comparison import distance, divergence, pair, polarization
 from .decomposition import (
     decompose_growth,
@@ -46,7 +46,7 @@ from .indices import (
 )
 from .ops import (
     concat,
-    filter,  # noqa: A004
+    filter,
     min_weight_edges,
     normalize,
     project,
@@ -83,19 +83,12 @@ from .stats import (
 )
 
 __all__ = [
-    "prep_fan_plot",
-    "prep_heatmap_plot",
-    "prep_ridge_plot",
-    "prep_shares_plot",
     "QUANTILE_SHAPE_LEVELS",
     "SHARE_RATIO_LEVELS",
     "Axis",
     "Schema",
     "average",
     "axes",
-    "edges",
-    "is_coarsening",
-    "labels",
     "bin",
     "bins",
     "boxplot",
@@ -112,8 +105,9 @@ __all__ = [
     "density",
     "describe",
     "distance",
-    "export",
     "divergence",
+    "edges",
+    "export",
     "filter",
     "first_of_year",
     "fixed_composition_quantile",
@@ -121,6 +115,8 @@ __all__ = [
     "half_width",
     "histogram",
     "huber",
+    "is_coarsening",
+    "labels",
     "lmoments",
     "lorenz",
     "mad",
@@ -133,6 +129,10 @@ __all__ = [
     "pair",
     "per_group",
     "polarization",
+    "prep_fan_plot",
+    "prep_heatmap_plot",
+    "prep_ridge_plot",
+    "prep_shares_plot",
     "project",
     "quantile",
     "quantile_curves",

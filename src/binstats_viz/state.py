@@ -308,7 +308,7 @@ def cascade(page: Page, card: Card, settings: Mapping[str, object], steps: Mappi
     return comparers_.grouped(replace(card, by=tuple(grouping), post=post))
 
 
-def view_state(  # noqa: PLR0913
+def view_state(
     page: Page,
     prepare: Callable[[tuple, tuple], pl.DataFrame],
     values: Mapping[str, object],

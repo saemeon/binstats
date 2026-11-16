@@ -228,7 +228,7 @@ def _representative(lo: str, hi: str) -> nw.Expr:
     return nw.when(~nw.col("_mean").is_null()).then(nw.col("_mean")).otherwise(midpoint)
 
 
-def _fenced(  # noqa: PLR0913
+def _fenced(
     d: Frame,
     within: list[str],
     lo: str,
@@ -267,7 +267,7 @@ def _fenced(  # noqa: PLR0913
     )
 
 
-def _whiskers(  # noqa: PLR0913
+def _whiskers(
     d: Frame,
     within: list[str],
     lo: str,
@@ -375,7 +375,7 @@ def whiskers(
     return _whiskers(d, within, lo, hi, k).select(*keys, "whislo", "whishi")
 
 
-def _mean(  # noqa: PLR0913
+def _mean(
     d: Frame,
     within: list[str],
     lo: str,
@@ -602,7 +602,7 @@ def mad(
     return dz.groups.assign(mad=out)
 
 
-def _group_bins(  # noqa: PLR0913
+def _group_bins(
     h: IntoFrame,
     axis: str,
     by: str | Sequence[str] | None,
@@ -617,7 +617,7 @@ def _group_bins(  # noqa: PLR0913
 
 
 @output(sort=True)
-def huber(  # noqa: PLR0913
+def huber(
     h: IntoFrameT,
     axis: str,
     *,
@@ -689,7 +689,7 @@ def huber(  # noqa: PLR0913
 
 
 @_dense.by_rows
-def _huber_rows(  # noqa: PLR0913
+def _huber_rows(
     dz: _dense.Dense,
     w: np.ndarray,
     rep: np.ndarray,
@@ -900,7 +900,7 @@ def gini(
 
 
 @output(sort=True)
-def per_group(  # noqa: PLR0913
+def per_group(
     h: IntoFrameT,
     axis: str,
     reduce: Callable[[np.ndarray, np.ndarray, np.ndarray], Iterable[float]],
@@ -1044,7 +1044,7 @@ def lmoments(
 
 
 @output(sort=True)
-def trimmed_mean(  # noqa: PLR0913
+def trimmed_mean(
     h: IntoFrameT,
     axis: str,
     trim: float = 0.1,
@@ -1096,7 +1096,7 @@ def trimmed_mean(  # noqa: PLR0913
     -----
     The bins are collected and computed for all groups at once.
     """
-    if not 0 <= trim < 0.5:  # noqa: PLR2004
+    if not 0 <= trim < 0.5:
         msg = "trim must lie in [0, 0.5)"
         raise ValueError(msg)
 

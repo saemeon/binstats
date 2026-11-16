@@ -153,7 +153,7 @@ def _pairs(p: pd.DataFrame, along: list[str], refs: dict[str, Any]) -> pd.DataFr
     return pairs[(pairs[along].to_numpy() != pairs[targets].to_numpy()).any(axis=1)]
 
 
-def _sides(  # noqa: PLR0913
+def _sides(
     h: IntoFrame,
     along: str | Sequence[str],
     ref: Ref,
@@ -205,7 +205,7 @@ def _sides(  # noqa: PLR0913
 
 
 @output(sort=True)
-def pair(  # noqa: PLR0913
+def pair(
     h: IntoFrameT,
     *,
     along: str | Sequence[str],
@@ -271,7 +271,7 @@ def _level(along: str | Sequence[str]) -> list[str]:
     return [*axes, *(f"{a}_ref" for a in axes)]
 
 
-def _level_arrays(  # noqa: PLR0913
+def _level_arrays(
     p: pd.DataFrame,
     axis: str,
     level: list[str],
@@ -316,7 +316,7 @@ def _pair_rows(
 
 
 @output(sort=True)
-def distance(  # noqa: PLR0913
+def distance(
     h: IntoFrameT,
     axis: str,
     *,
@@ -426,7 +426,7 @@ def distance(  # noqa: PLR0913
 
 
 @output(sort=True)
-def divergence(  # noqa: PLR0913
+def divergence(
     h: IntoFrameT,
     axis: str,
     *,
@@ -523,7 +523,7 @@ def divergence(  # noqa: PLR0913
 
 
 @output(sort=True)
-def polarization(  # noqa: PLR0913
+def polarization(
     h: IntoFrameT,
     axis: str,
     *,

@@ -163,7 +163,7 @@ def heatmap_table(
     return check_coords(c[columns])
 
 
-def plot_heatmap(  # noqa: PLR0913
+def plot_heatmap(
     data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
     *,
     color: Any = COLORS["dark_blue"],

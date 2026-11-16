@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -160,7 +161,7 @@ def fan_table(
     return check_coords(c[[*COORD_COLUMNS, "q_lo", "q_hi", *extra]])
 
 
-def plot_fan(  # noqa: PLR0913
+def plot_fan(
     data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
     *,
     x_labels: Mapping[Any, str] | None = None,
@@ -295,7 +296,7 @@ def plot_fan(  # noqa: PLR0913
         levels = sorted({*coords["q_lo"], *coords["q_hi"]})
         r, g, b, a = to_rgba(bands["color"].iloc[0])
         blocks = []
-        for lo, hi in zip(levels[:-1], levels[1:], strict=True):
+        for lo, hi in itertools.pairwise(levels):
             depth = int(((bands["q_lo"] <= lo) & (bands["q_hi"] >= hi)).sum())
             blocks.append((lo, hi, hex_color((r, g, b), alpha=1 - (1 - a) ** depth)))
         cbar = bin_colorbar(

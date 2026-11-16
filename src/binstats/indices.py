@@ -146,7 +146,7 @@ def quantile_ratios(
 
 
 @output(sort=True)
-def share_above(  # noqa: PLR0913
+def share_above(
     h: IntoFrameT,
     axis: str,
     at: float | Sequence[float] | IntoFrameT,
@@ -206,7 +206,7 @@ def share_above(  # noqa: PLR0913
 
 
 @output(sort=True)
-def share_between(  # noqa: PLR0913
+def share_between(
     h: IntoFrameT,
     axis: str,
     lower: float = -np.inf,
@@ -266,7 +266,7 @@ def share_between(  # noqa: PLR0913
     return out[[*keys, "share_between"]]
 
 
-def _eager_bins(  # noqa: PLR0913
+def _eager_bins(
     h: IntoFrame,
     axis: str,
     by: str | Sequence[str] | None,
@@ -419,7 +419,7 @@ def share_ratios(curve: IntoFrameT) -> IntoFrameT:
 
 
 @output(sort=True)
-def fixed_composition_quantile(  # noqa: PLR0913
+def fixed_composition_quantile(
     h: IntoFrameT,
     axis: str,
     q: float | Sequence[float] = 0.5,
@@ -498,7 +498,7 @@ def fixed_composition_quantile(  # noqa: PLR0913
 
 
 @output(sort=True)
-def quantile_curves(  # noqa: PLR0913
+def quantile_curves(
     h: IntoFrameT,
     axis: str,
     q: Sequence[float] = (

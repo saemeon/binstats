@@ -11,9 +11,9 @@ pytest.importorskip("docx")
 pytest.importorskip("kaleido")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "viz_demo"))
 
-import cockpit  # noqa: E402
-import docx  # noqa: E402
-import report  # noqa: E402
+import cockpit
+import docx
+import report
 
 
 def test_the_report_has_both_pages_and_an_image_per_tile(tmp_path):

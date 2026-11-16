@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import itertools
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -138,7 +139,7 @@ def contract_problems(frame: Frame) -> list[str]:
         out += [
             f"edge {c!r} is not numeric" for c in edges if not dtypes[c].is_numeric()
         ]
-        if len(edges) == 2 and name in cols and dtypes[name].is_numeric():  # noqa: PLR2004
+        if len(edges) == 2 and name in cols and dtypes[name].is_numeric():
             out.append(f"the label column {name!r} of an interval axis is numeric")
     return out
 
@@ -274,7 +275,7 @@ def edges(values: Iterable[float]) -> tuple[float, ...]:
         Bin edges.
     """
     out = tuple(float(v) for v in values)
-    if len(out) < 2 or np.isnan(out).any() or (np.diff(out) <= 0).any():  # noqa: PLR2004
+    if len(out) < 2 or np.isnan(out).any() or (np.diff(out) <= 0).any():
         msg = f"edges must be at least two, without NaN, strictly increasing: {out}"
         raise ValueError(msg)
     return out
@@ -356,7 +357,7 @@ def labels(grid: tuple[float, ...]) -> list[str]:
     grid : tuple of float
         Bin edges.
     """
-    return [label(a, b) for a, b in zip(grid[:-1], grid[1:], strict=True)]
+    return [label(a, b) for a, b in itertools.pairwise(grid)]
 
 
 def is_coarsening(coarse: Sequence[float], fine: Sequence[float]) -> bool:

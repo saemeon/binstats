@@ -121,7 +121,7 @@ def test_equal_medians_give_finite_terms():
 
 
 def test_on_polars():
-    import polars as pl  # noqa: PLC0415
+    import polars as pl
 
     h = _hist({(T0, "Small"): (3000, 0.01), (T1, "Small"): (3000, 0.015)}, seed=6)
     new = decompose_quantile(

@@ -5,6 +5,7 @@ The only code that spreads the weight within a bin and closes open bins.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -30,7 +31,7 @@ _DENSE_FROM_BANDS = 20
 _MIN_SMOOTH_LEN = 3
 
 
-def _bins(  # noqa: PLR0913
+def _bins(
     h: Frame,
     axis: str,
     by: str | Sequence[str] | None,
@@ -108,7 +109,7 @@ def _bins(  # noqa: PLR0913
 
 @output(sort=True)
 @native
-def bins(  # noqa: PLR0913
+def bins(
     h: IntoFrameT,
     axis: str,
     *,
@@ -206,7 +207,7 @@ def _split_at_means(d: Frame, lo: str, hi: str) -> Frame:
     return nw.concat([f.with_columns(nw.col("_w").cast(nw.Float64)) for f in parts])
 
 
-def _quantiles(  # noqa: PLR0913
+def _quantiles(
     d: Frame,
     within: list[str],
     lo: str,
@@ -284,7 +285,7 @@ def _check_levels(q: float | Sequence[float]) -> np.ndarray:
 
 @output(sort=True)
 @native
-def quantile(  # noqa: PLR0913
+def quantile(
     h: IntoFrameT,
     axis: str,
     q: float | Sequence[float] = 0.5,
@@ -389,7 +390,7 @@ def quantile(  # noqa: PLR0913
 
 @output(sort=True)
 @native
-def cdf(  # noqa: PLR0913
+def cdf(
     h: IntoFrameT,
     axis: str,
     at: float | Sequence[float] | IntoFrameT,
@@ -460,7 +461,7 @@ def cdf(  # noqa: PLR0913
     return _cdf(d, keys, within, lo, hi, at, axis, name)
 
 
-def _cdf(  # noqa: PLR0913
+def _cdf(
     d: Frame,
     keys: list[str],
     within: list[str],
@@ -534,7 +535,7 @@ def _band_sums(
     point = low == up
     # per-row columns first, then plain sums (fast on every engine)
     parts = []
-    for i, (a, b) in enumerate(zip(bands[:-1], bands[1:], strict=True)):
+    for i, (a, b) in enumerate(itertools.pairwise(bands)):
         # a bin collapsed onto a point (tail="edge") belongs to the band holding it
         inside = (
             nw.when(point)
@@ -647,7 +648,7 @@ def unresolved(
 
 @output(sort=True)
 @native
-def mass(  # noqa: PLR0913
+def mass(
     h: IntoFrameT,
     axis: str,
     edges: Sequence[float],
@@ -792,7 +793,7 @@ def _cell_edges(grid: np.ndarray) -> np.ndarray:
 
     Inner edges are the midpoints; the outer edges lie half a step outside.
     """
-    if len(grid) < 2 or (np.diff(grid) <= 0).any():  # noqa: PLR2004
+    if len(grid) < 2 or (np.diff(grid) <= 0).any():
         msg = "grid must be strictly increasing with at least two points"
         raise ValueError(msg)
     mid = (grid[:-1] + grid[1:]) / 2
@@ -801,7 +802,7 @@ def _cell_edges(grid: np.ndarray) -> np.ndarray:
 
 @output(sort=True)
 @native
-def density(  # noqa: PLR0913
+def density(
     h: IntoFrameT,
     axis: str,
     grid: npt.ArrayLike,

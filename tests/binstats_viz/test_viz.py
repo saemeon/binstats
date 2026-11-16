@@ -19,11 +19,11 @@ import pytest
 pytest.importorskip("dash")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "viz_demo"))
 
-import pages  # noqa: E402
-import synthetic  # noqa: E402
+import pages
+import synthetic
 
-import binstats  # noqa: E402
-from binstats_viz import (  # noqa: E402
+import binstats
+from binstats_viz import (
     compute,
     data,
     keys,
@@ -33,7 +33,7 @@ from binstats_viz import (  # noqa: E402
     steps,
     views,
 )
-from binstats_viz.spec import (  # noqa: E402
+from binstats_viz.spec import (
     Band,
     Card,
     Context,
@@ -427,7 +427,7 @@ def test_selection_after_loading_links_chips_and_clear():
 
 
 def test_an_empty_selection_or_a_failing_view_draws_a_note():
-    from binstats_viz import callbacks  # noqa: PLC0415
+    from binstats_viz import callbacks
 
     empty = _view(pages.GROWTH, chosen={**_defaults(pages.GROWTH)[2], "region": []})
     figure = callbacks.draw(views.VIEWS["chart"]["lines"], empty)
@@ -441,7 +441,7 @@ def test_an_empty_selection_or_a_failing_view_draws_a_note():
 
 
 def _setting(page: Page, cards: int = 4):
-    from binstats_viz import controls  # noqa: PLC0415
+    from binstats_viz import controls
 
     have = views.facts(page, data.load(page))
     offered = {slot: views.offered(registry, have) for slot, registry in views.VIEWS.items()}
@@ -449,7 +449,7 @@ def _setting(page: Page, cards: int = 4):
 
 
 def test_controls_are_coerced_shown_and_routed():
-    from binstats_viz import callbacks, controls  # noqa: PLC0415
+    from binstats_viz import callbacks, controls
 
     setting = _setting(pages.GROWTH)
     found = controls.collect(setting, controls.GROUPS)
@@ -483,7 +483,7 @@ def test_controls_are_coerced_shown_and_routed():
 
 
 def test_cards_compose_and_inherit_the_page_settings():
-    from binstats_viz import controls  # noqa: PLC0415
+    from binstats_viz import controls
 
     page = pages.GROWTH
     offered = steps.offered(page)
@@ -519,7 +519,7 @@ def test_steps_before_and_after_a_statistic():
     # pre: the median of the core is within the core
     cored = Card(stats=("median",), by=(), pre=("region",), step_params={"region": {"of": "core"}})
     within, _ = compute.series(h, page, [cored], chosen, grids, steps=offered)
-    edges = statistics._core_edges(h, ["date"], compute.context(page, chosen), 2.0, smooth=None, above=None, floor=None, grid=None)  # noqa: SLF001
+    edges = statistics._core_edges(h, ["date"], compute.context(page, chosen), 2.0, smooth=None, above=None, floor=None, grid=None)
     joined = within.join(edges, on="date")
     assert ((joined["value"] >= joined["lower"]) & (joined["value"] <= joined["upper"])).all()
     assert within["series"][0] == "all" and "within the range of: core mean" in compute.kind_name(page, cored, "median", offered)
@@ -609,7 +609,7 @@ def test_card_views_apply_post_steps_and_survive_an_empty_card():
 
 def test_regions_are_whole_bins_shaded_as_the_step_keeps_them():
     page = pages.AMOUNTS
-    h, grids, chosen = _selected(page)
+    h, _grids, chosen = _selected(page)
     period = h["date"].max()
     in_period = h.filter(pl.col("date") == period)
     edges = set(in_period["amount_lo"].to_list()) | set(in_period["amount_hi"].to_list())
@@ -637,7 +637,7 @@ def test_slots_share_one_selection_and_one_period_is_taken_first():
 
 
 def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
-    from binstats_viz import comparers  # noqa: PLC0415
+    from binstats_viz import comparers
 
     page = pages.AMOUNTS
     h, grids, chosen = _selected(page)
@@ -683,7 +683,7 @@ def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
 
 
 def test_a_card_weighs_its_own_way_and_views_of_one_value_show_the_chosen_card():
-    from binstats_viz import controls  # noqa: PLC0415
+    from binstats_viz import controls
 
     page = pages.AMOUNTS
     h, grids, chosen = _selected(page)
@@ -747,7 +747,7 @@ def test_a_weight_is_claimed_only_where_it_applies_and_decompositions_say_what_t
 
 def test_only_the_range_keeps_what_is_shaded_with_the_cards_own_parameters():
     page = pages.AMOUNTS
-    h, grids, chosen = _selected(page)
+    h, _grids, chosen = _selected(page)
     offered = steps.offered(page)
     period = h["date"].max()
     card = Card(stats=("trimmed",), params={"trimmed": {"trim": 0.3}}, by=(), pre=("region",), step_params={"region": {"of": "trimmed"}})
@@ -812,7 +812,7 @@ def test_month_end_dates_compare_and_smooth_by_month():
 
 def test_reweight_holds_the_shares_within_each_group_of_the_view():
     page = pages.AMOUNTS
-    h, grids, chosen = _selected(page)
+    h, _grids, chosen = _selected(page)
     offered = steps.offered(page)
     card = Card(stats=("median",), by=("group",), pre=("reweight",), step_params={"reweight": {"group": "region"}})
     held = compute.card_histogram(h, page, card, chosen, offered)
@@ -822,7 +822,7 @@ def test_reweight_holds_the_shares_within_each_group_of_the_view():
 
 
 def test_controls_after_the_review_nothing_sticks_the_picker_and_the_routing():
-    from binstats_viz import callbacks, controls  # noqa: PLC0415
+    from binstats_viz import callbacks, controls
 
     setting = _setting(pages.AMOUNTS)
     found = controls.collect(setting, controls.GROUPS)
@@ -879,7 +879,7 @@ def test_null_facet_values_stay_while_everything_is_checked_and_the_core_share_h
 
 
 def test_a_chart_and_a_card_set_their_own_settings():
-    from binstats_viz import controls, levels  # noqa: PLC0415
+    from binstats_viz import controls, levels
 
     # a chart's own settings: a switch and a copy each, where its views use them
     setting = _setting(pages.AMOUNTS)
@@ -903,7 +903,7 @@ def test_a_chart_and_a_card_set_their_own_settings():
 
 
 def test_the_state_is_data_stored_shared_and_kept_in_step():
-    from binstats_viz import callbacks, controls  # noqa: PLC0415
+    from binstats_viz import callbacks, controls
 
     found = controls.collect(_setting(pages.AMOUNTS), controls.GROUPS)
     by_key = {c.key: c for c in found}
@@ -935,7 +935,7 @@ def test_the_state_is_data_stored_shared_and_kept_in_step():
 
 
 def test_the_cockpit_frames_every_chart_and_draws_a_section_when_opened():
-    from binstats_viz import controls, layout  # noqa: PLC0415
+    from binstats_viz import controls, layout
 
     page = pages.AMOUNTS
     setting = _setting(page)
@@ -974,7 +974,7 @@ def test_contributions_by_group_add_up_to_the_level_and_the_change():
 
 
 def test_build_rejects_a_page_that_does_not_fit_its_histogram():
-    from binstats_viz import PageError, build  # noqa: PLC0415
+    from binstats_viz import PageError, build
 
     bad = dataclasses.replace(SPEC, facets={"group": Facet("Group", labels={"a": "A"})})
     with pytest.raises(PageError, match="without a label"):
@@ -1026,7 +1026,7 @@ def test_binstats_viz_is_generic(module):
 
 
 def test_importing_the_package_does_not_import_dash():
-    import subprocess  # noqa: PLC0415
+    import subprocess
 
     code = "import sys; import binstats_viz; print('dash' in sys.modules)"
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)

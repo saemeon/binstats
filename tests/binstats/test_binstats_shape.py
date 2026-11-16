@@ -42,7 +42,7 @@ def test_shape_of_gaussians(gauss):
 
 def test_mode_and_half_widths_of_an_exact_gaussian():
     # expected counts, no sampling noise: N(0.01, 0.02) on 0.1 pp bins
-    from scipy import stats  # noqa: PLC0415
+    from scipy import stats
 
     edges = np.round(np.arange(-0.1, 0.1201, 0.001), 4)
     counts = np.diff(stats.norm.cdf(edges, 0.01, 0.02)) * 1e6

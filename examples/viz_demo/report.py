@@ -11,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # cockpit, pages, synthetic
 
-import cockpit  # noqa: E402
-from dash_cockpit import report  # noqa: E402
+import cockpit
+from dash_cockpit import report
 
 TITLE = "binstats_viz in a cockpit"
 

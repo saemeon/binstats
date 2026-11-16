@@ -170,16 +170,16 @@ def binned_mean(label: str = "Mean") -> Statistic:
 def average(variable: str, label: str = "Mean") -> Statistic:
     """Return the mean of a variable from its stored sum, ``sum_<variable>`` over the weight (``binstats.average``); its change decomposes (``binstats.decompose_mean``)."""
 
-    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         return _value(binstats.average(h, variable, by=by), "average")
 
-    def decompose(h: pl.DataFrame, context: Context, *, group: str, along: str, ref: object, shapley: bool = False) -> pl.DataFrame:  # noqa: ARG001
+    def decompose(h: pl.DataFrame, context: Context, *, group: str, along: str, ref: object, shapley: bool = False) -> pl.DataFrame:
         if shapley:
             table = binstats.decompose_mean_shapley(h, variable, along=along, ref=ref, groups=[group])
             return table.rename({f"composition_{group}": "composition"})
         return binstats.decompose_mean(h, variable, along=along, ref=ref, group=group)
 
-    def split(h: pl.DataFrame, by: list[str], group: str, context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def split(h: pl.DataFrame, by: list[str], group: str, context: Context) -> pl.DataFrame:
         return _parts(h, by, group, pl.col(f"sum_{variable}").sum(), pl.col("count").sum())
 
     statistic = Statistic(label, func, of_axis=True, needs=frozenset({f"sum_{variable}"}), decompose=decompose, location=True, weighted=False, split=split)
@@ -304,7 +304,7 @@ def huber(c: float = 1.345, label: str | None = None) -> Statistic:
     return Statistic(label or "Huber centre", func, of_axis=True, controls=(control,), name=name, location=True, region=region)
 
 
-def _core_edges(  # noqa: PLR0913
+def _core_edges(
     h: pl.DataFrame, by: list[str], context: Context, k: float, *, smooth: float | None, above: float | None, floor: float | None, grid: tuple[float, ...] | None
 ) -> pl.DataFrame:
     """Return per group the edges of the core: ``mode``, ``lower`` and ``upper``.
@@ -349,7 +349,7 @@ def _total(h: pl.DataFrame, keys: list[str], weight: str, name: str) -> pl.DataF
     return h.group_by(keys).agg(pl.col(weight).sum().alias(name)) if keys else h.select(pl.col(weight).sum().alias(name))
 
 
-def core(  # noqa: PLR0913
+def core(
     k: float = 2.0,
     *,
     measure: str = "mean",
@@ -383,6 +383,8 @@ def core(  # noqa: PLR0913
     grid : tuple of float, optional
         Points of the density. If None, the finite range in steps of the median bin
         width (at most 2000 points).
+    label : str, optional
+        Name of the statistic. If None, a name from ``measure``.
     """
     options = {"smooth": smooth, "above": above, "floor": floor, "grid": grid}
 
@@ -427,7 +429,7 @@ def core(  # noqa: PLR0913
 def std(variable: str, label: str = "Standard deviation") -> Statistic:
     """Return the standard deviation of a variable from its stored sums of values and squares (``binstats.std``)."""
 
-    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         return _value(binstats.std(h, variable, by=by), "std")
 
     return Statistic(label, func, of_axis=True, needs=frozenset({f"sum_{variable}", f"sum_{variable}_sq"}), weighted=False)
@@ -514,7 +516,7 @@ def gini(label: str = "Gini coefficient") -> Statistic:
 def theil(variable: str, label: str = "Theil index") -> Statistic:
     """Return the Theil index of a variable from its stored sums (``binstats.theil``)."""
 
-    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         return _value(binstats.theil(h, variable, by=by), "theil")
 
     return Statistic(label, func, format=".3f", needs=frozenset({f"sum_{variable}", f"sum_{variable}_log", f"sum_{variable}_xlog"}), weighted=False)
@@ -531,7 +533,7 @@ def share(label: str, lower: float = -float("inf"), upper: float = float("inf"))
     def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         return _value(binstats.share_between(h, context.axis, lower, upper, by=by, **_options(context)), "share_between")
 
-    def region(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def region(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         return _constant(h, by, lower, upper)
 
     def split(h: pl.DataFrame, by: list[str], group: str, context: Context) -> pl.DataFrame:
@@ -560,22 +562,22 @@ def share_above(at: float, label: str | None = None) -> Statistic:
         table = binstats.share_above(h, context.axis, at, by=by, **_options(context))
         return _value(table.drop(context.axis), "share_above")
 
-    def region(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def region(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         return _constant(h, by, at, float("inf"))
 
     return Statistic(label or f"Share above {at:g}", func, format=PERCENT, region=region)
 
 
-def ratio(label: str, numerator: str, denominator: str, *, less_one: bool = True, format: str = PERCENT) -> Statistic:  # noqa: A002
+def ratio(label: str, numerator: str, denominator: str, *, less_one: bool = True, format: str = PERCENT) -> Statistic:
     """Return the ratio of two sum measures, less one if ``less_one`` (a growth rate); a zero denominator gives no value."""
 
-    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def func(h: pl.DataFrame, by: list[str], context: Context) -> pl.DataFrame:
         denominator_sum = pl.col(denominator).sum()
         value = pl.col(numerator).sum() / denominator_sum - (1 if less_one else 0)
         columns = _keys(h, by)
         return h.group_by(columns).agg(value=pl.when(denominator_sum != 0).then(value))
 
-    def split(h: pl.DataFrame, by: list[str], group: str, context: Context) -> pl.DataFrame:  # noqa: ARG001
+    def split(h: pl.DataFrame, by: list[str], group: str, context: Context) -> pl.DataFrame:
         # a growth rate's parts: each group's change over the total at the start
         part = pl.col(numerator).sum() - (pl.col(denominator).sum() if less_one else 0)
         return _parts(h, by, group, part, pl.col(denominator).sum())

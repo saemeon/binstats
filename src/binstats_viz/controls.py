@@ -58,7 +58,7 @@ def _spanned(control: Control, page: Page) -> Control | None:
     return replace(control, min=lower, max=upper, step=control.step or (upper - lower) / 200, default=control.default or (lower, upper))
 
 
-def _owned(  # noqa: PLR0913
+def _owned(
     own: Control, key: str, label: str, chosen: tuple[str, tuple], rename: Callable[[str], str], section: str, page: Page, siblings: frozenset[str] = frozenset()
 ) -> Control | None:
     """Return a statistic's or step's own control in a card: its key, its label, shown while it is chosen and its own conditions hold.
@@ -101,7 +101,7 @@ def cards(setting: Setting) -> list[Control]:
             for own in statistic_.controls:
                 own = replace(own, default=base.params.get(key, {}).get(own.key, own.default))
                 control = _owned(
-                    own, keys.param(i, key, own.key), f"{statistic_.label} · {own.label}", (card_key(i, "stat"), (key,)), lambda k, key=key: keys.param(i, key, k), section, page,
+                    own, keys.param(i, key, own.key), f"{statistic_.label} · {own.label}", (card_key(i, "stat"), (key,)), lambda k, key=key, i=i: keys.param(i, key, k), section, page,
                     frozenset(c.key for c in statistic_.controls),
                 )
                 found += [control] if control else []
@@ -123,7 +123,7 @@ def cards(setting: Setting) -> list[Control]:
                 for own in step.controls:
                     own = replace(own, default=base.step_params.get(key, {}).get(own.key, own.default))
                     control = _owned(
-                        own, keys.step(i, key, own.key), f"{step.label} · {own.label}", (card_key(i, stage), (key,)), lambda k, key=key: keys.step(i, key, k), section, page,
+                        own, keys.step(i, key, own.key), f"{step.label} · {own.label}", (card_key(i, stage), (key,)), lambda k, key=key, i=i: keys.step(i, key, k), section, page,
                         frozenset(c.key for c in step.controls),
                     )
                     found += [control] if control else []
@@ -410,7 +410,7 @@ def _number(control: Control, value: object) -> tuple[float | int, str | None]:
     if control.max is not None and number > control.max:
         number, note = control.max, f"{control.label}: at most {control.max:g}"
     whole = control.step is not None and float(control.step).is_integer()
-    return (int(round(number)) if whole else number), note
+    return (int(round(number)) if whole else number), note  # noqa: RUF046 - number may be a numpy float
 
 
 def coerce_one(control: Control, value: object) -> tuple[object, str | None]:

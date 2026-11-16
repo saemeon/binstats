@@ -12,9 +12,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import pytest  # noqa: E402
+import numpy as np
+import pandas as pd
+import pytest
 
 # Spark 3 (without Arrow) passes naive timestamps between pandas and Spark in this
 # process's local time zone, not the session's: make both UTC
@@ -87,7 +87,7 @@ def spark():
             .config("spark.sql.execution.arrow.pyspark.enabled", "true")
             .getOrCreate()
         )
-    except Exception as exc:  # noqa: BLE001 -- any startup failure means no Spark here
+    except Exception as exc:
         pytest.skip(f"no local Spark: {exc}")
     yield session
     session.stop()

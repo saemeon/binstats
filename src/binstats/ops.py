@@ -250,7 +250,7 @@ def _reference_column(frame: Frame, along: str, ref: AxisRef) -> nw.Expr:
 
 @output(sort=False)
 @native
-def normalize(  # noqa: PLR0913
+def normalize(
     h: IntoFrameT,
     *,
     by: str | Sequence[str] | None = None,
@@ -430,7 +430,7 @@ def _condition(
 
 @output(sort=False)
 @native
-def filter(  # noqa: A001
+def filter(
     h: IntoFrameT, /, *, strict: bool = True, **constraints: Any
 ) -> IntoFrameT:
     """Keep the rows that match all `constraints`, as Polars' ``filter``.
@@ -661,7 +661,7 @@ def _sentinel(dtype: DType) -> int | bool | datetime.date | str:
     if dtype == nw.Date():
         return datetime.date(1970, 1, 1)
     if dtype.is_temporal():
-        return datetime.datetime(1970, 1, 1)  # noqa: DTZ001
+        return datetime.datetime(1970, 1, 1)
     return ""
 
 

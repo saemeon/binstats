@@ -31,9 +31,10 @@ def _difference_unit(before: tuple[str, str], reference: Reference) -> tuple[str
 
 #: The comparers every page offers.
 COMPARERS: Mapping[str, Comparer] = {
-    "difference": Comparer("Difference (a − b)", lambda a, b: a - b, lambda ref: f"minus {ref}", _difference_unit),
+    "difference": Comparer("Difference (a − b)", lambda a, b: a - b, lambda ref: f"minus {ref}", _difference_unit),  # noqa: RUF001 - typographic minus in the label
     "ratio": Comparer(
-        "Relative (a / b − 1)", lambda a, b: pl.when(b > 0).then(a / b - 1), lambda ref: f"relative to {ref}", lambda before, ref: ("relative", ".1%")
+        "Relative (a / b − 1)",  # noqa: RUF001 - typographic minus in the label
+        lambda a, b: pl.when(b > 0).then(a / b - 1), lambda ref: f"relative to {ref}", lambda before, ref: ("relative", ".1%")
     ),
     "log": Comparer(
         "Log ratio (ln a / b)", lambda a, b: pl.when((a > 0) & (b > 0)).then((a / b).log()), lambda ref: f"log ratio to {ref}", lambda before, ref: ("log ratio", ".3f")
