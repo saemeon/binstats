@@ -20,7 +20,7 @@ Statistics and interactive views of binned distributions. Two packages:
   a map) and call `build(pages, title)`. The design:
   [docs/binstats_viz_composition.md](docs/binstats_viz_composition.md). A page is also a
   backend of a dash-cockpit (`binstats_viz.backend.backend(page)`, plain mappings):
-  [docs/cockpit_fit.md](docs/cockpit_fit.md).
+  [devdocs/cockpit_fit.md](devdocs/cockpit_fit.md).
 
 ## Installation
 
