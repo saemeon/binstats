@@ -448,9 +448,11 @@ def reweight(
     if observed not in ("level", "pooled"):
         msg = f"observed must be 'level' or 'pooled', got {observed!r}"
         raise ValueError(msg)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
     if isinstance(ref, (_Target, Mapping)) or _is_frame(ref):
-        return _reweight_to(
-            h,
+        out = _reweight_to(
+            frame,
             group=group,
             ref=ref,
             along=along,
@@ -460,16 +462,17 @@ def reweight(
             tol=tol,
             max_iter=max_iter,
         )
+        return cast("IntoFrameT", out)
     if along is None:
         msg = "a reference inside the data needs along"
         raise ValueError(msg)
     if observed != "level":
         msg = "observed='pooled' needs a target table as ref; use ref='pooled'"
         raise ValueError(msg)
-    gkeys = keys_of(h.collect_schema().names(), group)
+    gkeys = keys_of(frame.collect_schema().names(), group)
     cells = [along, *gkeys]
     w = nw.col("_w")
-    tot = h.group_by(cells).agg(nw.col(weight).sum().alias("_w"))
+    tot = frame.group_by(cells).agg(nw.col(weight).sum().alias("_w"))
     tot = tot.with_columns(
         (w / w.sum().over(along)).alias("_s"), w.sum().over(along).alias("_period")
     )
@@ -489,14 +492,15 @@ def reweight(
     s0 = nw.col("_s0") / nw.col("_s0").sum().over(along)
     factor = nw.when(w > 0).then(s0 * nw.col("_period") / w).otherwise(0.0)
     target = target.select(*cells, factor.alias("_factor"))
-    return _scaled(h, target, cells)
+    out = _scaled(frame, target, cells)
+    return cast("IntoFrameT", out)
 
 
 def _scaled(h: Frame, factors: Frame, cells: list[str]) -> Frame:
     """Multiply the summed measures of ``h`` by ``_factor`` of ``factors`` per cell."""
     out = _join(h, factors, on=cells, how="inner")
     names = measures_of(h.collect_schema().names())
-    scaled = [m for m in names if measure_kind(m)[1]]
+    scaled = [m for m in names if (kind := measure_kind(m)) is not None and kind[1]]
     out = out.with_columns(nw.col(m) * nw.col("_factor") for m in scaled).drop(
         "_factor"
     )
