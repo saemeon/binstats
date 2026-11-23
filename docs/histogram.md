@@ -124,7 +124,7 @@ Operations (return a histogram):
 | `min_weight_edges(h, axis, min_weight, by=)` | edges for `rebin` that merge neighbouring bins until each holds `min_weight` in every group (sparse tails) |
 | `filter(h, strict=, **constraints)`, `remove(...)` | keep (or remove) the rows that match all constraints, as Polars' `filter` and `remove`, one keyword per axis (`size="Small"`, `**{axis: value}`): a value, a list, `slice(lo, hi)` (an interval axis: the bins inside); a row without a value matches no constraint (`filter` drops it, `remove` keeps it); a slice bound inside a bin with weight raises (`strict=False`: no check) |
 | `normalize(h, by=, ref=, along=)` | add `share`: each row's weight over its group's total (or the group's total at the reference level) |
-| `reweight(h, group=, ref=, along=)` | rescale each group to its share at the reference level, or to its share over all levels (`ref="pooled"`), totals kept (fixed composition: `reweight`, then `project`) |
+| `reweight(h, group=, ref=, along=)` | rescale each group to its share at the reference level, to its share over all levels (`ref="pooled"`), or to an external target table (post-stratification, §5), totals kept (fixed composition: `reweight`, then `project`) |
 | `concat({label: h}, axis=)` | stack histograms (same axes and measures) along a new axis; its levels may overlap |
 | `with_labels(h, axis)` | add the label column `[lo, hi)` |
 | `axes(columns)`, `measures(columns)` | the axes (each with its columns) and the measures of a column list, by the naming contract |
@@ -231,6 +231,25 @@ A comparison relates the levels of one or more axes, `along`, to their reference
   composition (for the median this is exactly
   Daly, Hobijn & Wiles's entry and exit terms). The bins of an interval axis must not
   partly overlap between the sides; otherwise both must be rebinned onto common edges.
+- **External targets (post-stratification)**: `reweight` also takes a target table as
+  `ref`, to correct the representation of the groups in the data, e.g. wage bands against
+  an earnings survey. The table has the key columns of the `group` axes (`wage_lo`,
+  `wage_hi`; edges equal to the bins), optionally the `along` column (a target per level;
+  then every level must be in it), and `share`; a dict `{level: share}` does for one
+  category axis. Each cell's summed measures are multiplied by target share / observed
+  share, and each level of `along` keeps its total (`along=None`: one level).
+  `observed="level"` takes the observed shares per level, so every level matches the
+  target; `observed="pooled"` takes them over all levels, so each cell has one fixed
+  factor and the data's own composition changes remain. Several axes: one table over the
+  joint cells, or a dict `{axis: table}` of margins, fitted by raking (iterative
+  proportional fitting until no margin share is off by more than `tol`, else it raises
+  after `max_iter` cycles). `strict=True` raises on shares that do not add up to 1, on a
+  cell with weight but no target, and on a target with no weight in the data;
+  `strict=False` drops these and rescales. The weight per cell of `along` and the group
+  axes is collected once (histogram-sized). The result is a plain histogram and does
+  not record the reweighting. The conditions: the axis means the same in the data and in
+  the target, the data are missing at random within its cells, and the factors stay
+  fixed or move slowly, else they move growth rates.
 
 The decompositions:
 

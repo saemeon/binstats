@@ -12,6 +12,18 @@ GRID = (-np.inf, -0.1, -0.02, -0.005, 0.0, 0.005, 0.01, 0.02, 0.05, 0.1, np.inf)
 ENGINES = ["polars", "polars_lazy", "spark"]
 BY = ["date", "size"]
 YEAR = pd.DateOffset(months=12)
+DATED_TARGET = pd.DataFrame(
+    {
+        "date": pd.to_datetime(
+            ["2023-01-01", "2023-02-01", "2024-01-01", "2024-02-01"] * 2
+        ),
+        "size": ["Small"] * 4 + ["Large"] * 4,
+        "share": [0.3, 0.35, 0.4, 0.45, 0.7, 0.65, 0.6, 0.55],
+    }
+)
+YOY_TARGET = pd.DataFrame(
+    {"yoy_lo": GRID[:-1], "yoy_hi": GRID[1:], "share": np.full(len(GRID) - 1, 0.1)}
+)
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +107,21 @@ FUNCTIONS = {
     "reweight": lambda h: binstats.reweight(h, group="size", ref=YEAR, along="date"),
     "reweight_pooled": lambda h: binstats.reweight(
         h, group="size", ref="pooled", along="date"
+    ),
+    "reweight_target": lambda h: binstats.reweight(
+        h,
+        group="size",
+        ref=pd.DataFrame({"size": ["Small", "Large"], "share": [0.3, 0.7]}),
+        along="date",
+    ),
+    "reweight_target_dated": lambda h: binstats.reweight(
+        h, group="size", ref=DATED_TARGET, along="date", observed="pooled"
+    ),
+    "reweight_raking": lambda h: binstats.reweight(
+        h,
+        group=["size", "yoy"],
+        ref={"size": {"Small": 0.3, "Large": 0.7}, "yoy": YOY_TARGET},
+        strict=False,  # the lowest yoy bin is empty
     ),
     "bins": lambda h: binstats.bins(h, "yoy", by=BY),
     "quantile": lambda h: binstats.quantile(h, "yoy", by=BY),

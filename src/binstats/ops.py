@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime
-from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+import functools
+import numbers
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import numpy as np
@@ -15,7 +17,7 @@ from ._axes import edges as valid_edges
 from ._axes import interval, label, labels, measure_kind, references, snap, validated
 from ._axes import keys as keys_of
 from ._axes import measures as measures_of
-from ._native import native, output
+from ._native import _in_library_of, native, output
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Hashable
@@ -24,6 +26,10 @@ if TYPE_CHECKING:
     from narwhals.typing import Frame, IntoFrame, IntoFrameT
 
     from ._axes import AxisRef
+
+    #: An external target of :func:`reweight`: a frame, ``{level: share}``, or one
+    #: of these per axis.
+    Target = IntoFrame | Mapping[Any, Any]
 
 #: pandas frequency to the period of ``dt.truncate``.
 _PERIODS = {"Y": "1y", "Q": "1q", "M": "1mo"}
@@ -318,38 +324,98 @@ def normalize(
     return out.drop("_all", "_total")
 
 
+#: Largest error of a target's shares from 1 that ``strict`` accepts.
+_SHARE_TOL = 1e-9
+
+
+class _Target:
+    """A target table passed as ``ref``, kept apart from the histogram's backend."""
+
+    def __init__(self, frame: Any) -> None:
+        self.frame = frame
+
+
+def _is_frame(value: Any) -> bool:
+    """Return whether ``value`` is a data frame of any library, native or Narwhals."""
+    found = nw.from_native(value, pass_through=True)
+    return isinstance(found, (nw.DataFrame, nw.LazyFrame))
+
+
+def _held_target(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Wrap ``func`` so that a frame as ``ref`` may come from another library."""
+
+    @functools.wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        ref = kwargs.get("ref")
+        if _is_frame(ref):
+            kwargs["ref"] = _Target(ref)
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+@_held_target
 @output(sort=False)
 @native
 def reweight(
     h: IntoFrameT,
     *,
-    group: str,
-    ref: AxisRef,
-    along: str,
+    group: str | Sequence[str],
+    ref: AxisRef | Target,
+    along: str | None = None,
     weight: str = "count",
+    observed: str = "level",
+    strict: bool = True,
+    tol: float = 1e-10,
+    max_iter: int = 100,
 ) -> IntoFrameT:
-    """Rescale each group so that its share of `weight` equals that at the reference.
+    """Rescale each group so that its share of `weight` equals a reference share.
 
-    The result is a fixed-composition counterfactual: at each level of `along`
-    (e.g. each month), the groups have the same shares as at the reference level,
-    while the total `weight` of the level is unchanged. All summed measures of a
-    group are multiplied by the same factor; ``min_<x>`` and ``max_<x>`` are not
-    changed.
+    The reference is a level of `along` in the data, or an external target table
+    (post-stratification). At each level of `along` (e.g. each month), the groups
+    then have the reference shares, while the total `weight` of the level is
+    unchanged. All summed measures of a group are multiplied by the same factor;
+    ``min_<x>`` and ``max_<x>`` are not changed. The result does not record that
+    it was reweighted: name it so.
 
     Parameters
     ----------
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
-    group : str
-        Axis whose composition is held fixed, e.g. ``"group"``.
+    group : str or sequence of str
+        Axis or axes whose composition is set, e.g. ``"group"`` or
+        ``["wage", "size"]``.
     ref : object
-        Reference for each level of `along`: a level, a function of the level, a
-        ``pd.DateOffset`` subtracted from the level, or ``"pooled"`` (the shares of
-        the weight added up over all levels).
-    along : str
-        Axis whose levels `ref` refers to, e.g. ``"date"``.
+        Reference shares. Inside the data: a level of `along`, a function of the
+        level, a ``pd.DateOffset`` subtracted from the level, or ``"pooled"`` (the
+        shares of the weight added up over all levels). External: a target table,
+        a frame of any library with the key columns of the `group` axes
+        (``<x>_lo``, ``<x>_hi`` for an interval axis), optionally the `along`
+        column, and ``share``; a dict ``{level: share}`` for one category axis; or
+        a dict ``{axis: target}`` of one target per `group` axis (margins, fitted
+        by raking).
+    along : str, optional
+        Axis whose levels `ref` refers to, e.g. ``"date"``. Needed with a reference
+        inside the data. With a target table, if None, the whole histogram is one
+        level.
     weight : str
-        Measure whose shares are held fixed: ``count``, a ``sum_<x>`` or ``share``.
+        Measure whose shares are set: ``count``, a ``sum_<x>`` or ``share``.
+    observed : {"level", "pooled"}
+        With a target table, the observed shares that the factors correct. If
+        ``"level"``, the shares at each level of `along`, so that each level
+        matches the target. If ``"pooled"``, the shares over all levels, so that
+        each cell has one factor at all levels and the data's own changes in
+        composition remain.
+    strict : bool
+        With a target table: if True, raise when the target's shares do not add up
+        to 1, a cell with weight has no target row, or a target row with a positive
+        share has no weight in the data. If False, drop those cells and rows and
+        rescale the target's shares over the remaining ones.
+    tol : float
+        With margins: raking stops when no margin share differs from its target by
+        more than `tol`.
+    max_iter : int
+        With margins: number of raking cycles after which ``reweight`` raises.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.
@@ -357,16 +423,49 @@ def reweight(
     Notes
     -----
     With ``w`` the group's weight at a level, ``W`` the level's total, and ``s0``
-    the group's share at the reference, the factor is ``s0 * W / w``. The shares
-    ``s0`` are taken over the groups present at both levels and rescaled to add up
-    to one. Groups absent at the reference level, and levels without a reference in
-    the data, are dropped.
+    the group's reference share, the factor is ``s0 * W / w``.
+
+    Reference inside the data: the shares ``s0`` are taken over the groups present
+    at both levels and rescaled to add up to one. Groups absent at the reference
+    level, and levels without a reference in the data, are dropped.
+
+    Target table: a target with an `along` column must name every level of
+    `along`. With margins, the factors come from iterative proportional fitting,
+    which matches each margin in turn until all match. With ``observed="pooled"``,
+    the factors are then rescaled so that each level keeps its total. On a lazy
+    frame (Polars lazy, Spark), the weight per cell of `along` and the `group`
+    axes is collected once; the factors are joined back lazily.
 
     Examples
     --------
     >>> binstats.reweight(h, group="group", ref="pooled", along="date")
     >>> binstats.reweight(h, group="group", ref=pd.DateOffset(years=1), along="date")
+    >>> binstats.reweight(h, group="size", ref={"Small": 0.3, "Large": 0.7})
+    >>> binstats.reweight(
+    ...     h, group=["wage", "size"], ref={"wage": wages, "size": sizes}, along="date"
+    ... )
     """
+    if observed not in ("level", "pooled"):
+        msg = f"observed must be 'level' or 'pooled', got {observed!r}"
+        raise ValueError(msg)
+    if isinstance(ref, (_Target, Mapping)) or _is_frame(ref):
+        return _reweight_to(
+            h,
+            group=group,
+            ref=ref,
+            along=along,
+            weight=weight,
+            observed=observed,
+            strict=strict,
+            tol=tol,
+            max_iter=max_iter,
+        )
+    if along is None:
+        msg = "a reference inside the data needs along"
+        raise ValueError(msg)
+    if observed != "level":
+        msg = "observed='pooled' needs a target table as ref; use ref='pooled'"
+        raise ValueError(msg)
     gkeys = keys_of(h.collect_schema().names(), group)
     cells = [along, *gkeys]
     w = nw.col("_w")
@@ -380,7 +479,9 @@ def reweight(
         target = _join(tot, pooled, on=gkeys, how="inner")
     else:
         target = _join(
-            tot.with_columns(_reference_column(tot, along, ref).alias("_ref")),
+            tot.with_columns(
+                _reference_column(tot, along, cast("AxisRef", ref)).alias("_ref")
+            ),
             tot.select(nw.col(along).alias("_ref"), *gkeys, nw.col("_s").alias("_s0")),
             on=["_ref", *gkeys],
             how="inner",
@@ -388,11 +489,295 @@ def reweight(
     s0 = nw.col("_s0") / nw.col("_s0").sum().over(along)
     factor = nw.when(w > 0).then(s0 * nw.col("_period") / w).otherwise(0.0)
     target = target.select(*cells, factor.alias("_factor"))
-    out = _join(h, target, on=cells, how="inner")
+    return _scaled(h, target, cells)
+
+
+def _scaled(h: Frame, factors: Frame, cells: list[str]) -> Frame:
+    """Multiply the summed measures of ``h`` by ``_factor`` of ``factors`` per cell."""
+    out = _join(h, factors, on=cells, how="inner")
     names = measures_of(h.collect_schema().names())
     scaled = [m for m in names if measure_kind(m)[1]]
     out = out.with_columns(nw.col(m) * nw.col("_factor") for m in scaled).drop(
         "_factor"
+    )
+    return out
+
+
+def _reweight_to(
+    h: Frame,
+    *,
+    group: str | Sequence[str],
+    ref: Any,
+    along: str | None,
+    weight: str,
+    observed: str,
+    strict: bool,
+    tol: float,
+    max_iter: int,
+) -> Frame:
+    """Reweight ``h`` to a target table (see :func:`reweight`)."""
+    names = h.collect_schema().names()
+    groups = [group] if isinstance(group, str) else list(group)
+    if along is not None and along not in axes_of(names):
+        msg = f"no axis {along!r}"
+        raise KeyError(msg)
+    if along in groups:
+        msg = f"along {along!r} cannot be a group axis"
+        raise ValueError(msg)
+    margins = _margins(ref, groups, names, along, strict=strict)
+    gkeys = [k for g in groups for k in keys_of(names, g)]
+    cells = gkeys if along is None else [along, *gkeys]
+    totals = h.group_by(cells).agg(nw.col(weight).sum().alias("_w"))
+    observed_weight = _pandas(totals.to_native())  # the one collect, cell-sized
+    factors = _target_factors(
+        observed_weight,
+        margins,
+        gkeys,
+        along,
+        observed=observed,
+        strict=strict,
+        tol=tol,
+        max_iter=max_iter,
+    )
+    table = nw.from_native(_in_library_of(factors, h.to_native()))
+    dtypes = h.collect_schema()
+    table = table.with_columns(nw.col(k).cast(dtypes[k]) for k in cells)
+    return _scaled(h, table, cells)
+
+
+def _margins(
+    ref: Any,
+    groups: list[str],
+    names: list[str],
+    along: str | None,
+    *,
+    strict: bool,
+) -> list[tuple[list[str], pd.DataFrame]]:
+    """Return each target of ``ref`` with its key columns, as pandas."""
+    if isinstance(ref, _Target):
+        ref = ref.frame
+    if isinstance(ref, Mapping) and any(
+        not isinstance(v, numbers.Real) for v in ref.values()
+    ):
+        if set(ref) != set(groups):
+            msg = f"margins {list(ref)} must be given for the group axes {groups}"
+            raise ValueError(msg)
+        return [
+            _target_table(ref[g], keys_of(names, g), along, strict=strict)
+            for g in groups
+        ]
+    keys = [k for g in groups for k in keys_of(names, g)]
+    return [_target_table(ref, keys, along, strict=strict)]
+
+
+def _target_table(
+    target: Any, keys: list[str], along: str | None, *, strict: bool
+) -> tuple[list[str], pd.DataFrame]:
+    """Return a target as pandas with the columns ``keys``, ``along`` and ``share``."""
+    if isinstance(target, Mapping):
+        if len(keys) != 1:
+            msg = f"a dict {{level: share}} needs one category axis, not {keys}"
+            raise ValueError(msg)
+        frame = pd.DataFrame({keys[0]: list(target), "share": list(target.values())})
+    else:
+        native_target = (
+            target.to_native()
+            if isinstance(target, (nw.DataFrame, nw.LazyFrame))
+            else target
+        )
+        frame = _pandas(native_target)
+    timed = along is not None and along in frame.columns
+    expected = [*([along] if timed else []), *keys, "share"]
+    if sorted(frame.columns) != sorted(expected):
+        msg = (
+            f"a target table has the columns {expected} (along optional), "
+            f"got {list(frame.columns)}"
+        )
+        raise ValueError(msg)
+    index = expected[:-1]
+    if frame.duplicated(index).any():
+        msg = f"the target table has more than one row per {index}"
+        raise ValueError(msg)
+    if frame["share"].isna().any() or (frame["share"] < 0).any():
+        msg = "target shares must be non-negative numbers"
+        raise ValueError(msg)
+    if strict:
+        sums = frame.groupby(along)["share"].sum() if timed else frame["share"].sum()
+        off = np.abs(np.asarray(sums, dtype=float) - 1.0)
+        if (off > _SHARE_TOL).any():
+            msg = (
+                f"target shares must add up to 1, got {sums!r} (strict=False rescales)"
+            )
+            raise ValueError(msg)
+    return keys, frame
+
+
+def _aligned(values: pd.Series, like: pd.Series) -> pd.Series:
+    """Return ``values`` converted to the type of the levels ``like``."""
+    if like.dtype.kind == "M":
+        out = pd.to_datetime(values)
+        zone = getattr(like.dtype, "tz", None)
+        if zone is not None and out.dt.tz is None:
+            out = out.dt.tz_localize(zone)
+        return out
+    first = like.dropna().iloc[0] if like.notna().any() else None
+    if isinstance(first, datetime.date) and not isinstance(first, datetime.datetime):
+        return pd.to_datetime(values).dt.date
+    return values.astype(like.dtype) if values.dtype != like.dtype else values
+
+
+def _target_factors(
+    observed_weight: pd.DataFrame,
+    margins: list[tuple[list[str], pd.DataFrame]],
+    gkeys: list[str],
+    along: str | None,
+    *,
+    observed: str,
+    strict: bool,
+    tol: float,
+    max_iter: int,
+) -> pd.DataFrame:
+    """Return the factor ``_factor`` of each cell of ``observed_weight``."""
+    cells = gkeys if along is None else [along, *gkeys]
+    if along is None:
+        levels = [(None, observed_weight)]
+    else:
+        levels = list(observed_weight.groupby(along, dropna=False, sort=False))
+        timed = []
+        for keys, frame in margins:
+            if along in frame.columns:
+                frame = frame.assign(
+                    **{along: _aligned(frame[along], observed_weight[along])}
+                )
+                present = set(frame[along])
+                missing = [v for v, _ in levels if v not in present]
+                if missing:
+                    msg = f"the target table has no shares for the levels {missing}"
+                    raise ValueError(msg)
+            timed.append((keys, frame))
+        margins = timed
+    pooled = observed_weight.groupby(gkeys, dropna=False, sort=False)["_w"].sum()
+    parts = []
+    for level, rows in levels:
+        where = "" if along is None else f" at {along}={level!r}"
+        base = rows[[*gkeys, "_w"]] if observed == "level" else pooled.reset_index()
+        level_targets = [
+            (
+                keys,
+                frame[frame[along] == level].drop(columns=along)
+                if along is not None and along in frame.columns
+                else frame,
+            )
+            for keys, frame in margins
+        ]
+        fitted = _rake(
+            base, level_targets, strict=strict, tol=tol, max_iter=max_iter, where=where
+        )
+        part = rows.merge(fitted, on=gkeys, how="inner")
+        scaled = (part["_w"] * part["_factor"]).sum()
+        if scaled > 0:
+            # each level keeps its total, the weight of dropped cells included
+            part["_factor"] *= rows["_w"].sum() / scaled
+        parts.append(part[[*cells, "_factor"]])
+    out = pd.concat(parts, ignore_index=True)
+    return out
+
+
+def _rake(
+    base: pd.DataFrame,
+    targets: list[tuple[list[str], pd.DataFrame]],
+    *,
+    strict: bool,
+    tol: float,
+    max_iter: int,
+    where: str,
+) -> pd.DataFrame:
+    """Return the factor of each cell of ``base`` that fits it to all ``targets``.
+
+    Cells without weight get the factor 0. With one target, the first cycle fits it
+    exactly; with several, cycles of iterative proportional fitting run until no
+    margin share differs from its target by more than ``tol``.
+    """
+    gkeys = [c for c in base.columns if c != "_w"]
+    empty = base[base["_w"] <= 0].assign(_factor=0.0)
+    cells = base[base["_w"] > 0].reset_index(drop=True)
+    changed = True
+    while changed:  # dropping cells for one margin can empty a row of another
+        changed = False
+        kept = []
+        for keys, target in targets:
+            found = cells.merge(target[keys], on=keys, how="left", indicator=True)
+            unmatched = (found["_merge"] == "left_only").to_numpy()
+            if unmatched.any():
+                if strict:
+                    sample = cells.loc[unmatched, keys].drop_duplicates().head(5)
+                    msg = (
+                        f"cells without a target share{where}: "
+                        f"{sample.to_dict('records')} (strict=False drops them)"
+                    )
+                    raise ValueError(msg)
+                cells = cells[~unmatched].reset_index(drop=True)
+                changed = True
+            having = target.merge(
+                cells[keys].drop_duplicates(), on=keys, how="left", indicator=True
+            )
+            empty_rows = (
+                (having["_merge"] == "left_only") & (having["share"] > 0)
+            ).to_numpy()
+            if empty_rows.any():
+                if strict:
+                    sample = having.loc[empty_rows, keys].head(5)
+                    msg = (
+                        f"target shares without weight in the data{where}: "
+                        f"{sample.to_dict('records')} (strict=False drops them)"
+                    )
+                    raise ValueError(msg)
+                target = target[~empty_rows].reset_index(drop=True)
+                changed = True
+            kept.append((keys, target))
+        targets = kept
+    if not strict:
+        targets = [
+            (k, t.assign(share=t["share"] / t["share"].sum())) for k, t in targets
+        ]
+    if cells.empty:
+        return empty[[*gkeys, "_factor"]]
+    total = cells["_w"].sum()
+    fit = cells["_w"].to_numpy(dtype=float).copy()
+    margins = []
+    for keys, target in targets:
+        codes = cells.groupby(keys, dropna=False, sort=False).ngroup().to_numpy()
+        share = cells[keys].merge(target, on=keys, how="left")["share"].to_numpy()
+        goal = np.zeros(codes.max() + 1 if len(codes) else 0)
+        goal[codes] = share * total
+        margins.append((codes, goal))
+    error = np.inf
+    for _ in range(max_iter):
+        for codes, goal in margins:
+            current = np.bincount(codes, weights=fit, minlength=len(goal))
+            ratio = np.divide(goal, current, out=np.zeros_like(goal), where=current > 0)
+            fit *= ratio[codes]
+        error = max(
+            (
+                np.abs(
+                    np.bincount(codes, weights=fit, minlength=len(goal)) - goal
+                ).max()
+                / total
+                for codes, goal in margins
+            ),
+            default=0.0,
+        )
+        if error <= tol:
+            break
+    else:
+        msg = (
+            f"raking did not converge{where} in {max_iter} cycles "
+            f"(largest share error {error:.2e})"
+        )
+        raise ValueError(msg)
+    cells = cells.assign(_factor=fit / cells["_w"].to_numpy(dtype=float))
+    out = pd.concat(
+        [cells[[*gkeys, "_factor"]], empty[[*gkeys, "_factor"]]], ignore_index=True
     )
     return out
 
@@ -430,9 +815,7 @@ def _condition(
 
 @output(sort=False)
 @native
-def filter(
-    h: IntoFrameT, /, *, strict: bool = True, **constraints: Any
-) -> IntoFrameT:
+def filter(h: IntoFrameT, /, *, strict: bool = True, **constraints: Any) -> IntoFrameT:
     """Keep the rows that match all `constraints`, as Polars' ``filter``.
 
     A constraint is given per axis, by its name:

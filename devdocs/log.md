@@ -21,3 +21,27 @@ Toolkit item "Tooling baseline".
 - `test` group pulls the extras `viz`, `spark`, `charts`, so `uv sync` sets up everything.
 - ruff: library rules added (`B`, `C4`, `SIM`, `RUF`, `PERF`, `D417`); 220 errors fixed (177 by `--fix`), loop lambdas bind their loop variables as defaults, 3 `noqa` with reasons.
 - Tests run in copies outside the repo, before (main) and after (branch): 836 passed → 836 passed.
+
+## [2026-11-23] decision | Reweighting to external targets: one function
+`reweight` takes a target table as `ref`; no separate `reweight_to`, to keep the API small (owner). Several axes: one frame over the joint cells, or a dict `{axis: frame}` of margins. `along` is optional with a target table.
+
+## [2026-11-23] decision | Reweighting to external targets: observed share per level or pooled
+Parameter `observed="level" | "pooled"`, default `"level"` (owner). Level: each level of `along` matches the target exactly. Pooled: one factor per cell from the shares over all levels, so the weights do not move the growth rate. Each level keeps its total weight.
+
+## [2026-11-23] decision | Reweighting to external targets: fixed and time-varying targets
+Both (owner). A target without an `along` column applies to every level; with one, every level of `along` must appear in it, else `reweight` raises (exact match, not as-of; the caller fills the gaps).
+
+## [2026-11-23] decision | Reweighting to external targets: raking in scope
+Several margins at once by iterative proportional fitting (owner). Stops when the largest margin share error is below `tol=1e-10`; raises after `max_iter=100` cycles.
+
+## [2026-11-23] decision | Reweighting to external targets: weights applied, not stored
+Every summed measure of a cell is multiplied by its factor, as `reweight` does. No `sum_weight` column: after the factor it equals the new `count`, and a later `reweight` would scale it again (owner).
+
+## [2026-11-23] decision | Reweighting to external targets: no record in the frame
+Polars and Spark frames have no metadata and pandas `attrs` get lost; the caller names the result (owner).
+
+## [2026-11-23] decision | Reweighting to external targets: validation by strict
+`strict=True` (default) raises when target shares do not add up to 1, a cell with weight has no target row, or a target row with share > 0 has no observed weight. `strict=False` drops those and rescales the target over the common cells, as `reweight` does with internal references (owner).
+
+## [2026-11-23] decision | Reweighting to external targets: target form and engines
+A frame in any library with the key columns of the group axes, optionally `along`, and `share`; edges match the bins exactly. Shortcut: a dict `{level: share}` for one category axis. All engines. Any target table collects the cell totals (`along` × group axes) once, documented in the docstring, so validation and raking share one code path (owner).
