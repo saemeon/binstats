@@ -45,3 +45,6 @@ Polars and Spark frames have no metadata and pandas `attrs` get lost; the caller
 
 ## [2026-11-23] decision | Reweighting to external targets: target form and engines
 A frame in any library with the key columns of the group axes, optionally `along`, and `share`; edges match the bins exactly. Shortcut: a dict `{level: share}` for one category axis. All engines. Any target table collects the cell totals (`along` × group axes) once, documented in the docstring, so validation and raking share one code path (owner).
+
+## [2026-11-23] done | Reweighting to external targets
+`binstats.reweight` takes an external target table as `ref` (one axis, joint cells, raking over margins); commits 4d3a30c and 2bd9bc8. Check 2026-11-23: `uv run pytest -q -k reweight` 45 passed; `docs/histogram.md` describes target tables. Consumer: corp-labour item "Coverage and reweighting".
