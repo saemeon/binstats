@@ -48,3 +48,9 @@ A frame in any library with the key columns of the group axes, optionally `along
 
 ## [2026-11-23] done | Reweighting to external targets
 `binstats.reweight` takes an external target table as `ref` (one axis, joint cells, raking over margins); commits 4d3a30c and 2bd9bc8. Check 2026-11-23: `uv run pytest -q -k reweight` 45 passed; `docs/histogram.md` describes target tables. Consumer: corp-labour item "Coverage and reweighting".
+
+## [2026-11-24] decision | binstats_viz's own arrangements are frozen
+binstats_viz's own arrangements (`sidebar`, `cockpit`, `cockpit-docked`) are frozen: they get no new shell features (owner). They are retired once `binstats_viz.backend` covers corp-labour's 10 dashboard pages in dash-cockpit. New shell features go to dash-cockpit; the adapter stays thin.
+Why: the toolkit vision "generic core, thin adapters; dash-cockpit standardises the dashboard".
+Rejected: keep both shells growing, because that builds every shell feature twice.
+Revisit if dash-cockpit cannot reach production, since corp-labour's packed dashboard then still needs the own app.

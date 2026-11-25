@@ -76,16 +76,42 @@ The five write-backs:
   page. Copying a pinned link makes every page's backend (a pinned link needs every
   control).
 
+## Solved in the adapter (2026-11-24)
+
+- **A failing view shows the error's type and message**, as the own app does: the
+  backend's `draw` catches the view's error, logs it and draws the own app's note figure
+  ("<view>: cannot be drawn for this selection (<type>: <message>)"); a download of a
+  failing view carries that figure and no table. Tested against `callbacks.draw`.
+  Still needed after dash-cockpit's phase 3: its "Show error" fold-out (the traceback)
+  is drawn in debug runs only, and in place of the figure; this note is drawn in every
+  run.
+- **Each tile describes its page by its `about`**: every slot's view `description`,
+  which dash-cockpit (phase 3, 9fbaaa0) shows as the tile's (i), in "About" and under the
+  tile's heading in reports. The backend has no `description`, so "About" does not
+  show the text twice.
+
 ## What does not fit (yet)
 
-- **Facet counts stay in the own app.** The cockpit's options are static; the weights
-  under the other filters (`update_facets`) and the chips of the active filters are not
-  drawn.
+- **Facet counts stay in the own app.** dash-cockpit's options and labels are static
+  (`core.controls.Control.options`: pairs fixed when the backend is made; checked
+  2026-11-24). The weights under the other filters (`update_facets`) and the chips of the
+  active filters are not drawn. dash-cockpit would need one of:
+  - a group's `options(values, context) -> {key: [(value, label), …]}`, called when the
+    group's values change, that relabels the options of its checklists (the values stay
+    the same, so links and coercion do not change); or
+  - a control's `labels` callable of the same shape, per control.
+  Either is a shell feature (navbar redraw), so it waits for dash-cockpit's hardening
+  phase 3. The chips would be a display of the group's values (no write-back).
+- **Slot descriptions and control help** (proposed, awaiting the owner). dash-cockpit
+  shows a view's `description` and a control's `help` as an (i); binstats_viz has text
+  for neither.
+  - `Page.descriptions: Mapping[str, str]`: slot -> what its tile shows, added after the
+    page's `about` in that slot's `description`.
+  - `spec.Control.help: str`: what the control sets, passed as the cockpit control's
+    `help` (the own app could show it as a tooltip, but its arrangements are frozen).
 - **Threads.** The backend computes one tile at a time (a lock): plotly builds figures
   with state that is not thread-safe. Run the app with `threaded=False` or accept the
   serialisation.
 - "Add series" writes the new series' every key into the group (about 40 values), as the
   own app's store does.
-- A failing view is a note "could not be computed" (the cockpit's), where the own app
-  draws the error's type in the figure.
 - A backend that fails to load draws a note on its page; its tiles say "Not available".

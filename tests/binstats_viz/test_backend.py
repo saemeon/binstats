@@ -242,3 +242,34 @@ def test_a_download_has_the_table_the_view_draws(backends):
     assert elements[0]["table"]["rows"] and "value" in elements[0]["table"]["columns"]
     json.dumps(elements, allow_nan=False)
 
+
+
+# ---------------------------------------------------------------------------
+# Errors and descriptions
+# ---------------------------------------------------------------------------
+
+
+def _broken(view_state):
+    raise ValueError("no bins left")
+
+
+BROKEN = views.View("Broken", frozenset(), _broken)
+
+
+def test_a_failing_view_shows_the_errors_type_and_message_as_the_own_app():
+    from binstats_viz import callbacks
+
+    found = {PAGE.name: as_backend(backend(PAGE, views={"chart": {"broken": BROKEN}}))}
+    state_ = _state("chart", {}, {keys.view("chart"): "broken"})
+    mine = _figure(found, state_)
+    assert mine["layout"]["annotations"][0]["text"] == "Broken: cannot be drawn for this selection (ValueError: no bins left)"
+    view_state = state.view_state(PAGE, data.preparer(PAGE, data.load(PAGE)), {}, list(state.everything(PAGE).values()), slot="chart")
+    assert mine == json.loads(callbacks.draw(BROKEN, view_state).to_json())
+    # a download of a failing view carries the note, no table
+    elements = run_node(state_, TILE, found, export=True)
+    assert elements[0]["data"] == mine and "table" not in elements[0]
+
+
+def test_every_tile_describes_its_page_by_its_about(backends):
+    assert PAGE.about
+    assert {v.description for v in backends[PAGE.name].views.values()} == {PAGE.about}

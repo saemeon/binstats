@@ -9,6 +9,7 @@ view's figure is the one binstats_viz's own app draws for the same values.
 """
 
 import json
+import logging
 import math
 import threading
 from collections.abc import Callable, Mapping
@@ -23,6 +24,8 @@ from . import statistics as statistics_
 from . import steps as steps_
 from .spec import Control, Page, Statistic, check, validate
 from .views import SLOTS, View, facts, merged, offered
+
+logger = logging.getLogger(__name__)
 
 #: The key of the page's group.
 GROUP = "page"
@@ -73,6 +76,17 @@ def table(frame: pl.DataFrame) -> dict:
 def figure_element(slot: str, figure: go.Figure) -> dict:
     """Return a figure as a cockpit element, its id the slot (events name it)."""
     return {"kind": "figure", "id": slot, "data": json.loads(figure.to_json())}
+
+
+def draw(view: View, view_state: state.ViewState) -> tuple[go.Figure, bool]:
+    """Return the view's figure as the own app draws it (``callbacks.draw``), and whether the view failed: then a note with the error's type and message."""
+    if view_state.selection.is_empty():
+        return figures.message(figures.EMPTY), False
+    try:
+        return view.draw(view_state), False
+    except Exception as error:
+        logger.exception("view %r on page %r failed", view.label, view_state.page.name)
+        return figures.message(f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"[:300]), True
 
 
 def _card_on(control: Control) -> tuple:
@@ -170,8 +184,8 @@ def backend(
             return controls_.plain(controls_.compose(values, "duplicate", int(rest), cards, start))
         return {}
 
-    def compute(slot: str, values: Mapping) -> tuple[View, state.ViewState, go.Figure]:
-        """Return the slot's chosen view, its state and its figure, as binstats_viz's own app draws them for these values."""
+    def compute(slot: str, values: Mapping) -> tuple[View, state.ViewState, go.Figure, bool]:
+        """Return the slot's chosen view, its state, its figure as binstats_viz's own app draws them for these values, and whether the view failed."""
         coerced, _ = controls_.coerce(every, values)
         labels = offers[slot]
         first = page.views.get(slot) if page.views.get(slot) in labels else next(iter(labels))
@@ -180,8 +194,8 @@ def backend(
         with lock:
             view_state = state.view_state(page, prepare, coerced, checked, options=keys.options_of(coerced, slot, key), slot=slot, steps=page_steps, most=cards, memo=memo)
             view = registry[slot][key]
-            figure = figures.message(figures.EMPTY) if view_state.selection.is_empty() else view.draw(view_state)
-        return view, view_state, figure
+            figure, failed = draw(view, view_state)
+        return view, view_state, figure, failed
 
     def slot_view(slot: str) -> dict:
         """Return a slot as a cockpit view: its figure; for a download also the table it draws and its kind."""
@@ -190,9 +204,9 @@ def backend(
             return [figure_element(slot, compute(slot, values)[2])]
 
         def export(values: Mapping, context: Mapping) -> list[dict]:
-            view, view_state, figure = compute(slot, values)
+            view, view_state, figure, failed = compute(slot, values)
             element = figure_element(slot, figure)
-            if view_state.selection.is_empty():
+            if failed or view_state.selection.is_empty():
                 return [element]
             with lock:
                 kind, drawn = view.export(view_state) if view.export is not None else export_.traces_table(figure)
@@ -204,7 +218,7 @@ def backend(
         label = SLOTS[slot].label if slot in SLOTS else slot.capitalize()
         # a tile owns what the own app lets its chart own (``controls.CHART_OWN``)
         ownable = [k for k in controls_.CHART_OWN.get(slot, ()) if k in shared_keys]
-        found = {"label": label, "run": run, "export": export, "controls": [mapping(c) for c in every if keys.slot_of(c.key) == slot], "ownable": ownable}
+        found = {"label": label, "run": run, "export": export, "controls": [mapping(c) for c in every if keys.slot_of(c.key) == slot], "ownable": ownable, "description": page.about}
         if slot == "map" and page.map is not None:
             region = facet_key(page.map.axis, None)
 
