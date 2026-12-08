@@ -94,3 +94,11 @@ The first release on PyPI gets the version 0.0.1, tag `v0.0.1` (owner). Rejected
 
 ## [2026-12-08] decision | The package metadata names the author without an e-mail
 `authors` and `maintainers` in `pyproject.toml` hold the name only (owner), since PyPI shows the metadata publicly.
+
+## [2026-12-08] decision | No trial upload to TestPyPI
+The first release goes to PyPI without a trial on TestPyPI (owner). The local sdist and wheel pass `twine check`. Risk accepted: a fault that shows only on upload or install costs the version number 0.0.1, and the fix is released as 0.0.2.
+
+## [2026-12-08] done | First release on PyPI
+binstats 0.0.1 is on PyPI: the owner published the GitHub release `v0.0.1` on commit 9a47e6d, and `publish.yml` uploaded by trusted publishing (run 48149033699, all steps passed). PyPI lists `binstats-0.0.1-py3-none-any.whl` and `binstats-0.0.1.tar.gz`, author by name, no e-mail.
+Check 2026-12-08: `uv pip install binstats` from pypi.org in a fresh Python 3.13 environment installs 0.0.1 (with pandas 3.1.2); `import binstats` works, exposes 71 public names and imports neither Dash nor the viewer.
+Before the release: sdist trimmed in `MANIFEST.in`, metadata completed, CHANGELOG section `[0.0.1]`. Not done: the docs site, which returns 404 until GitHub Pages is switched on (roadmap item "Docs site online").
