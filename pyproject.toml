@@ -2,8 +2,12 @@
 name = "binstats"
 dynamic = ["version"]
 description = "Statistics and interactive views of binned distributions"
-keywords = []
+keywords = ["histogram", "binned data", "distribution", "quantile", "statistics", "pandas", "polars", "pyspark", "dash"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -12,12 +16,8 @@ classifiers = [
 ]
 readme = "README.md"
 license = "MIT"
-authors = [
-    { name = "Simon Niederberger", email = "s.niederberger@hotmail.com" },
-]
-maintainers = [
-    { name = "Simon Niederberger", email = "s.niederberger@hotmail.com" },
-]
+authors = [{ name = "Simon Niederberger" }]
+maintainers = [{ name = "Simon Niederberger" }]
 requires-python = ">=3.11"
 dependencies = ["numpy", "pandas>=2.2", "polars", "narwhals"]
 
@@ -32,6 +32,8 @@ charts = ["matplotlib"]
 [project.urls]
 Homepage = "https://github.com/saemeon/binstats"
 Repository = "https://github.com/saemeon/binstats"
+Documentation = "https://saemeon.github.io/binstats/"
+Changelog = "https://github.com/saemeon/binstats/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 test = ["pytest", "pytest-cov", "scipy", "pyarrow", "binstats[viz,spark,charts]"]

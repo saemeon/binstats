@@ -84,3 +84,13 @@ The same change formats all of `src` and `tests` with `ruff format`, so the diff
 dash-cockpit moves from the group `test` to its own group `cockpit` (owner); `dev` includes it, so `uv sync` on the developer's machine is unchanged. CI syncs with `--frozen --no-default-groups` and runs `uv run --no-sync`, because the lock names the path source `../dash-cockpit` and uv reads it for any sync that is not frozen. The 3 test modules that need dash-cockpit (30 tests) skip on CI.
 Rejected: check out the sibling repos in CI (binstats' CI would fail when dash-cockpit's main fails); git URL sources (the local checkouts would no longer be editable).
 Also: the group `lint` (ruff, prek, ty) for the type-check job, and `binstats[charts]` in the group `doc`, since the gallery's examples draw with matplotlib.
+
+## [2026-12-08] done | CI green
+Test, Docs and Checks pass on GitHub for main at commit ce1f83c (runs 48041112695, 48041112767, 48041112690). Test: 5 jobs, Python 3.11 to 3.14 on pandas 3 and Python 3.11 on pandas 2. Checks: `prek` and `typecheck`. Before: all three failed at 887005f (path source `../dash-cockpit` not found; end-of-file fixer, ruff format, ty).
+CI installs without dash-cockpit, so the 3 test modules that need it (30 tests) run on the developer's machine only.
+
+## [2026-12-08] decision | The first release is 0.0.1
+The first release on PyPI gets the version 0.0.1, tag `v0.0.1` (owner). Rejected: 0.1.0, the proposal that matched the fallback version.
+
+## [2026-12-08] decision | The package metadata names the author without an e-mail
+`authors` and `maintainers` in `pyproject.toml` hold the name only (owner), since PyPI shows the metadata publicly.
