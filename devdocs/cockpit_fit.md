@@ -1,14 +1,14 @@
-# binstats_viz in a compute cockpit: what fits
+# binstats.viz in a compute cockpit: what fits
 
-The fit spike of 2026-11-13: can one binstats_viz page run in dash-cockpit's shell as one
+The fit spike of 2026-11-13: can one binstats.viz page run in dash-cockpit's shell as one
 group, with two independent fan-chart tiles, the map click and "Add series", and draw what
-binstats_viz's own app draws? It can: **slot tiles** (each slot a tile of the page's
-group), not "one tile draws the page". The backend is `binstats_viz/backend.py`; the
+binstats.viz's own app draws? It can: **slot tiles** (each slot a tile of the page's
+group), not "one tile draws the page". The backend is `binstats/viz/backend.py`; the
 example `examples/viz_demo/cockpit.py`.
 
 ## The mapping
 
-| binstats_viz | In the cockpit |
+| binstats.viz | In the cockpit |
 |---|---|
 | a page and its controls (series, grouping, period, presets, bins, …) | one group, `"page"` |
 | a facet (outside the store in the own app) | a group control: a checklist per facet and grid, every value checked at first; All / None as actions |
@@ -20,7 +20,7 @@ example `examples/viz_demo/cockpit.py`.
 | the page memo | one memo per page inside the backend (its keys already hold the selection and the series) |
 | the store and its link (`?s=`, sparse) | node values; the cockpit's link (pinned by default, sparse as an option) |
 
-The keys are binstats_viz's own, so a tile computes with `controls.coerce`,
+The keys are binstats.viz's own, so a tile computes with `controls.coerce`,
 `state.view_state` and the view's `draw`, exactly as the own app's callbacks do.
 
 The five write-backs:
@@ -41,7 +41,7 @@ The five write-backs:
 - Parity: for eight sets of values (fan, lines with two series and a grouping, shares
   with a moving mean, the distribution in another period, the map, a facet selection,
   a tile's own percentiles) every trace equals the figure the own app's callback draws
-  (`tests/binstats_viz/test_backend.py`).
+  (`tests/viz/test_backend.py`).
 - Two fan tiles of one group diverge (their own `quantiles`); a tile that owns `by`
   groups by itself while the other tiles follow the group.
 - In the browser (dash-cockpit's shell, two pages): every tile draws; a group control
@@ -103,7 +103,7 @@ The five write-backs:
   Either is a shell feature (navbar redraw), so it waits for dash-cockpit's hardening
   phase 3. The chips would be a display of the group's values (no write-back).
 - **Slot descriptions and control help** (proposed, awaiting the owner). dash-cockpit
-  shows a view's `description` and a control's `help` as an (i); binstats_viz has text
+  shows a view's `description` and a control's `help` as an (i); binstats.viz has text
   for neither.
   - `Page.descriptions: Mapping[str, str]`: slot -> what its tile shows, added after the
     page's `about` in that slot's `description`.

@@ -4,13 +4,15 @@ import functools
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Mapping, MutableMapping
+from typing import TypeVar
 
 import pandas as pd
 import polars as pl
 
-import binstats
+from . import _core as binstats
+from .spec import Distribution, Page, grids_of, labels_of, time_of
 
-from .spec import Distribution, Page
+T = TypeVar("T")
 
 #: Prepared histograms kept per page (one per combination of presets and grids).
 CACHE_SIZE = 8
@@ -27,7 +29,13 @@ def memo() -> OrderedDict:
 _LOCK = threading.RLock()
 
 
-def remember(found: MutableMapping, key: Hashable, compute: Callable[[], object], *, size: int = MEMO_SIZE) -> object:
+def remember(
+    found: MutableMapping,
+    key: Hashable,
+    compute: Callable[[], T],
+    *,
+    size: int = MEMO_SIZE,
+) -> T:
     """Return the result kept under ``key``, else compute and keep it; the least recently used goes beyond ``size`` (an ``OrderedDict``).
 
     Thread-safe: the lookup and the update hold a lock; the computing does not (two
@@ -42,7 +50,9 @@ def remember(found: MutableMapping, key: Hashable, compute: Callable[[], object]
     with _LOCK:
         found[key] = result
         while len(found) > size:
-            found.popitem(last=False) if isinstance(found, OrderedDict) else found.pop(next(iter(found)))
+            found.popitem(last=False) if isinstance(found, OrderedDict) else found.pop(
+                next(iter(found))
+            )
     return result
 
 
@@ -59,7 +69,12 @@ def periods(h: pl.DataFrame | pl.LazyFrame, page: Page) -> list[str]:
     if page.time is None:
         return []
     frame = h.lazy() if isinstance(h, pl.DataFrame) else h
-    dates = frame.select(pl.col(page.time.name).cast(pl.Date).unique()).collect().to_series().sort(descending=True)
+    dates = (
+        frame.select(pl.col(page.time.name).cast(pl.Date).unique())
+        .collect()
+        .to_series()
+        .sort(descending=True)
+    )
     return [f"{d:%Y-%m-%d}" for d in dates]
 
 
@@ -81,11 +96,15 @@ def preparer(page: Page, h: pl.LazyFrame) -> Callable[[tuple, tuple], pl.DataFra
             func = page.presets[key].options[choice]
             if func is not None:
                 prepared = func(prepared)
-                if isinstance(prepared, pd.DataFrame):  # a selection that returns pandas
+                if isinstance(
+                    prepared, pd.DataFrame
+                ):  # a selection that returns pandas
                     prepared = pl.from_pandas(prepared)
         prepared = binstats.project(prepared, *time, *page.facets, *content, *page.keep)
         for axis, grid in grids:
-            prepared = binstats.rebin(prepared, axis, page.facets[axis].grids[grid].edges)
+            prepared = binstats.rebin(
+                prepared, axis, grids_of(page.facets[axis])[grid].edges
+            )
         if isinstance(prepared, pl.LazyFrame):
             prepared = prepared.collect()
         if time:
@@ -95,11 +114,19 @@ def preparer(page: Page, h: pl.LazyFrame) -> Callable[[tuple, tuple], pl.DataFra
     return prepare
 
 
-def select(h: pl.DataFrame, page: Page, chosen: Mapping[str, list], *, skip: tuple[str, ...] = ()) -> pl.DataFrame:
+def select(
+    h: pl.DataFrame,
+    page: Page,
+    chosen: Mapping[str, list],
+    *,
+    skip: tuple[str, ...] = (),
+) -> pl.DataFrame:
     """Keep the rows matching every facet's chosen values, except the facets in ``skip``; a category facet with every value chosen keeps every row (a value without a label, e.g. null, too)."""
     for axis, kept in chosen.items():
         facet = page.facets[axis]
-        if axis in skip or (not facet.is_interval and set(facet.labels) <= set(kept)):
+        if axis in skip or (
+            not facet.is_interval and set(labels_of(facet)) <= set(kept)
+        ):
             continue
         if page.facets[axis].is_interval:
             # whole bins of the chosen grid, by their lower edge: binstats.filter takes
@@ -124,17 +151,28 @@ def in_period(h: pl.DataFrame, page: Page, period: str | None) -> pl.DataFrame:
 
 def latest(h: pl.DataFrame, page: Page) -> object:
     """Return the latest period of a prepared histogram (None without a time axis)."""
-    return h[page.time.name].max() if page.time is not None and not h.is_empty() else None
+    return (
+        h[page.time.name].max() if page.time is not None and not h.is_empty() else None
+    )
 
 
-def facet_counts(h: pl.DataFrame, page: Page, chosen: Mapping[str, list]) -> tuple[dict, object]:
+def facet_counts(
+    h: pl.DataFrame, page: Page, chosen: Mapping[str, list]
+) -> tuple[dict, object]:
     """Return each facet's weight per value in the latest period, under the other facets, and the period."""
     period = latest(h, page)
     if period is not None:
-        h = h.filter(pl.col(page.time.name) == period)
+        # a latest period: the page has a time axis
+        h = h.filter(pl.col(time_of(page).name) == period)
     counts = {}
     for axis in page.facets:
         column = page.column(axis)
-        sums = select(h, page, chosen, skip=(axis,)).group_by(column).agg(pl.col(page.weight).sum())
-        counts[axis] = dict(zip(sums[column].to_list(), sums[page.weight].to_list(), strict=True))
+        sums = (
+            select(h, page, chosen, skip=(axis,))
+            .group_by(column)
+            .agg(pl.col(page.weight).sum())
+        )
+        counts[axis] = dict(
+            zip(sums[column].to_list(), sums[page.weight].to_list(), strict=True)
+        )
     return counts, period

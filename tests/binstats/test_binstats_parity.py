@@ -78,16 +78,21 @@ def _pandas(native):
     return out.to_pandas()
 
 
+def _is_text(column):
+    # pandas 2 holds strings as object, pandas 3 as str
+    return column.dtype == object or pd.api.types.is_string_dtype(column)
+
+
 def _same(a, b):
     a, b = a.copy(), b.copy()
     for frame in (a, b):
         for c in frame.columns:
-            if "date" in c and frame[c].dtype == object:
+            if "date" in c and _is_text(frame[c]):
                 frame[c] = frame[c].astype(str)
             elif "date" in c:
                 frame[c] = pd.to_datetime(frame[c]).astype(str)
     # the cell columns, and the evaluation points of cdf
-    keys = [c for c in a.columns if a[c].dtype == object or c in ("q", "bin", "yoy")]
+    keys = [c for c in a.columns if _is_text(a[c]) or c in ("q", "bin", "yoy")]
     keys += [c for c in a.columns if c.endswith(("_lo", "_hi")) and c not in keys]
     a = a.sort_values(keys).reset_index(drop=True)
     b = b.sort_values(keys).reset_index(drop=True)[a.columns]

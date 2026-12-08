@@ -1,10 +1,10 @@
-"""The demo's pages: one description per synthetic histogram, drawn by ``binstats_viz``."""
+"""The demo's pages: one description per synthetic histogram, drawn by ``binstats.viz``."""
 
 import pandas as pd
 import synthetic
 
 import binstats
-from binstats_viz import (
+from binstats.viz import (
     Band,
     Contributions,
     Distribution,
@@ -23,11 +23,17 @@ INF = float("inf")
 
 def grid(edges: tuple[float, ...], labels: dict | None = None) -> Grid:
     """Return a grid of ``edges``, labelled by ``labels`` or by binstats' interval labels."""
-    labels = labels if labels is not None else dict(zip(edges[:-1], binstats.labels(edges), strict=True))
+    labels = (
+        labels
+        if labels is not None
+        else dict(zip(edges[:-1], binstats.labels(edges), strict=True))
+    )
     return Grid(tuple(edges), labels)
 
 
-def seasonal_adjustment(frame: pd.DataFrame, value: str, *, additive: bool) -> pd.DataFrame:
+def seasonal_adjustment(
+    frame: pd.DataFrame, value: str, *, additive: bool
+) -> pd.DataFrame:
     """Add ``<value>_sa``: the series less one factor per calendar month, taken over the years.
 
     The factor of a month is the median (``additive``: the mean, so adjusted parts add up
@@ -40,8 +46,12 @@ def seasonal_adjustment(frame: pd.DataFrame, value: str, *, additive: bool) -> p
         msg = f"{value}: not 24+ consecutive months"
         raise ValueError(msg)
     x = frame[value]
-    factors = (x - x.mean()).groupby(dates.dt.month).agg("mean" if additive else "median")
-    adjusted = frame.assign(**{f"{value}_sa": x - dates.dt.month.map(factors - factors.mean())})
+    factors = (
+        (x - x.mean()).groupby(dates.dt.month).agg("mean" if additive else "median")
+    )
+    adjusted = frame.assign(
+        **{f"{value}_sa": x - dates.dt.month.map(factors - factors.mean())}
+    )
     return adjusted
 
 
@@ -97,12 +107,16 @@ STOCK = Page(
         func=synthetic.contributions,
         parts=synthetic.PARTS,
         title="Growth of the total",
-        measures=Measures("sum_n_t", "sum_n_b", "sum_total_t", "sum_total_b", label="total"),
+        measures=Measures(
+            "sum_n_t", "sum_n_b", "sum_total_t", "sum_total_b", label="total"
+        ),
     ),
 )
 
 
-def _amount_page(name: str, path: str, title: str, load: callable, *, time: object) -> Page:
+def _amount_page(
+    name: str, path: str, title: str, load: callable, *, time: object
+) -> Page:
     """Return a page of positive amounts (over time, or a cross-section without ``time``)."""
     page = Page(
         name=name,
@@ -144,7 +158,15 @@ def _amount_page(name: str, path: str, title: str, load: callable, *, time: obje
     return page
 
 
-AMOUNTS = _amount_page("amounts", "/amounts", "Amounts", synthetic.amount_histogram, time=TimeAxis())
-AMOUNTS_CROSS_SECTION = _amount_page("amounts_cross_section", "/amounts/cross-section", "Amounts, one month", synthetic.amount_cross_section, time=None)
+AMOUNTS = _amount_page(
+    "amounts", "/amounts", "Amounts", synthetic.amount_histogram, time=TimeAxis()
+)
+AMOUNTS_CROSS_SECTION = _amount_page(
+    "amounts_cross_section",
+    "/amounts/cross-section",
+    "Amounts, one month",
+    synthetic.amount_cross_section,
+    time=None,
+)
 
 PAGES = [GROWTH, STOCK, AMOUNTS, AMOUNTS_CROSS_SECTION]

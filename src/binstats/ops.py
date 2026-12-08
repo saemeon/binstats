@@ -6,7 +6,7 @@ import datetime
 import functools
 import numbers
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import narwhals as nw
 import numpy as np
@@ -14,10 +14,19 @@ import pandas as pd
 
 from ._axes import axes as axes_of
 from ._axes import edges as valid_edges
-from ._axes import interval, label, labels, measure_kind, references, snap, validated
+from ._axes import (
+    interval,
+    kind_of,
+    label,
+    labels,
+    measure_kind,
+    references,
+    snap,
+    validated,
+)
 from ._axes import keys as keys_of
 from ._axes import measures as measures_of
-from ._native import _in_library_of, native, output
+from ._native import _in_library_of, frame_of, native, output
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Hashable
@@ -54,7 +63,8 @@ def project(h: IntoFrameT, *keep: str) -> IntoFrameT:
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.
     """
-    return _project(h, keep)
+    out = _project(cast("Frame", h), keep)
+    return cast("IntoFrameT", out)
 
 
 def _project(frame: Frame, keep: Sequence[str]) -> Frame:
@@ -66,7 +76,7 @@ def _project(frame: Frame, keep: Sequence[str]) -> Frame:
         raise KeyError(msg)
     keys = [c for a in found if a in keep for c in found[a]]
     names = measures_of(frame.collect_schema().names())
-    combined = [getattr(nw.col(m), measure_kind(m)[0])() for m in names]
+    combined = [getattr(nw.col(m), kind_of(m)[0])() for m in names]
     out = frame.group_by(keys).agg(*combined) if keys else frame.select(*combined)
     return out
 
@@ -172,18 +182,23 @@ def rebin(
     if (edges is None) == (freq is None):
         msg = "give either edges (interval axis) or freq (time axis)"
         raise ValueError(msg)
+    # @native passes h as a Narwhals frame and converts the result back
+    source = cast("Frame", h)
     if freq is not None:
         period = nw.col(axis).dt.truncate(_PERIODS[freq])
-        zone = getattr(h.collect_schema()[axis], "time_zone", None)
-        if zone and h.implementation.is_pandas_like():
+        zone = getattr(source.collect_schema()[axis], "time_zone", None)
+        if zone and source.implementation.is_pandas_like():
             # pandas truncates aware times in UTC: truncate the local wall time
             local = nw.col(axis).dt.replace_time_zone(None)
             period = local.dt.truncate(_PERIODS[freq]).dt.replace_time_zone(zone)
-        frame = h.with_columns(period)
+        frame = source.with_columns(period)
     else:
-        lo, hi = interval(h.collect_schema().names(), axis)
-        frame = _rebin_interval(h, axis, valid_edges(snap(edges, h, lo, hi)))
-    return _project(frame, list(axes_of(frame.collect_schema().names())))
+        # edges is given here: exactly one of edges and freq is
+        cuts = cast("Sequence[float]", edges)
+        lo, hi = interval(source.collect_schema().names(), axis)
+        frame = _rebin_interval(source, axis, valid_edges(snap(cuts, source, lo, hi)))
+    out = _project(frame, list(axes_of(frame.collect_schema().names())))
+    return cast("IntoFrameT", out)
 
 
 def _rebin_interval(frame: Frame, axis: str, grid: tuple[float, ...]) -> Frame:
@@ -305,9 +320,11 @@ def normalize(
     if name != "share" and not name.startswith("share_"):
         msg = f"name must be 'share' or 'share_<x>' (a measure), got {name!r}"
         raise ValueError(msg)
-    keys = keys_of(h.collect_schema().names(), by)
+    # @native passes h as a Narwhals frame and converts the result back
+    source = cast("Frame", h)
+    keys = keys_of(source.collect_schema().names(), by)
     within = keys or ["_all"]
-    frame = h.with_columns(nw.lit(0).alias("_all"))
+    frame = source.with_columns(nw.lit(0).alias("_all"))
     totals = frame.group_by(within).agg(nw.col(weight).sum().alias("_total"))
     if ref is None:
         out = _join(frame, totals, on=within, how="left")
@@ -321,7 +338,7 @@ def normalize(
             out, totals.rename({along: "_ref"}), on=[*others, "_ref"], how="left"
         ).drop("_ref")
     out = out.with_columns((nw.col(weight) / nw.col("_total")).alias(name))
-    return out.drop("_all", "_total")
+    return cast("IntoFrameT", out.drop("_all", "_total"))
 
 
 #: Largest error of a target's shares from 1 that ``strict`` accepts.
@@ -853,12 +870,14 @@ def filter(h: IntoFrameT, /, *, strict: bool = True, **constraints: Any) -> Into
     >>> binstats.filter(h, date=slice("2020-01-01", None))
     >>> binstats.filter(h, growth=slice(-0.1, 0.1), group=["a", "b"])
     """
-    validated(h)  # an axis named like an option could not be constrained
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    validated(frame)  # an axis named like an option could not be constrained
     if not constraints:
         return h
     if strict:
-        _check_resolved(h, constraints)
-    return h.filter(_matches(h, constraints))
+        _check_resolved(frame, constraints)
+    return cast("IntoFrameT", frame.filter(_matches(frame, constraints)))
 
 
 @output(sort=False)
@@ -889,12 +908,14 @@ def remove(h: IntoFrameT, /, *, strict: bool = True, **constraints: Any) -> Into
     >>> binstats.remove(h, group="a")
     >>> binstats.remove(h, origin=units, destination=units)
     """
-    validated(h)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    validated(frame)
     if not constraints:
         return h
     if strict:
-        _check_resolved(h, constraints)
-    return h.filter(~_matches(h, constraints))
+        _check_resolved(frame, constraints)
+    return cast("IntoFrameT", frame.filter(~_matches(frame, constraints)))
 
 
 def _matches(h: Frame, constraints: Mapping[str, Any]) -> nw.Expr:
@@ -909,7 +930,7 @@ def _matches(h: Frame, constraints: Mapping[str, Any]) -> nw.Expr:
 def _check_resolved(h: Frame, conditions: Mapping[str, Any]) -> None:
     """Raise if a slice bound of ``conditions`` lies inside a bin with weight."""
     columns = h.collect_schema().names()
-    sums = [m for m in measures_of(columns) if measure_kind(m)[0] == "sum"]
+    sums = [m for m in measures_of(columns) if kind_of(m)[0] == "sum"]
     weights = ["count"] if "count" in columns else sums
     checks = []  # (axis, bound, expression counting the bins across it)
     for axis, value in conditions.items():
@@ -992,8 +1013,10 @@ def with_labels(h: IntoFrameT, axis: str) -> IntoFrameT:
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.
     """
-    lo, hi = interval(h.collect_schema().names(), axis)
-    pairs = _collect(h.select(lo, hi).unique().filter(~nw.col(lo).is_null())).rows()
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    lo, hi = interval(frame.collect_schema().names(), axis)
+    pairs = _collect(frame.select(lo, hi).unique().filter(~nw.col(lo).is_null())).rows()
     names = {a: label(a, b) for a, b in pairs}
     if len(names) == len(pairs):  # one bin per lower edge: a lookup
         text = nw.col(lo).replace_strict(
@@ -1004,10 +1027,10 @@ def with_labels(h: IntoFrameT, axis: str) -> IntoFrameT:
         for a, b in pairs:
             match = (nw.col(lo) == a) & (nw.col(hi) == b)
             text = nw.when(match).then(nw.lit(label(a, b))).otherwise(text)
-    columns = [c for c in h.collect_schema().names() if c != axis]
+    columns = [c for c in frame.collect_schema().names() if c != axis]
     at = columns.index(lo)
-    out = h.with_columns(text.alias(axis))
-    return out.select(*columns[:at], axis, *columns[at:])
+    out = frame.with_columns(text.alias(axis))
+    return cast("IntoFrameT", out.select(*columns[:at], axis, *columns[at:]))
 
 
 def _collect(frame: Frame) -> nw.DataFrame:
@@ -1015,9 +1038,9 @@ def _collect(frame: Frame) -> nw.DataFrame:
     return frame.collect() if isinstance(frame, nw.LazyFrame) else frame
 
 
-def _pandas(frame: IntoFrame) -> pd.DataFrame:
-    """Collect a native frame of any engine into pandas."""
-    f = nw.from_native(frame)
+def _pandas(frame: IntoFrame | Frame) -> pd.DataFrame:
+    """Collect a frame of any engine, native or Narwhals, into pandas."""
+    f = frame_of(frame)
     if f.implementation.is_pyspark():
         # Spark's own conversion keeps dates naive (narwhals gives UTC timestamps,
         # shifted by the session's time zone)
@@ -1052,7 +1075,9 @@ def _sentinel(dtype: DType) -> int | bool | datetime.date | str:
     return ""
 
 
-def _join(left: Frame, right: Frame, *, on: list[str], how: str) -> Frame:
+def _join(
+    left: Frame, right: Frame, *, on: list[str], how: Literal["inner", "left"]
+) -> Frame:
     """Join on ``on`` with null keys matching each other (a null group is a group)."""
     dtypes = left.collect_schema()
     flags = [f"_null_{k}" for k in on]
@@ -1063,7 +1088,8 @@ def _join(left: Frame, right: Frame, *, on: list[str], how: str) -> Frame:
             *(nw.col(k).fill_null(nw.lit(_sentinel(dtypes[k]), dtypes[k])) for k in on),
         )
 
-    out = marked(left).join(marked(right), on=[*on, *flags], how=how)
+    # both frames are eager or both lazy; the union type cannot say so
+    out = cast("Any", marked(left)).join(marked(right), on=[*on, *flags], how=how)
     restored = (
         nw.when(~nw.col(f)).then(nw.col(k)).alias(k)
         for k, f in zip(on, flags, strict=True)

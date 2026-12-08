@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -14,6 +14,7 @@ from matplotlib.ticker import PercentFormatter
 from ._common import (
     COLORS,
     COORD_COLUMNS,
+    Curves,
     as_coords,
     as_rows,
     bin_colorbar,
@@ -23,6 +24,7 @@ from ._common import (
     hex_color,
     is_category,
     label_rows,
+    merged,
     new_axes,
     row_group_keys,
     row_labels,
@@ -36,7 +38,7 @@ __all__ = ["fan_table", "plot_fan"]
 
 
 def fan_table(
-    quantiles: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
+    quantiles: Curves,
     *,
     x_labels: Mapping[Any, str] | None = None,
     median: bool = True,
@@ -162,7 +164,7 @@ def fan_table(
 
 
 def plot_fan(
-    data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
+    data: Curves | pd.DataFrame,
     *,
     x_labels: Mapping[Any, str] | None = None,
     median: bool = True,
@@ -278,14 +280,19 @@ def plot_fan(
             s["x"],
             s["floor"],
             s["value"],
-            **{"color": s["color"].iloc[0], "lw": 0, "label": label} | (band_properties or {}),
+            **merged(
+                {"color": s["color"].iloc[0], "lw": 0, "label": label}, band_properties
+            ),
         )
     for label, s in lines:
         s = s.sort_values("x")
         ax.plot(
             s["x"],
             s["value"],
-            **{"color": s["color"].iloc[0], "lw": 1.2, "label": label} | (median_properties or {}),
+            **merged(
+                {"color": s["color"].iloc[0], "lw": 1.2, "label": label},
+                median_properties,
+            ),
         )
     if zeroline:
         draw_zeroline(ax)
@@ -303,7 +310,7 @@ def plot_fan(
             ax,
             pd.DataFrame(blocks, columns=["bin_lo", "bin_hi", "color"]),
             edge_fmt=colorbar_fmt or bin_label(scale=100, unit="%"),
-            **({"fraction": 0.04, "pad": 0.02} | (colorbar_properties or {})),
+            **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
         )
         # the median as on the chart; block i spans [i, i + 1], so a level sits at
         # its index
@@ -311,11 +318,15 @@ def plot_fan(
         if len(median_rows):
             cbar.ax.axhline(
                 levels.index(float(median_rows["q_lo"].iloc[0])),
-                **{"color": median_rows["color"].iloc[0], "lw": 1.2} | (median_properties or {}),
+                **merged(
+                    {"color": median_rows["color"].iloc[0], "lw": 1.2},
+                    median_properties,
+                ),
             )
     elif legend is True:
         ax.legend()
     if percent:
         ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, symbol=""))
         ax.set_ylabel("%")
-    return ax.figure
+    # the axes of a chart lie in a figure, not in a subfigure
+    return cast("plt.Figure", ax.figure)

@@ -23,7 +23,13 @@ def _amount_histogram(amounts=AMOUNTS, **axes):
             "amount_log": np.log(amounts),
         }
     )
-    measures = ["count", "sum_amount", "max_amount", "sum_amount_xlog", "sum_amount_log"]
+    measures = [
+        "count",
+        "sum_amount",
+        "max_amount",
+        "sum_amount_xlog",
+        "sum_amount_log",
+    ]
     return binstats.histogram(raw, {**dict.fromkeys(axes), "amount": EDGES}, measures)
 
 

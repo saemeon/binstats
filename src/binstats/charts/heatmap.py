@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,7 @@ from matplotlib.ticker import PercentFormatter
 from ._common import (
     COLORS,
     COORD_COLUMNS,
+    Curves,
     as_coords,
     bin_colorbar,
     bin_label,
@@ -24,6 +25,7 @@ from ._common import (
     hex_color,
     is_category,
     label_rows,
+    merged,
     new_axes,
     row_group_keys,
     row_labels,
@@ -46,7 +48,7 @@ def _level_name(k: int, lo: float, hi: float, levels: int) -> str:
 
 
 def heatmap_table(
-    shares: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
+    shares: Curves,
     *,
     color: Any = COLORS["dark_blue"],
     vmax: float | None = None,
@@ -137,7 +139,9 @@ def heatmap_table(
         lo, hi = (k - 1) * top / levels, np.where(k == levels, np.inf, k * top / levels)
         s["level_lo"] = np.where(k > 0, lo, np.nan)
         s["level_hi"] = np.where(k > 0, hi, np.nan)
-        s["level"] = [_level_name(kk, a, b, levels) for kk, a, b in zip(k, lo, hi, strict=True)]
+        s["level"] = [
+            _level_name(kk, a, b, levels) for kk, a, b in zip(k, lo, hi, strict=True)
+        ]
         extra = ["level", "level_lo", "level_hi", *extra]
 
     fmt = bin_label(scale=100, unit="%") if percent else bin_label()
@@ -164,7 +168,7 @@ def heatmap_table(
 
 
 def plot_heatmap(
-    data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
+    data: Curves | pd.DataFrame,
     *,
     color: Any = COLORS["dark_blue"],
     vmax: float | None = None,
@@ -292,12 +296,13 @@ def plot_heatmap(
         bottom=coords["floor"],
         width=span(coords["x"], coords["width"]),
         align="edge",
-        **({"color": coords["color"], "lw": 0} | (cell_properties or {})),
+        **merged({"color": coords["color"], "lw": 0}, cell_properties),
     )
     if zeroline:
         draw_zeroline(ax)
     label_rows(ax, coords)
-    ax.binstats_heatmap = coords  # for an exporter: the drawn cells keep no values
+    # for an exporter: the drawn cells keep no values
+    cast("Any", ax).binstats_heatmap = coords
 
     # the colourbar and legend come from the table: its colour and its vmax
     if classes:
@@ -314,8 +319,11 @@ def plot_heatmap(
             {
                 "bin_lo": lo,
                 "bin_hi": hi,
-                "color": [hex_color(base, alpha=kk / n) for kk in k],
-                "level": [_level_name(*args, n) for args in zip(k, lo, hi, strict=True)],
+                "color": [hex_color(base, alpha=float(kk) / n) for kk in k],
+                "level": [
+                    _level_name(int(kk), float(low), float(high), n)
+                    for kk, low, high in zip(k, lo, hi, strict=True)
+                ],
             }
         )
     if legend == "colorbar" and classes:
@@ -324,30 +332,36 @@ def plot_heatmap(
             level[["bin_lo", "bin_hi", "color"]],
             ends=colorbar_ends,
             edge_fmt=lambda lo, hi: f"{lo:.3g}",  # as the class names
-            **({"fraction": 0.04, "pad": 0.02} | (colorbar_properties or {})),
+            **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
         )
     elif legend == "colorbar":
         top = float(coords["vmax"].iloc[0])
         capped = float(coords["z"].max()) > top
         is_open = {"open": True, "closed": False, "auto": capped}[colorbar_ends]
         base = to_rgb(coords["color"].iloc[0])
-        ramp = LinearSegmentedColormap.from_list("opacity", [(*base, 0.0), (*base, 1.0)])
+        ramp = LinearSegmentedColormap.from_list(
+            "opacity", [(*base, 0.0), (*base, 1.0)]
+        )
         sm = plt.cm.ScalarMappable(cmap=ramp, norm=ColorNorm(0.0, top))
         defaults = {
             "fraction": 0.04,
             "pad": 0.02,
             "extend": "max" if is_open else "neither",
         }
-        cbar = ax.figure.colorbar(sm, ax=ax, **(defaults | (colorbar_properties or {})))
+        cbar = ax.figure.colorbar(sm, ax=ax, **merged(defaults, colorbar_properties))
         cbar.outline.set_visible(False)
     elif legend:
         # densest class first
         level = level.sort_values("bin_lo", ascending=False)
-        handles = [Patch(color=r.color, label=r.level) for r in level.itertuples()]
+        handles = [
+            Patch(color=color, label=name)
+            for color, name in zip(level["color"], level["level"], strict=True)
+        ]
         ax.legend(handles=handles, title=colorbar_title)
     if legend == "colorbar" and colorbar_title:
         cbar.ax.set_title(colorbar_title, fontsize=7)
     if percent:
         ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, symbol=""))
         ax.set_ylabel("%")
-    return ax.figure
+    # the axes of a chart lie in a figure, not in a subfigure
+    return cast("plt.Figure", ax.figure)

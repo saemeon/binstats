@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import numpy as np
 from narwhals.dependencies import is_pyspark_dataframe
 
 from ._axes import edges
-from ._native import native, output
+from ._native import frame_of, native, output
 
 if TYPE_CHECKING:
-    from narwhals.typing import IntoFrameT
+    from narwhals.typing import Frame, IntoFrameT
     from pyspark.sql import DataFrame as SparkDataFrame
 
 #: Measures ``histogram`` builds besides ``count``, by prefix.
@@ -89,9 +89,7 @@ def histogram(
 
 
 @native
-def _sum_cells(
-    frame: IntoFrameT, keys: list[str], measures: Sequence[str]
-) -> IntoFrameT:
+def _sum_cells(frame: Frame, keys: list[str], measures: Sequence[str]) -> Frame:
     """Group by ``keys`` and aggregate the measures."""
     if not keys:
         msg = "a histogram needs at least one axis"
@@ -127,8 +125,8 @@ def bin(df: IntoFrameT, axes: Mapping[str, Sequence[float]]) -> IntoFrameT:
     """
     grids = {x: edges(g) for x, g in axes.items()}
     if is_pyspark_dataframe(df):
-        return _bin_spark(df, grids)
-    if isinstance(nw.from_native(df), nw.LazyFrame):
+        return cast("IntoFrameT", _bin_spark(cast("SparkDataFrame", df), grids))
+    if isinstance(frame_of(df), nw.LazyFrame):
         return _bin_lazy(df, grids)
     return _bin_eager(df, grids)
 
@@ -143,7 +141,9 @@ def _measure(name: str) -> nw.Expr:
 
 
 @nw.narwhalify
-def _bin_eager(df: IntoFrameT, grids: dict[str, tuple[float, ...]]) -> IntoFrameT:
+def _bin_eager(
+    df: nw.DataFrame[Any], grids: dict[str, tuple[float, ...]]
+) -> nw.DataFrame[Any]:
     """Add the bin edges to a pandas or Polars frame."""
     # keeps the caller's pandas index (no ``native``)
     new = []
@@ -167,7 +167,7 @@ def _bin_eager(df: IntoFrameT, grids: dict[str, tuple[float, ...]]) -> IntoFrame
 
 
 @nw.narwhalify
-def _bin_lazy(df: IntoFrameT, grids: dict[str, tuple[float, ...]]) -> IntoFrameT:
+def _bin_lazy(df: Frame, grids: dict[str, tuple[float, ...]]) -> Frame:
     """Add the bin edges to a lazy frame (Polars lazy) with expressions."""
     out = []
     for x, grid in grids.items():

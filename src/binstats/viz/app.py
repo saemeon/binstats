@@ -56,13 +56,21 @@ def build(
     """
     registry = merged(views)
     step_groups = steps_.merged(steps)
-    placement = layout.ARRANGEMENTS[arrangement] if isinstance(arrangement, str) else arrangement
+    placement = (
+        layout.ARRANGEMENTS[arrangement]
+        if isinstance(arrangement, str)
+        else arrangement
+    )
     kinds = layout.COMPONENTS
     pages = [statistics_.resolved(page, statistics) for page in pages]
     problems = [p for page in pages for p in validate(page)]
     for field in ("name", "path"):
         values = [getattr(page, field) for page in pages]
-        problems += [f"two pages share the {field} {v!r}" for v in sorted(set(values)) if values.count(v) > 1]
+        problems += [
+            f"two pages share the {field} {v!r}"
+            for v in sorted(set(values))
+            if values.count(v) > 1
+        ]
     if problems:
         raise PageError("\n".join(problems))
     # pages with the same loader share one histogram
@@ -76,33 +84,65 @@ def build(
         h = histograms[page.name]
         problems += check(page, h)
         have = facts(page, h)
-        offers[page.name] = {slot: offered(slot_views, have) for slot, slot_views in registry.items()}
+        offers[page.name] = {
+            slot: offered(slot_views, have) for slot, slot_views in registry.items()
+        }
         for slot, key in page.views.items():
             if key not in offers[page.name].get(slot, {}):
-                problems.append(f"{page.name}: the view {key!r} is not one the slot {slot!r} offers")
+                problems.append(
+                    f"{page.name}: the view {key!r} is not one the slot {slot!r} offers"
+                )
         page_steps[page.name] = steps_.offered(page, step_groups)
-        setting = controls_.Setting(page, data.periods(h, page), offers[page.name], registry, page_steps[page.name], cards)
+        setting = controls_.Setting(
+            page,
+            data.periods(h, page),
+            offers[page.name],
+            registry,
+            page_steps[page.name],
+            cards,
+        )
         try:
             page_controls[page.name] = controls_.collect(setting, controls_.GROUPS)
         except ValueError as error:
             problems.append(str(error))
             continue
-        problems += [f"{page.name}: control {c.key!r} has a kind without a component: {c.kind!r}" for c in page_controls[page.name] if c.kind not in kinds]
+        problems += [
+            f"{page.name}: control {c.key!r} has a kind without a component: {c.kind!r}"
+            for c in page_controls[page.name]
+            if c.kind not in kinds
+        ]
     if problems:
         raise PageError("\n".join(problems))
 
     # the pages are drawn on navigation, so their components exist only then
-    app = Dash(__name__, title=title, suppress_callback_exceptions=True, assets_folder=str(Path(__file__).parent / "assets"))
+    app = Dash(
+        __name__,
+        title=title,
+        suppress_callback_exceptions=True,
+        assets_folder=str(Path(__file__).parent / "assets"),
+    )
     for page in pages:
         prepare = data.preparer(page, histograms[page.name])
         composition = {"steps": page_steps[page.name], "most": cards}
-        callbacks.register(app, page, prepare, registry, offers[page.name], page_controls[page.name], separator=thousands_separator, renderers=renderers, **composition)
+        callbacks.register(
+            app,
+            page,
+            prepare,
+            registry,
+            offers[page.name],
+            page_controls[page.name],
+            separator=thousands_separator,
+            renderers=renderers,
+            **composition,
+        )
         if placement.register is not None:
             placement.register(app, page, page_controls[page.name], kinds)
     app.layout = html.Div([dcc.Location(id="url"), html.Div(id="page")])
     by_path = {page.path: page for page in pages}
 
-    @app.callback(Output("page", "children"), Input("url", "pathname"), State("url", "search"))
+    @app.callback(
+        Output("page", "children"), Input("url", "pathname"), State("url", "search")
+    )
     def show(path: str, search: str | None) -> html.Div:
         """Draw a page, at the values of a shared link (``?s=``, coerced: a link of another version draws the defaults where it does not fit) if it has them."""
         if path in (None, "", "/") and "/" not in by_path:

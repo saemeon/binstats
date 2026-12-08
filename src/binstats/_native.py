@@ -5,7 +5,7 @@ from __future__ import annotations
 import functools
 import inspect
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import pandas as pd
@@ -35,6 +35,13 @@ def native(func: Callable[..., Any]) -> Callable[..., Any]:
         return out.reset_index(drop=True) if isinstance(out, pd.DataFrame) else out
 
     return wrapper
+
+
+def frame_of(h: IntoFrame | Frame) -> Frame:
+    """Return a native or Narwhals frame as a Narwhals frame."""
+    # the overloads of from_native do not resolve for a type variable of frames
+    out: Any = nw.from_native(cast("Any", h))
+    return out
 
 
 #: Integer types a sum can overflow; their measures are summed as Int64.
@@ -81,7 +88,7 @@ def _in_library_of(out: IntoFrame, source: IntoFrame) -> IntoFrame:
         from pyspark.sql.pandas.types import from_arrow_schema
 
         # the input's session; the schema from the frame, so an empty result works
-        spark = source.sparkSession
+        spark = cast("Any", source).sparkSession
         schema = from_arrow_schema(pa.Schema.from_pandas(out, preserve_index=False))
         # missing values as None: without Arrow (Spark 3's default) a NaN would arrive
         # as a NaN value, not as null
@@ -156,6 +163,9 @@ def output(*, sort: bool) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
             out = _in_library_of(out, native_source)
             if isinstance(out, pd.DataFrame):
                 out = out.reset_index(drop=True)
+                # labels left from a pivot over levels are typed object: give them
+                # the type pandas infers for the result's own names (str on pandas 3)
+                out.columns = pd.Index(list(out.columns))
             return nw.from_native(out) if inner else out
 
         signature = inspect.signature(func)
@@ -168,7 +178,8 @@ def output(*, sort: bool) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
             (i for i, p in enumerate(params) if p.kind is p.VAR_KEYWORD), len(params)
         )
         params.insert(at, parameter)
-        wrapper.__signature__ = signature.replace(parameters=params)
+        # read by inspect.signature and the docs; not declared on a wrapper
+        cast("Any", wrapper).__signature__ = signature.replace(parameters=params)
         return wrapper
 
     return decorate

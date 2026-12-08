@@ -8,11 +8,16 @@ on:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }}
+    name: Python ${{ matrix.python-version }}, pandas ${{ matrix.pandas }}
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        pandas: ["3"]
+        include:
+          - python-version: "3.11"
+            pandas: "2"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,8 +29,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # --frozen: the lock names the path source ../dash-cockpit, which exists
+      # on the developer's machine only; the group cockpit is not installed
       - name: Install dependencies
-        run: uv sync --group test
+        run: uv sync --frozen --no-default-groups --group test
+
+      - name: Install pandas 2
+        if: matrix.pandas == '2'
+        run: uv pip install "pandas>=2.2,<3"
 
       - name: Tests
-        run: uv run pytest
+        run: uv run --no-sync pytest

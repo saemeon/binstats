@@ -145,7 +145,9 @@ def test_bins_that_differ_between_the_sides_raise():
         for lo, hi in bins
     ]
     with pytest.raises(ValueError, match="rebin both"):
-        decompose_mean(pd.DataFrame(rows), "yoy", along="date", ref=YEAR, group="amount")
+        decompose_mean(
+            pd.DataFrame(rows), "yoy", along="date", ref=YEAR, group="amount"
+        )
 
 
 @pytest.mark.parametrize("engine", ["polars", "polars_lazy"])

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import datetime
 import inspect
-from collections.abc import Callable, Collection, Mapping, Sequence
-from typing import Any, Literal
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import Any, Literal, cast
 
 import matplotlib as mpl
 import numpy as np
@@ -22,6 +22,10 @@ from matplotlib.colors import BoundaryNorm, ListedColormap, to_hex, to_rgba
 
 #: The charts' default colours; a caller passes its own palette through each chart's
 #: colour arguments.
+#: The curves of a chart: per key, the pair ``(along, values)`` as sequences or arrays
+#: (the result of ``binstats.export``).
+Curves = Mapping[Any, tuple[Sequence[float] | np.ndarray, Sequence[float] | np.ndarray]]
+
 COLORS: dict[str, str] = {
     "black": "#000000",
     "white": "#FFFFFF",
@@ -35,7 +39,9 @@ COLORS: dict[str, str] = {
 }
 
 
-def new_axes(*, figsize: tuple[float | None, float | None] | None = None) -> tuple[Any, Any]:
+def new_axes(
+    *, figsize: tuple[float | None, float | None] | None = None
+) -> tuple[Any, Any]:
     """Return a new figure and axes from pyplot; an unset size (None) from ``rcParams``."""
     import matplotlib.pyplot as plt
 
@@ -52,7 +58,9 @@ def draw_zeroline(ax: Any) -> None:
         return
     lo, hi = ax.get_ylim()
     if min(lo, hi) <= 0 <= max(lo, hi):
-        ax.axhline(0.0, color=COLORS["black"], lw=mpl.rcParams["lines.linewidth"], zorder=0.9)
+        ax.axhline(
+            0.0, color=COLORS["black"], lw=mpl.rcParams["lines.linewidth"], zorder=0.9
+        )
 
 
 #: Column contract of a coords frame, in order.
@@ -112,9 +120,14 @@ def as_coords(
     """
     if isinstance(data, pd.DataFrame):
         defaults = inspect.signature(make).parameters
-        unused = [k for k, v in options.items() if k not in keep and not _is_default(v, defaults[k].default)]
+        unused = [
+            k
+            for k, v in options.items()
+            if k not in keep and not _is_default(v, defaults[k].default)
+        ]
         if unused:
-            msg = f"{unused} only apply to a mapping, not to a table of {make.__name__}; leave them out"
+            name = cast("Any", make).__name__  # a table function
+            msg = f"{unused} only apply to a mapping, not to a table of {name}; leave them out"
             raise ValueError(msg)
         return check_coords(data)
     if isinstance(data, Mapping):
@@ -133,7 +146,9 @@ def _is_default(value: Any, default: Any) -> bool:
         return False
 
 
-def bin_label(*, scale: float = 1.0, unit: str = "", decimals: int | None = None) -> Callable[[float, float], str]:
+def bin_label(
+    *, scale: float = 1.0, unit: str = "", decimals: int | None = None
+) -> Callable[[float, float], str]:
     """Return a bin-label function ``(lo, hi) -> str``.
 
     Open bins read ``< hi`` and ``≥ lo``, a bin with ``lo == hi`` its value.
@@ -164,6 +179,11 @@ def bin_label(*, scale: float = 1.0, unit: str = "", decimals: int | None = None
     return fmt
 
 
+def merged(defaults: dict[str, Any], given: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Return the keyword arguments of an artist: `defaults`, then the caller's own."""
+    return defaults | dict(given or {})
+
+
 def hex_color(color: Any, *, alpha: float | None = None) -> str:
     """Return a matplotlib colour as hex, ``#rrggbbaa`` if ``alpha`` is given."""
     if alpha is None:
@@ -181,7 +201,7 @@ def span(x: pd.Series, width: Any) -> Any:
     return pd.to_timedelta(width, unit="D") if is_time(x) else width
 
 
-def period_days(times: Sequence[Any]) -> float:
+def period_days(times: Iterable[Any]) -> float:
     """Return the median spacing of the times in days, 30 for a single time."""
     t = pd.to_datetime(pd.Series(sorted(set(times))))
     if len(t) < 2:
@@ -205,7 +225,10 @@ def as_rows(rows: Sequence[Any]) -> pd.Series:
     rows = list(rows)
     if rows and all(isinstance(r, pd.Period) for r in rows):
         return pd.Series(pd.PeriodIndex(rows).to_timestamp())
-    if rows and all(isinstance(r, datetime.date) and not isinstance(r, datetime.datetime) for r in rows):
+    if rows and all(
+        isinstance(r, datetime.date) and not isinstance(r, datetime.datetime)
+        for r in rows
+    ):
         return pd.Series(pd.to_datetime(rows))
     if len({isinstance(r, str) for r in rows}) > 1:
         msg = "the keys mix strings and other values; pass them all as strings"
@@ -225,7 +248,9 @@ def row_order(rows: pd.Series, *, labels: Mapping[Any, str] | None = None) -> li
     return first + sorted(present - set(first))
 
 
-def row_positions(rows: pd.Series, *, labels: Mapping[Any, str] | None = None) -> tuple[pd.Series, float]:
+def row_positions(
+    rows: pd.Series, *, labels: Mapping[Any, str] | None = None
+) -> tuple[pd.Series, float]:
     """Return the position of each row on the x axis, and the typical spacing.
 
     Times and numbers are their own positions; the spacing is the median gap, in
@@ -239,7 +264,9 @@ def row_positions(rows: pd.Series, *, labels: Mapping[Any, str] | None = None) -
         if not np.isfinite(values).all():
             msg = "x values must be finite to be positions (an open bin's -inf or inf); pass strings for categories"
             raise ValueError(msg)
-        return rows.astype(float), float(np.median(np.diff(values))) if len(values) > 1 else 1.0
+        return rows.astype(float), float(np.median(np.diff(values))) if len(
+            values
+        ) > 1 else 1.0
     order = {v: float(i) for i, v in enumerate(row_order(rows, labels=labels))}
     return rows.map(order), 1.0
 
@@ -283,7 +310,9 @@ def row_labels(
     return rows.map(labels).fillna(default)
 
 
-def group_colors(groups: Sequence[Any], *, color: Any, colors: Any = None) -> dict[Any, str]:
+def group_colors(
+    groups: Sequence[Any], *, color: Any, colors: Any = None
+) -> dict[Any, str]:
     """Return a colour per group from a mapping or a list.
 
     If ``colors`` is None, ``color`` for a single group, else matplotlib's colour cycle.
@@ -299,7 +328,7 @@ def group_colors(groups: Sequence[Any], *, color: Any, colors: Any = None) -> di
 
 
 def bin_table(
-    shares: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
+    shares: Curves,
 ) -> pd.DataFrame:
     """Return one row per key and bin, bins numbered over all keys from the lowest.
 
@@ -312,13 +341,17 @@ def bin_table(
         b = np.asarray(b, dtype=float)
         bounds.append(b if b.ndim == 2 else np.column_stack([b[:-1], b[1:]]))
         values.append(np.asarray(v, dtype=float))
-    number = {bin_: i for i, bin_ in enumerate(sorted({tuple(r) for b in bounds for r in b}))}
+    number = {
+        bin_: i for i, bin_ in enumerate(sorted({tuple(r) for b in bounds for r in b}))
+    }
     n = [len(b) for b in bounds]
     lo = np.concatenate([b[:, 0] for b in bounds]) if bounds else np.array([])
     hi = np.concatenate([b[:, 1] for b in bounds]) if bounds else np.array([])
     return pd.DataFrame(
         {
-            "row": as_rows([r for (r, _), m in zip(keys, n, strict=True) for _ in range(m)]),
+            "row": as_rows(
+                [r for (r, _), m in zip(keys, n, strict=True) for _ in range(m)]
+            ),
             "group": [g for (_, g), m in zip(keys, n, strict=True) for _ in range(m)],
             "bin": [number[(a, b)] for a, b in zip(lo, hi, strict=True)],
             "lo": lo,
@@ -387,7 +420,9 @@ def bin_colorbar(
 
     inner = colors[int(lower) : n - int(upper)]
     k = len(inner)
-    cmap = ListedColormap(inner).with_extremes(under=colors[0] if lower else None, over=colors[-1] if upper else None)
+    cmap = ListedColormap(inner).with_extremes(
+        under=colors[0] if lower else None, over=colors[-1] if upper else None
+    )
     extend = {(0, 0): "neither", (1, 0): "min", (0, 1): "max", (1, 1): "both"}
     cbar = ax.figure.colorbar(
         ScalarMappable(norm=BoundaryNorm(np.arange(k + 1), k), cmap=cmap),

@@ -15,18 +15,18 @@ Statistics and interactive views of binned distributions. Two packages:
   `decompose_quantile`, Shapley splits, ...) on pandas, Polars (eager or lazy) and
   PySpark frames; every result comes back in the input's library. The design:
   [docs/histogram.md](docs/histogram.md).
-- **`binstats_viz`**: a Dash app of views of any binstats histogram. Describe each page
+- **`binstats.viz`**: a Dash app of views of any binstats histogram. Describe each page
   (`Page`: the histogram, facets, presets, a `Distribution` or `Contributions`, optionally
   a map) and call `build(pages, title)`. The design:
-  [docs/binstats_viz_composition.md](docs/binstats_viz_composition.md). A page is also a
-  backend of a dash-cockpit (`binstats_viz.backend.backend(page)`, plain mappings):
+  [docs/viz_composition.md](docs/viz_composition.md). A page is also a
+  backend of a dash-cockpit (`binstats.viz.backend.backend(page)`, plain mappings):
   [devdocs/cockpit_fit.md](devdocs/cockpit_fit.md).
 
 ## Installation
 
 ```bash
 pip install binstats               # numpy, pandas, polars, narwhals
-pip install "binstats[viz]"        # + dash, plotly: binstats_viz
+pip install "binstats[viz]"        # + dash, plotly: binstats.viz
 pip install "binstats[spark]"      # + pyspark 3.5.4
 pip install "binstats[charts]"     # + matplotlib: binstats.charts, binstats.prep_*_plot
 ```
@@ -51,32 +51,47 @@ import pandas as pd
 import binstats
 
 rng = np.random.default_rng(0)
-panel = pd.DataFrame({
-    "date": rng.choice(pd.date_range("2024-01-01", periods=12, freq="MS"), 50_000),
-    "group": rng.choice(["a", "b"], 50_000),
-})
+panel = pd.DataFrame(
+    {
+        "date": rng.choice(pd.date_range("2024-01-01", periods=12, freq="MS"), 50_000),
+        "group": rng.choice(["a", "b"], 50_000),
+    }
+)
 panel["growth"] = rng.normal(0.015, 0.02, len(panel))
 edges = [-np.inf, *np.round(np.arange(-0.05, 0.1001, 0.0025), 4), np.inf]
 
-h = binstats.histogram(panel, {"date": None, "group": None, "growth": edges}, ["count", "sum_growth"])
-binstats.quantile(h, "growth", 0.5, by=["date", "group"])       # medians per month and group
-binstats.average(h, "growth", by="group")                       # exact means from the sums
-binstats.decompose_quantile(h, "growth", along="date", ref=pd.Timestamp("2024-01-01"), group="group")
+h = binstats.histogram(
+    panel, {"date": None, "group": None, "growth": edges}, ["count", "sum_growth"]
+)
+binstats.quantile(h, "growth", 0.5, by=["date", "group"])  # medians per month and group
+binstats.average(h, "growth", by="group")  # exact means from the sums
+binstats.decompose_quantile(
+    h, "growth", along="date", ref=pd.Timestamp("2024-01-01"), group="group"
+)
 ```
 
 More in `examples/binstats/` (mkdocs-gallery format; run by `tests/binstats/test_examples.py`).
 
-## Quick start: binstats_viz
+## Quick start: binstats.viz
 
 ```python
-from binstats_viz import Distribution, Facet, Page, build, statistics
+from binstats.viz import Distribution, Facet, Page, build, statistics
 
 page = Page(
-    name="growth", path="/", title="Growth", load=lambda: h, unit="units",
+    name="growth",
+    path="/",
+    title="Growth",
+    load=lambda: h,
+    unit="units",
     facets={"group": Facet("Group", labels={"a": "A", "b": "B"})},
-    content=Distribution(axis="growth", axis_label="growth", bins=tuple(edges),
-                         bin_width="0.25 pp", display_range=(-0.05, 0.10),
-                         statistics={"mean": statistics.average("growth")}),
+    content=Distribution(
+        axis="growth",
+        axis_label="growth",
+        bins=tuple(edges),
+        bin_width="0.25 pp",
+        display_range=(-0.05, 0.10),
+        statistics={"mean": statistics.average("growth")},
+    ),
 )
 build([page], title="Growth").run(debug=True)
 ```
@@ -88,8 +103,8 @@ uv run python examples/viz_demo/app.py            # http://127.0.0.1:8050
 uv run python examples/viz_demo/cockpit.py        # two pages in a dash-cockpit (test group)
 ```
 
-Importing `binstats` or `binstats_viz` does not import Dash; `binstats_viz.build` does.
-The distribution views of `binstats_viz` (fan, shares, heatmap, ridges) compute their
+Importing `binstats` or `binstats.viz` does not import Dash; `binstats.viz.build` does.
+The distribution views of `binstats.viz` (fan, shares, heatmap, ridges) compute their
 tables with `binstats.prep_*_plot`, so they need the `plot` extra.
 
 ## License

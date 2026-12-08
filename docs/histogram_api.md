@@ -50,21 +50,21 @@ function.
 ```python
 @dataclass(frozen=True, slots=True)
 class Histogram:
-    frame: Any                       # native frame of any engine
-    axes: dict[str, list[str]]       # from the schema: interval, time, category
+    frame: Any  # native frame of any engine
+    axes: dict[str, list[str]]  # from the schema: interval, time, category
     measures: tuple[str, ...]
 
     @classmethod
     def of(cls, frame, *, check=False):
         cols = nw.from_native(frame).collect_schema().names()
         if check:
-            binstats.check(frame)   # one aggregation; a Spark job on Spark
+            binstats.check(frame)  # one aggregation; a Spark job on Spark
         return cls(frame, binstats.axes(cols), tuple(binstats.measures(cols)))
 
-    def project(self, *keep):        # an operation: returns a Histogram
+    def project(self, *keep):  # an operation: returns a Histogram
         return Histogram.of(binstats.project(self.frame, *keep))
 
-    def quantile(self, axis, q=0.5, *, by=None, **kw):   # a measure: returns a frame
+    def quantile(self, axis, q=0.5, *, by=None, **kw):  # a measure: returns a frame
         return binstats.quantile(self.frame, axis, q, by=by, **kw)
 ```
 
@@ -91,7 +91,7 @@ class Histogram:
 ## 3. Option B: a `wrapt.ObjectProxy` subclass
 
 ```python
-class Histogram(wrapt.BaseObjectProxy):        # ObjectProxy in wrapt < 2.0
+class Histogram(wrapt.BaseObjectProxy):  # ObjectProxy in wrapt < 2.0
     def __init__(self, frame):
         super().__init__(frame)
         self._self_axes = binstats.axes(nw.from_native(frame).collect_schema().names())
@@ -99,9 +99,10 @@ class Histogram(wrapt.BaseObjectProxy):        # ObjectProxy in wrapt < 2.0
     def hquantile(self, axis, q=0.5, *, by=None, **kw):
         return binstats.quantile(self.__wrapped__, axis, q, by=by, **kw)
 
+
 h = Histogram(pl.scan_parquet(path))
-h.hquantile("yoy", by="date")   # histogram method
-h.collect_schema()              # forwarded to the LazyFrame
+h.hquantile("yoy", by="date")  # histogram method
+h.collect_schema()  # forwarded to the LazyFrame
 ```
 
 ### 3.1 How the findings were obtained
@@ -255,6 +256,7 @@ class HistogramNamespace:
 
     def quantile(self, axis, q=0.5, *, by=None, **kw):
         return binstats.quantile(self._frame, axis, q, by=by, **kw)
+
 
 pd.api.extensions.register_dataframe_accessor("histo")(HistogramNamespace)
 pl.api.register_dataframe_namespace("histo")(HistogramNamespace)

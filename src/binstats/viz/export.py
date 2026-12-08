@@ -31,7 +31,9 @@ class Renderers:
     ``FORMATS``; ``sizes``: the ``figsize`` values offered, the first the default.
     """
 
-    kinds: Mapping[str, Callable[[pd.DataFrame, Mapping[str, str], str], bytes]] = field(default_factory=dict)
+    kinds: Mapping[str, Callable[[pd.DataFrame, Mapping[str, str], str], bytes]] = (
+        field(default_factory=dict)
+    )
     sizes: tuple[str, ...] = ()
 
 
@@ -49,9 +51,27 @@ def traces_table(figure: go.Figure) -> tuple[str | None, pl.DataFrame]:
         if getattr(trace, "orientation", None) == "h":
             x, y = y, x
         name = trace.name or ""
-        rows.append(pl.DataFrame({"series": [name] * len(x), "x": [str(v) for v in x], "y": pl.Series(list(y), dtype=pl.Float64, strict=False)}))
-        kinds.add("bars" if isinstance(trace, go.Bar) else "lines" if isinstance(trace, go.Scatter) else "other")
-    table = pl.concat(rows) if rows else pl.DataFrame(schema={"series": pl.String, "x": pl.String, "y": pl.Float64})
+        rows.append(
+            pl.DataFrame(
+                {
+                    "series": [name] * len(x),
+                    "x": [str(v) for v in x],
+                    "y": pl.Series(list(y), dtype=pl.Float64, strict=False),
+                }
+            )
+        )
+        kinds.add(
+            "bars"
+            if isinstance(trace, go.Bar)
+            else "lines"
+            if isinstance(trace, go.Scatter)
+            else "other"
+        )
+    table = (
+        pl.concat(rows)
+        if rows
+        else pl.DataFrame(schema={"series": pl.String, "x": pl.String, "y": pl.Float64})
+    )
     kind = next(iter(kinds)) if len(kinds) == 1 and kinds != {"other"} else None
     return kind, table
 

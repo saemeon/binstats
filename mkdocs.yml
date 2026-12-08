@@ -11,7 +11,7 @@ copyright: "Copyright &copy; Simon Niederberger"
 nav:
   - The histogram: "histogram.md"
   - API design note: "histogram_api.md"
-  - Viewer (binstats_viz): "binstats_viz_composition.md"
+  - Viewer (binstats.viz): "viz_composition.md"
   - Examples: "generated/gallery"
 
 theme:

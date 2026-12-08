@@ -12,15 +12,26 @@ replaces or drops groups.
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from typing import cast
 
 import pandas as pd
 import polars as pl
 
-import binstats
-
+from . import _core as binstats
 from . import keys as keys_
 from . import statistics as statistics_
-from .spec import Context, Control, Distribution, Page, Step
+from .spec import (
+    Context,
+    Control,
+    Distribution,
+    Grid,
+    Page,
+    Step,
+    distribution_of,
+    grids_of,
+    labels_of,
+    time_of,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -41,12 +52,17 @@ def _context(context: Context, stat: str) -> Context:
     if stat in context.stat_params:
         params = context.stat_params[stat]
     else:
-        params = {key[len(stat) + 1 :]: value for key, value in context.params.items() if key.startswith(f"{stat}.")}
+        params = {
+            key[len(stat) + 1 :]: value
+            for key, value in context.params.items()
+            if key.startswith(f"{stat}.")
+        }
     return replace(context, params=dict(params), single=False)
 
 
 def _time(context: Context) -> str:
-    return context.page.time.name
+    page = cast("Page", context.page)  # a step's context has its page
+    return time_of(page).name
 
 
 def _series_keys(table: pl.DataFrame, context: Context) -> list[str]:
@@ -80,36 +96,60 @@ def only(page: Page) -> dict[str, Step]:
         if facet.is_interval:
             _interval_only(page, axis, found)
             continue
-        values = {str(v): label for v, label in facet.labels.items()}
+        values = {str(v): label for v, label in labels_of(facet).items()}
 
-        def apply(h: pl.DataFrame, context: Context, axis: str = axis, labels: Mapping = facet.labels) -> pl.DataFrame:
-            kept = [v for v in labels if str(v) in set(context.param("values", tuple(str(v) for v in labels)))]
+        def apply(
+            h: pl.DataFrame,
+            context: Context,
+            axis: str = axis,
+            labels: Mapping = labels_of(facet),
+        ) -> pl.DataFrame:
+            kept = [
+                v
+                for v in labels
+                if str(v) in set(context.param("values", tuple(str(v) for v in labels)))
+            ]
             return h.filter(pl.col(axis).is_in(kept))
 
-        def name(context: Context, title: str = facet.title, values: Mapping = values) -> str:
-            kept = [values[v] for v in context.param("values", tuple(values)) if v in values]
+        def name(
+            context: Context, title: str = facet.title, values: Mapping = values
+        ) -> str:
+            kept = [
+                values[v] for v in context.param("values", tuple(values)) if v in values
+            ]
             return f"{title.lower()}: {', '.join(kept) or 'none'}"
 
         control = Control("values", facet.title, "checklist", tuple(values), values)
-        found[f"only:{axis}"] = Step(f"Only some: {facet.title.lower()}", "pre", apply, (control,), name)
+        found[f"only:{axis}"] = Step(
+            f"Only some: {facet.title.lower()}", "pre", apply, (control,), name
+        )
     return found
 
 
-def _grid_of(h: pl.DataFrame, axis: str, grids: Mapping[str, object]) -> str:
+def _grid_of(h: pl.DataFrame, axis: str, grids: Mapping[str, Grid]) -> str:
     """Return the grid a histogram's interval axis is on: the one whose lower edges are the stored ones, else the first that holds them all."""
     stored = set(h[f"{axis}_lo"].drop_nulls().to_list())
-    exact = next((name for name, grid in grids.items() if stored == set(grid.edges[:-1])), None)
-    return exact or next((name for name, grid in grids.items() if stored <= set(grid.edges)), next(iter(grids)))
+    exact = next(
+        (name for name, grid in grids.items() if stored == set(grid.edges[:-1])), None
+    )
+    return exact or next(
+        (name for name, grid in grids.items() if stored <= set(grid.edges)),
+        next(iter(grids)),
+    )
 
 
 def _interval_only(page: Page, axis: str, found: dict[str, Step]) -> None:
     """Add the step that keeps some bins of an interval facet, on the grid chosen for it."""
     facet = page.facets[axis]
-    several = len(facet.grids) > 1
-    labels = {g: {repr(float(lo)): label for lo, label in grid.labels.items()} for g, grid in facet.grids.items()}
+    grids = grids_of(facet)
+    several = len(grids) > 1
+    labels = {
+        g: {repr(float(lo)): label for lo, label in grid.labels.items()}
+        for g, grid in grids.items()
+    }
 
     def apply(h: pl.DataFrame, context: Context) -> pl.DataFrame:
-        grid = _grid_of(h, axis, facet.grids)
+        grid = _grid_of(h, axis, grids)
         kept = [float(v) for v in context.param(f"values:{grid}", tuple(labels[grid]))]
         return h.filter(pl.col(f"{axis}_lo").is_in(kept))
 
@@ -117,16 +157,29 @@ def _interval_only(page: Page, axis: str, found: dict[str, Step]) -> None:
         # the grids on which not every value is kept, with the values kept
         parts = []
         for g, values in labels.items():
-            kept = [values[v] for v in context.param(f"values:{g}", tuple(values)) if v in values]
+            kept = [
+                values[v]
+                for v in context.param(f"values:{g}", tuple(values))
+                if v in values
+            ]
             if len(kept) < len(values):
                 parts.append(", ".join(kept) or "none")
         return f"{facet.title.lower()}: {'; '.join(parts) or 'all'}"
 
     controls = tuple(
-        Control(f"values:{g}", f"{facet.title} ({g})" if several else facet.title, "checklist", tuple(values), values, when=(keys_.grid(axis), (g,)) if several else None)
+        Control(
+            f"values:{g}",
+            f"{facet.title} ({g})" if several else facet.title,
+            "checklist",
+            tuple(values),
+            values,
+            when=(keys_.grid(axis), (g,)) if several else None,
+        )
         for g, values in labels.items()
     )
-    found[f"only:{axis}"] = Step(f"Only some: {facet.title.lower()}", "pre", apply, controls, name)
+    found[f"only:{axis}"] = Step(
+        f"Only some: {facet.title.lower()}", "pre", apply, controls, name
+    )
 
 
 def region(page: Page) -> dict[str, Step]:
@@ -134,19 +187,35 @@ def region(page: Page) -> dict[str, Step]:
     if not isinstance(page.content, Distribution):
         return {}
     statistics = page.statistics()
-    with_region = {key: s.label for key, s in statistics.items() if s.region is not None}
+    with_region = {
+        key: s.label for key, s in statistics.items() if s.region is not None
+    }
     if not with_region:
         return {}
     first = "core" if "core" in with_region else next(iter(with_region))
 
     def apply(h: pl.DataFrame, context: Context) -> pl.DataFrame:
         stat = context.param("of", first)
-        axis, by = page.content.axis, [a for a in context.keys if a in binstats.schema(h).axes]
+        axis, by = (
+            distribution_of(page).axis,
+            [a for a in context.keys if a in binstats.schema(h).axes],
+        )
         keys = columns(h, by)
-        bounds = statistics_.region(statistics[stat], h, by, _context(context, stat)).select(*keys, "lower", "upper")
-        joined = h.join(bounds, on=keys, nulls_equal=True) if keys else h.join(bounds, how="cross")
+        found = cast(  # the step offers statistics with a region only
+            "pl.DataFrame",
+            statistics_.region(statistics[stat], h, by, _context(context, stat)),
+        )
+        bounds = found.select(*keys, "lower", "upper")
+        joined = (
+            h.join(bounds, on=keys, nulls_equal=True)
+            if keys
+            else h.join(bounds, how="cross")
+        )
         # the region is whole bins (``statistics.region``): the bins within it
-        kept = joined.filter((pl.col(f"{axis}_lo") >= pl.col("lower")) & (pl.col(f"{axis}_hi") <= pl.col("upper")))
+        kept = joined.filter(
+            (pl.col(f"{axis}_lo") >= pl.col("lower"))
+            & (pl.col(f"{axis}_hi") <= pl.col("upper"))
+        )
         return kept.drop("lower", "upper")
 
     def name(context: Context) -> str:
@@ -156,12 +225,21 @@ def region(page: Page) -> dict[str, Step]:
 
     # the chosen statistic's parameters, for its range: shown while it is chosen
     own = tuple(
-        replace(c, key=f"{key}.{c.key}", label=f"{statistics[key].label} · {c.label}", when=("of", (key,)))
+        replace(
+            c,
+            key=f"{key}.{c.key}",
+            label=f"{statistics[key].label} · {c.label}",
+            when=("of", (key,)),
+        )
         for key in with_region
         for c in statistics[key].controls
     )
     controls = (Control("of", "The range of", "select", first, with_region), *own)
-    return {"region": Step("Only the range a statistic is built on", "pre", apply, controls, name)}
+    return {
+        "region": Step(
+            "Only the range a statistic is built on", "pre", apply, controls, name
+        )
+    }
 
 
 def reweight(page: Page) -> dict[str, Step]:
@@ -176,14 +254,28 @@ def reweight(page: Page) -> dict[str, Step]:
         time, group = _time(context), context.param("group", groupable[0])
         within = columns(h, [a for a in context.keys if a not in (time, group)])
         parts = h.partition_by(within, maintain_order=True) if within else [h]
-        reweighted = [binstats.reweight(part, group=group, ref=part[time].min(), along=time, weight=context.weight) for part in parts if not part.is_empty()]
+        reweighted = [
+            binstats.reweight(
+                part,
+                group=group,
+                ref=part[time].min(),
+                along=time,
+                weight=context.weight,
+            )
+            for part in parts
+            if not part.is_empty()
+        ]
         return pl.concat(reweighted, how="diagonal_relaxed") if reweighted else h
 
     def name(context: Context) -> str:
         return f"at the first period's composition by {options[context.param('group', groupable[0])].lower()}"
 
     control = Control("group", "Hold the shares of", "select", groupable[0], options)
-    return {"reweight": Step("Fixed composition", "pre", apply, (control,), name, history=True)}
+    return {
+        "reweight": Step(
+            "Fixed composition", "pre", apply, (control,), name, history=True
+        )
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -191,9 +283,23 @@ def reweight(page: Page) -> dict[str, Step]:
 # ---------------------------------------------------------------------------
 
 
-def adjust(table: pl.DataFrame, page: Page, value: str, keys: list[str], *, additive: bool = False) -> pl.DataFrame:
+def _method(page: Page) -> Callable:
+    """Return the seasonal adjustment of a page that has one."""
+    return cast(
+        "Callable", page.seasonal_adjustment
+    )  # the step is offered with a method only
+
+
+def adjust(
+    table: pl.DataFrame,
+    page: Page,
+    value: str,
+    keys: list[str],
+    *,
+    additive: bool = False,
+) -> pl.DataFrame:
     """Seasonally adjust ``value`` per series of ``keys`` with the page's method; a series it cannot adjust (``ValueError``: too short, a gap) stays raw (``raw``)."""
-    time = page.time.name
+    time = time_of(page).name
     if table.is_empty():  # nothing to adjust (e.g. a card's population is empty)
         return table.with_columns(raw=pl.lit(False))
     frame = table.to_pandas()
@@ -203,13 +309,15 @@ def adjust(table: pl.DataFrame, page: Page, value: str, keys: list[str], *, addi
     for _, one in series:
         one = one.sort_values(time)
         try:
-            one = page.seasonal_adjustment(one, value, additive=additive)
+            one = _method(page)(one, value, additive=additive)
             one[value] = one.pop(f"{value}_sa")
             one["raw"] = False
         except ValueError:
             one["raw"] = True
         adjusted.append(one)
-    result = pl.from_pandas(pd.concat(adjusted, ignore_index=True)).with_columns(pl.col(time).cast(pl.Date))
+    result = pl.from_pandas(pd.concat(adjusted, ignore_index=True)).with_columns(
+        pl.col(time).cast(pl.Date)
+    )
     return result
 
 
@@ -230,7 +338,9 @@ def seasonal(page: Page) -> dict[str, Step]:
 
 def month_index(time: str) -> pl.Expr:
     """Return a period's month as a number (year x 12 + month), whatever its day: month arithmetic for month-start and month-end dates alike."""
-    return pl.col(time).dt.year().cast(pl.Int64) * 12 + pl.col(time).dt.month().cast(pl.Int64)
+    return pl.col(time).dt.year().cast(pl.Int64) * 12 + pl.col(time).dt.month().cast(
+        pl.Int64
+    )
 
 
 def calendar(table: pl.DataFrame, time: str) -> list[int] | None:
@@ -238,7 +348,7 @@ def calendar(table: pl.DataFrame, time: str) -> list[int] | None:
     months = table.select(month_index(time).unique().sort()).to_series()
     if months.is_empty() or table[time].n_unique() != months.len():
         return None
-    step = int(months.diff().drop_nulls().min() or 1)
+    step = int(months.diff().drop_nulls().min() or 1)  # ty: ignore[invalid-argument-type]  # polars types Series.min as any literal; month indices are integers
     return list(range(int(months[0]), int(months[-1]) + 1, step))
 
 
@@ -272,7 +382,16 @@ def smoothing(page: Page) -> dict[str, Step]:
     def name(context: Context) -> str:
         return f"{int(context.param('window', 3))}-period mean"
 
-    control = Control("window", "Periods", "slider", 3, min=2, max=12, step=1, marks={3: "3", 6: "6", 12: "12"})
+    control = Control(
+        "window",
+        "Periods",
+        "slider",
+        3,
+        min=2,
+        max=12,
+        step=1,
+        marks={3: "3", 6: "6", 12: "12"},
+    )
     return {"rolling": Step("Moving mean", "post", apply, (control,), name)}
 
 
@@ -299,7 +418,9 @@ def merged(extra: Mapping[str, Callable | None] | None) -> dict[str, Callable]:
     return groups
 
 
-def offered(page: Page, groups: Mapping[str, Callable[[Page], dict[str, Step]]] | None = None) -> dict[str, Step]:
+def offered(
+    page: Page, groups: Mapping[str, Callable[[Page], dict[str, Step]]] | None = None
+) -> dict[str, Step]:
     """Return every step a page offers, in the order they apply."""
     found = {}
     for group in (GROUPS if groups is None else groups).values():

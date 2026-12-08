@@ -1,6 +1,6 @@
 # Architecture
 
-The user-facing design is `docs/histogram.md` (§1–7 the object and API, §8 decisions) and `docs/binstats_viz_composition.md`. This page lists the layers and rules for working on the code. The dash-cockpit fit: `devdocs/cockpit_fit.md`.
+The user-facing design is `docs/histogram.md` (§1–7 the object and API, §8 decisions) and `docs/viz_composition.md`. This page lists the layers and rules for working on the code. The dash-cockpit fit: `devdocs/cockpit_fit.md`.
 
 ## binstats layers
 Each layer builds only on those before it.
@@ -21,8 +21,8 @@ Each layer builds only on those before it.
 - Bins are left-closed like Spark's `Bucketizer`, with open outer edges (`-inf`/`inf`). Zero is an ordinary narrow bin. Quantiles interpolate linearly within a bin.
 - Statistics take the histogram, the axis and the groups, as pandas `groupby` / dplyr `.by`: other axes are summed out; no `by` is one group. The weight is a measure (`count` or a `sum_<x>`); shares come from `binstats.normalize(h, by=...)`.
 
-## binstats_viz layers
-Imports only numpy, pandas, polars, plotly, dash and binstats (`test_binstats_viz_is_generic`). Dash only in `layout`, `callbacks` and `app`. Each layer uses only those before it.
+## binstats.viz layers
+Imports only numpy, pandas, polars, plotly, dash and its parent package, the last relatively through `_core` (`test_viz_is_generic`). Dash only in `layout`, `callbacks` and `app`. Each layer uses only those before it.
 - `spec`: the page as frozen dataclasses (`Page`, `TimeAxis`, `Facet`, `Preset`, `Distribution` or `Contributions`, `MapSpec` with `Geography` and `Flows`); `validate(page)`, `check(page, h)` return every problem; `build` raises `PageError`.
 - `keys` (every control's key, what a change redraws), `levels` (a chart's and a card's own settings).
 - `statistics`: each a `Statistic` (`func(h, by, context)`) on binstats; `standard()` on every distribution page.
@@ -32,7 +32,7 @@ Imports only numpy, pandas, polars, plotly, dash and binstats (`test_binstats_vi
 - `layout` (`sidebar`, `cockpit`, `cockpit-docked`), `callbacks` (wiring only: one store per page), `app.build`.
 - `backend`: a page as a dash-cockpit backend, plain mappings, importing nothing of dash-cockpit. A tile draws what the own app draws for the same values (tested).
 
-Four concerns stay apart: computing (statistics, steps, compute), configuring (controls), placing (the arrangement), drawing a control (components). A project supplies data, presets, statistics, steps, views, renderers and the geography through the description and `build(...)`. The wiring is tested through Dash's update endpoint (`tests/binstats_viz/test_wiring.py`), with the demo's pages (`examples/viz_demo/pages.py`, `synthetic.py`).
+Four concerns stay apart: computing (statistics, steps, compute), configuring (controls), placing (the arrangement), drawing a control (components). A project supplies data, presets, statistics, steps, views, renderers and the geography through the description and `build(...)`. The wiring is tested through Dash's update endpoint (`tests/viz/test_wiring.py`), with the demo's pages (`examples/viz_demo/pages.py`, `synthetic.py`).
 
 ## Conventions
 - Signatures: the data, what is measured (`axis`, `value_col`) and the one defining argument (`q`, `edges`, `trim`) are positional; every option with a default is keyword-only. A defining argument has a default only if it is the conventional value (`q=0.5`).

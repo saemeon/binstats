@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # cockpit, pages, synt
 import cockpit
 from dash_cockpit import report
 
-TITLE = "binstats_viz in a cockpit"
+TITLE = "binstats.viz in a cockpit"
 
 
 def write(path: Path) -> Path:

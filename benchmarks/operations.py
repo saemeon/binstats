@@ -23,7 +23,13 @@ YEAR = pd.DateOffset(months=12)
 #: 0.025 pp within +-15%, 1 pp to +-100%, open tails.
 YOY_BINS = np.unique(
     np.round(
-        np.r_[-np.inf, np.arange(-1.0, -0.15, 0.01), np.linspace(-0.15, 0.15, 1201), np.arange(0.16, 1.001, 0.01), np.inf],
+        np.r_[
+            -np.inf,
+            np.arange(-1.0, -0.15, 0.01),
+            np.linspace(-0.15, 0.15, 1201),
+            np.arange(0.16, 1.001, 0.01),
+            np.inf,
+        ],
         5,
     )
 )
@@ -159,9 +165,7 @@ def main() -> None:
                 engines[engine](
                     full[
                         ["date", "company_size", "yoy_lo", "yoy_hi", "count", "sum_yoy"]
-                    ].pipe(
-                        lambda d: binstats.project(d, "date", "company_size", "yoy")
-                    )
+                    ].pipe(lambda d: binstats.project(d, "date", "company_size", "yoy"))
                 ),
                 "yoy",
                 along="date",

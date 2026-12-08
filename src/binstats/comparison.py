@@ -7,7 +7,7 @@ the small result is compared in pandas.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import narwhals as nw
 import numpy as np
@@ -15,9 +15,9 @@ import pandas as pd
 
 from . import _dense
 from ._axes import axes as axes_of
-from ._axes import interval, measure_kind, references
+from ._axes import interval, kind_of, measure_kind, references
 from ._axes import keys as keys_of
-from ._native import output
+from ._native import frame_of, output
 from .ops import _pandas, project
 from .representations import _bins
 
@@ -67,7 +67,7 @@ def _references(along: list[str], ref: Ref) -> dict[str, Any]:
 
 def _with_value(h: IntoFrameT, value: str) -> IntoFrameT:
     """Keep the cells with a bin of ``value``, if ``value`` is an interval axis."""
-    f = nw.from_native(h)
+    f = frame_of(h)
     if f"{value}_lo" not in f.collect_schema().names():
         return h
     return f.filter(~nw.col(f"{value}_lo").is_null()).to_native()
@@ -90,7 +90,7 @@ def _pooled_levels(
     levels = sorted(p[a].dropna().unique())
     code = {level: i for i, level in enumerate(levels)}
     p = p.assign(**{a: p[a].map(code)})
-    combine = {c: measure_kind(c)[0] for c in p.columns if measure_kind(c)}
+    combine = {c: kind[0] for c in p.columns if (kind := measure_kind(c))}
     rest = [c for c in p.columns if c != a and c not in combine]
     pooled = p.groupby(rest, as_index=False, dropna=False).agg(combine)
     if refs[a] == POOLED_TOTAL:
@@ -110,7 +110,9 @@ def _pooled_levels(
             for c in summed:
                 o[c] = o[c] - o.pop(f"{c}_own").fillna(0)
             o[[c for c in combine if c not in summed]] = np.nan
-            others.append(o[(o[summed] != 0).any(axis=1)].assign(**{a: -2 - i}))
+            # i is a level's integer code (see `code`)
+            own_code = -2 - cast("int", i)
+            others.append(o[(o[summed] != 0).any(axis=1)].assign(**{a: own_code}))
         added = pd.concat([p, *others])
         labels = {-2 - i: f"others {level}" for i, level in enumerate(levels)}
         # the others of a level; a pooled level has no reference itself
@@ -159,7 +161,7 @@ def _sides(
     ref: Ref,
     keys: list[str],
     measures: list[str],
-    how: str = "outer",
+    how: Literal["left", "right", "inner", "outer"] = "outer",
 ) -> pd.DataFrame:
     """Return each level of ``along`` next to its reference, per group of ``keys``."""
     along = [along] if isinstance(along, str) else list(along)
@@ -172,7 +174,7 @@ def _sides(
     owners = {c: a for a, cols in found.items() for c in cols}
     kept = dict.fromkeys([*along, *(owners[c] for c in keys)])
     p = _pandas(project(h, *kept))
-    combine = {m: measure_kind(m)[0] for m in measures}
+    combine = {m: kind_of(m)[0] for m in measures}
     p = p.groupby([*along, *keys], as_index=False, dropna=False).agg(combine)
     targets = [f"{a}_ref" for a in along]
     pairs = _pairs(p, along, refs)
@@ -197,7 +199,7 @@ def _sides(
             w[f"{m}_ref"] = w[f"{m}_ref"].fillna(0) - w[m].fillna(0)
     both = [*measures, *(f"{m}_ref" for m in measures)]
     for m in both:  # a cell on one side only: 0 for sums, nothing for min and max
-        fill = measure_kind(m.removesuffix("_ref"))[2]
+        fill = kind_of(m.removesuffix("_ref"))[2]
         if fill is not None:
             w[m] = w[m].fillna(fill)
     _check_bins(w, keys, level)
@@ -212,7 +214,7 @@ def pair(
     ref: Ref,
     keys: str | Sequence[str] | None = None,
     measures: Sequence[str] = ("count",),
-    how: str = "outer",
+    how: Literal["left", "right", "inner", "outer"] = "outer",
 ) -> IntoFrameT:
     """Return each level of `along` next to its reference level, cell by cell.
 
@@ -261,8 +263,9 @@ def pair(
     >>> binstats.pair(h, along="date", ref=pd.DateOffset(years=1), keys="growth")
     >>> binstats.pair(h, along="date", ref="pooled", measures=["count", "sum_growth"])
     """
-    columns = keys_of(nw.from_native(h).collect_schema().names(), keys)
-    return _sides(h, along, ref, columns, list(measures), how)
+    columns = keys_of(frame_of(h).collect_schema().names(), keys)
+    out = _sides(h, along, ref, columns, list(measures), how)
+    return cast("IntoFrameT", out)
 
 
 def _level(along: str | Sequence[str]) -> list[str]:
@@ -385,7 +388,7 @@ def distance(
     """
     along_axes = [along] if isinstance(along, str) else list(along)
     refs = _references(along_axes, ref)
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys = keys_of(columns, by)
     owners = {c: a for a, cols in axes_of(columns).items() for c in cols}
     kept = dict.fromkeys([*along_axes, *(owners[c] for c in by_keys), axis])
@@ -491,11 +494,11 @@ def divergence(
     `axis` are left out. The divergences grow with finer bins, so they can be
     compared only on the same grid.
     """
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     lo, hi = interval(columns, axis)
     by_keys = keys_of(columns, by)
     # rows without a bin are no bin of the distribution
-    h = nw.from_native(h).filter(~nw.col(lo).is_null()).to_native()
+    h = frame_of(h).filter(~nw.col(lo).is_null()).to_native()
     w = _sides(h, along, ref, [*by_keys, lo, hi], [weight])
     pair = [*_level(along), *by_keys]
     groups = w.groupby(pair, dropna=False, sort=True)
@@ -593,7 +596,7 @@ def polarization(
     """
     along_axes = [along] if isinstance(along, str) else list(along)
     refs = _references(along_axes, ref)
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys = keys_of(columns, by)
     owners = {c: a for a, cols in axes_of(columns).items() for c in cols}
     p = _pandas(

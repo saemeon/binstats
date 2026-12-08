@@ -86,4 +86,3 @@ def test_decompose_quantile_levels_equal_single_calls(growth):
         single = binstats.decompose_quantile(growth, "x", q, **kw)
         part = both[both["q"] == q].drop(columns="q").reset_index(drop=True)
         pd.testing.assert_frame_equal(part, single, check_exact=False, rtol=1e-12)
-

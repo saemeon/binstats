@@ -6,7 +6,7 @@ Quantile shape and ratios, shares, Lorenz bounds, fixed-composition quantiles, c
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import numpy as np
@@ -15,7 +15,7 @@ import pandas as pd
 from . import _dense
 from ._axes import axes as axes_of
 from ._axes import keys as keys_of
-from ._native import _in_library_of, output
+from ._native import _in_library_of, frame_of, output
 from .comparison import _pairs, _pooled_levels, _references
 from .ops import _pandas, _wide, project, reweight
 from .representations import _bins, _cdf, _local, _quantiles, quantile
@@ -197,10 +197,13 @@ def share_above(
         - the `axis` column: the point;
         - ``share_above``: the share of the weight at or above the point.
     """
-    keys = keys_of(nw.from_native(h).collect_schema().names(), by, axis=axis)
-    if not isinstance(at, (int, float, Sequence, np.ndarray)):
-        at = _pandas(at)  # per-group points
-    out = _below(_eager_bins(h, axis, by, weight, spread, tail), axis, at)
+    keys = keys_of(frame_of(h).collect_schema().names(), by, axis=axis)
+    points: float | Sequence[float] | pd.DataFrame
+    if isinstance(at, (int, float, Sequence, np.ndarray)):
+        points = cast("float | Sequence[float]", at)
+    else:
+        points = _pandas(at)  # per-group points
+    out = _below(_eager_bins(h, axis, by, weight, spread, tail), axis, points)
     out["share_above"] = 1 - out["cdf"] / out["total"]
     return out[[*keys, axis, "share_above"]]
 
@@ -256,7 +259,7 @@ def share_between(
     if not (np.isfinite(lower) or np.isfinite(upper)):
         msg = "share_between needs a finite lower or upper end"
         raise ValueError(msg)
-    keys = keys_of(nw.from_native(h).collect_schema().names(), by, axis=axis)
+    keys = keys_of(frame_of(h).collect_schema().names(), by, axis=axis)
     points = [x for x in (lower, upper) if np.isfinite(x)]
     below = _below(_eager_bins(h, axis, by, weight, spread, tail), axis, points)
     out = _wide(below, [*keys, "total"], axis, "cdf")  # the total is one per group
@@ -284,9 +287,10 @@ def _below(
 ) -> pd.DataFrame:
     """Return the weight below ``at`` and the total per group of ``bins``, as pandas."""
     d, keys, within, lo, hi = bins
+    points: Any = at
     if isinstance(at, pd.DataFrame):
-        at = nw.from_native(_in_library_of(at, d.to_native()))
-    below = _pandas(_cdf(d, keys, within, lo, hi, at, axis).to_native())
+        points = nw.from_native(_in_library_of(at, d.to_native()))
+    below = _pandas(_cdf(d, keys, within, lo, hi, points, axis).to_native())
     tot = d.group_by(within).agg(nw.col("_w").sum().alias("total"))
     tot = _pandas(tot.to_native())
     if not keys:
@@ -354,11 +358,11 @@ def lorenz(
     -----
     The bounds correspond to ``gini_upper`` and ``gini_lower`` of :func:`gini`.
     """
-    if f"sum_{axis}" not in nw.from_native(h).collect_schema().names():
+    if f"sum_{axis}" not in frame_of(h).collect_schema().names():
         msg = f"the Lorenz curve of {axis!r} needs the measure 'sum_{axis}'"
         raise KeyError(msg)
     levels = np.atleast_1d(np.asarray(q, dtype=float))
-    d, keys, _, lo, hi = _bins(nw.from_native(h), axis, by, "count", tail=tail)
+    d, keys, _, lo, hi = _bins(frame_of(h), axis, by, "count", tail=tail)
     bins = _pandas(d.to_native())
     dz = _dense.dense(bins, keys, lo, hi, ["_n", "_sx"])
     lower, upper = _dense.lorenz(dz, levels)
@@ -587,7 +591,7 @@ def quantile_curves(
     """
     along_axes = [along] if isinstance(along, str) else list(along)
     refs = _references(along_axes, ref)
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys = keys_of(columns, by)
     owners = {c: a for a, cols in axes_of(columns).items() for c in cols}
     kept = [*along_axes, *(owners.get(k, k) for k in by_keys), axis]

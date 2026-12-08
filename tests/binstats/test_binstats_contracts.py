@@ -229,3 +229,20 @@ def test_decompose_quantile_keeps_a_group_in_an_open_bin():
     h = pd.concat(rows, ignore_index=True)
     out = binstats.decompose_quantile(h, "x", 0.5, along="date", ref=YEAR, group="g")
     assert set(out["g"]) == {"a", "b"}
+
+
+def test_pandas_results_label_columns_as_pandas_does():
+    # a pivot over quantile levels leaves object labels; pandas 3 types names as str
+    rng = np.random.default_rng(0)
+    panel = pd.DataFrame({"g": rng.choice(["a", "b"], 400), "x": rng.normal(size=400)})
+    h = binstats.histogram(panel, {"g": None, "x": (-np.inf, -1.0, 0.0, 1.0, np.inf)})
+    expected = pd.Index(["g"]).dtype
+    for out in (
+        binstats.quantile_shape(
+            binstats.quantile(h, "x", binstats.QUANTILE_SHAPE_LEVELS, by="g")
+        ),
+        binstats.quantile_ratios(binstats.quantile(h, "x", [0.1, 0.5, 0.9], by="g")),
+        binstats.share_between(h, "x", -0.5, 0.5, by="g"),
+    ):
+        assert out.columns.dtype == expected
+        assert out.columns.name is None

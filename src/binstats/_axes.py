@@ -5,14 +5,14 @@ from __future__ import annotations
 import datetime
 import itertools
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import numpy as np
 import pandas as pd
 
 if TYPE_CHECKING:
-    from narwhals.typing import Frame, FrameT
+    from narwhals.typing import Frame
 
 #: Reference of the levels of one axis: a level, a function of the level, a
 #: ``pd.DateOffset`` subtracted from the level, ``"pooled"`` or ``"others"``.
@@ -66,6 +66,20 @@ def is_measure(column: str) -> bool:
         Column name.
     """
     return measure_kind(column) is not None
+
+
+def kind_of(measure: str) -> tuple[str, bool, float | None]:
+    """Return ``(combine, scales, fill)`` of a measure column, as :func:`measure_kind`.
+
+    Parameters
+    ----------
+    measure : str
+        Name of a measure column; ``KeyError`` for an axis column.
+    """
+    kind = measure_kind(measure)
+    if kind is None:
+        raise KeyError(measure)
+    return kind
 
 
 def measures(columns: Iterable[str]) -> list[str]:
@@ -144,7 +158,7 @@ def contract_problems(frame: Frame) -> list[str]:
     return out
 
 
-def validated(frame: FrameT) -> FrameT:
+def validated(frame: Frame) -> Frame:
     """Return `frame` unchanged; raise ``ValueError`` if its columns break a rule.
 
     The rules are those of :func:`contract_problems`.
@@ -217,7 +231,8 @@ def references(levels: Iterable[Any], ref: AxisRef) -> dict[Any, Any]:
 
     def target(level: Hashable) -> Hashable:
         if isinstance(ref, pd.DateOffset):
-            moved = pd.Timestamp(level) - ref
+            # a level of a time axis: never NaT
+            moved = cast("pd.Timestamp", pd.Timestamp(cast("Any", level))) - ref
             plain_date = isinstance(level, datetime.date) and not isinstance(
                 level, datetime.datetime
             )
@@ -300,12 +315,12 @@ def snap(cuts: Sequence[float], frame: Frame, lo: str, hi: str) -> list[float]:
     lo, hi : str
         Names of the lower and upper edge columns.
     """
-    found = nw.concat(
-        [
-            frame.select(nw.col(lo).alias("_edge")).unique(),
-            frame.select(nw.col(hi).alias("_edge")).unique(),
-        ]
-    )
+    # both parts come from `frame`: both eager or both lazy
+    parts: Any = [
+        frame.select(nw.col(lo).alias("_edge")).unique(),
+        frame.select(nw.col(hi).alias("_edge")).unique(),
+    ]
+    found = nw.concat(parts)
     if isinstance(found, nw.LazyFrame):
         found = found.collect()
     exact = {
@@ -419,15 +434,19 @@ def quantile_edges(
     >>> binstats.quantile_edges(lo, hi, [30, 40, 20, 10])
     >>> binstats.quantile_edges(lo, hi, [30, 40, 20, 10], volume=True)
     """
-    lo, hi, share = (np.asarray(a, dtype=float) for a in (lo, hi, share))
-    if not len(lo) == len(hi) == len(share) or len(lo) == 0:
+    lows, highs, shares = (np.asarray(a, dtype=float) for a in (lo, hi, share))
+    if not len(lows) == len(highs) == len(shares) or len(lows) == 0:
         msg = "lo, hi and share need the same, non-zero length"
         raise ValueError(msg)
-    if (np.diff(lo) <= 0).any() or (hi[:-1] != lo[1:]).any() or (hi <= lo).any():
+    if (
+        (np.diff(lows) <= 0).any()
+        or (highs[:-1] != lows[1:]).any()
+        or (highs <= lows).any()
+    ):
         msg = "bands must be ascending and adjacent"
         raise ValueError(msg)
-    value = np.where(np.isinf(hi), lo, (lo + hi) / 2)
-    mass = share * value if volume else share
+    value = np.where(np.isinf(highs), lows, (lows + highs) / 2)
+    mass = shares * value if volume else shares
     if (mass < 0).any() or not mass.sum() > 0:
         msg = "the mass must be non-negative with a positive total"
         raise ValueError(msg)
@@ -435,12 +454,14 @@ def quantile_edges(
     cuts = []
     for k in range(1, n):
         b = int(np.searchsorted(cum, k / n, side="left")) - 1
-        if np.isinf(hi[b]):
-            msg = f"cut point {k}/{n} falls into the open band [{lo[b]}, inf)"
+        if np.isinf(highs[b]):
+            msg = f"cut point {k}/{n} falls into the open band [{lows[b]}, inf)"
             raise ValueError(msg)
         f = (k / n - cum[b]) / (cum[b + 1] - cum[b])
         if volume:  # volume up to x grows with x**2 under an even spread
-            cuts.append(float(np.sqrt(lo[b] ** 2 + f * (hi[b] ** 2 - lo[b] ** 2))))
+            cuts.append(
+                float(np.sqrt(lows[b] ** 2 + f * (highs[b] ** 2 - lows[b] ** 2)))
+            )
         else:
-            cuts.append(float(lo[b] + f * (hi[b] - lo[b])))
+            cuts.append(float(lows[b] + f * (highs[b] - lows[b])))
     return edges([-np.inf, *np.round(cuts, 2), np.inf])

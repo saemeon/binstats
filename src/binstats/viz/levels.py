@@ -6,6 +6,7 @@ A chart's state is the page's settings with the chart's own over them
 """
 
 from collections.abc import Mapping
+from typing import Any
 
 
 def own(key: str) -> str:
@@ -13,7 +14,7 @@ def own(key: str) -> str:
     return f"own:{key}"
 
 
-def overrides(values: Mapping[str, object], prefix: str) -> dict[str, object]:
+def overrides(values: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     """Return what a chart or card sets itself: the values under ``prefix`` whose switch "Own: …" is on, by the page's keys."""
     found = {}
     for key, value in values.items():

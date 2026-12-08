@@ -8,6 +8,7 @@ histogram, so the facets' weights too (``changes_histogram``); anything else eve
 """
 
 from collections.abc import Mapping
+from typing import Any
 
 
 def card(i: int, key: str) -> str:
@@ -44,7 +45,12 @@ def is_card(key: str) -> bool:
 def parse_param(key: str) -> tuple[int, str, str] | None:
     """Return a statistic's own control's card, statistic and own key (None: another key)."""
     parts = key.split(":", 4)
-    if len(parts) == 5 and parts[0] == "card" and parts[2] == "stat" and parts[1].isdigit():
+    if (
+        len(parts) == 5
+        and parts[0] == "card"
+        and parts[2] == "stat"
+        and parts[1].isdigit()
+    ):
         return int(parts[1]), parts[3], parts[4]
     return None
 
@@ -59,14 +65,22 @@ def is_switch(key: str) -> bool:
     return is_card(key) and key.endswith(":on")
 
 
-def under(values: Mapping[str, object], prefix: str) -> dict[str, object]:
+def under(values: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     """Return the values whose key starts with ``prefix``, by the rest of their key."""
-    return {key[len(prefix) :]: value for key, value in values.items() if key.startswith(prefix)}
+    return {
+        key[len(prefix) :]: value
+        for key, value in values.items()
+        if key.startswith(prefix)
+    }
 
 
-def page_values(values: Mapping[str, object]) -> dict[str, object]:
+def page_values(values: Mapping[str, Any]) -> dict[str, Any]:
     """Return the page-wide values: every control's but the cards' and the charts' own settings."""
-    return {key: value for key, value in values.items() if not is_card(key) and not key.startswith("plot:")}
+    return {
+        key: value
+        for key, value in values.items()
+        if not is_card(key) and not key.startswith("plot:")
+    }
 
 
 def plot(slot: str, key: str) -> str:
@@ -95,7 +109,7 @@ def option(slot: str, view_: str, key: str) -> str:
     return f"{slot}.{view_}.{key}"
 
 
-def options_of(values: Mapping[str, object], slot: str, view_: str) -> dict[str, object]:
+def options_of(values: Mapping[str, Any], slot: str, view_: str) -> dict[str, Any]:
     """Return a view's own controls' values, by their own keys."""
     return under(values, f"{slot}.{view_}.")
 

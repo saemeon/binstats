@@ -315,7 +315,10 @@ def test_with_labels_adds_the_label_before_the_edges(spark, engine, h):
     new = _pandas(binstats.with_labels(_native(h, engine, spark), "yoy"))
     assert new.columns.tolist() == ["date", "size", "yoy", "yoy_lo", "yoy_hi", "count"]
     inside = new.dropna(subset=["yoy_lo"])
-    expected = [labels((a, b))[0] for a, b in zip(inside["yoy_lo"], inside["yoy_hi"], strict=False)]
+    expected = [
+        labels((a, b))[0]
+        for a, b in zip(inside["yoy_lo"], inside["yoy_hi"], strict=False)
+    ]
     assert inside["yoy"].tolist() == expected
     assert new.loc[new["yoy_lo"].isna(), "yoy"].isna().all()
 
@@ -372,9 +375,7 @@ def test_filter(spark, engine, h):
     inside = _pandas(binstats.filter(native, yoy=slice(0.0, 0.02)))
     assert (inside["yoy_lo"] >= 0).all()
     assert (inside["yoy_hi"] <= 0.02).all()
-    dropped = _pandas(
-        binstats.remove(native, size="Small", yoy=slice(None, 0.0))
-    )
+    dropped = _pandas(binstats.remove(native, size="Small", yoy=slice(None, 0.0)))
     gone = (h["size"] == "Small") & (h["yoy_hi"] <= 0.0)
     assert len(dropped) == (~gone).sum()
 

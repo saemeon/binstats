@@ -1,4 +1,4 @@
-"""The demo viewer: the synthetic pages of ``pages.py`` in ``binstats_viz``.
+"""The demo viewer: the synthetic pages of ``pages.py`` in ``binstats.viz``.
 
 Run ``uv run python examples/viz_demo/app.py [arrangement] [port]`` (``sidebar``,
 ``cockpit``, ``cockpit-docked``; 8050), then open http://127.0.0.1:8050. The environment
@@ -16,13 +16,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # pages, synthetic, sa
 import pages
 import saving
 
-from binstats_viz import build
+from binstats.viz import build
 
 if __name__ == "__main__":
     arrangement = sys.argv[1] if len(sys.argv) > 1 else "sidebar"
-    port = int(sys.argv[2]) if len(sys.argv) > 2 else int(os.environ.get("DEMO_PORT", "8050"))
+    port = (
+        int(sys.argv[2])
+        if len(sys.argv) > 2
+        else int(os.environ.get("DEMO_PORT", "8050"))
+    )
     host = os.environ.get("DEMO_HOST", "127.0.0.1")
     debug = os.environ.get("DEMO_DEBUG", "1") == "1"
-    app = build(pages.PAGES, title="binstats_viz demo", thousands_separator="'", arrangement=arrangement, renderers=saving.renderers())
+    app = build(
+        pages.PAGES,
+        title="binstats.viz demo",
+        thousands_separator="'",
+        arrangement=arrangement,
+        renderers=saving.renderers(),
+    )
     # one request at a time: plotly builds figures with state that is not thread-safe
     app.run(host=host, port=port, debug=debug, threaded=False)

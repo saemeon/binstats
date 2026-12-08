@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import numpy as np
@@ -165,11 +165,13 @@ def bins(
     rest. The two parts keep the bin's weight and mean (Blanchet, Fournier &
     Piketty).
     """
-    d, keys, _, lo, hi = _bins(h, axis, by, weight, spread, tail)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    d, keys, _, lo, hi = _bins(frame, axis, by, weight, spread, tail)
     out = d.select(
         *keys, lo, hi, nw.col("_w").alias("weight"), nw.col("_mean").alias("mean")
     )
-    return out
+    return cast("IntoFrameT", out)
 
 
 def _local(frame: Frame) -> Frame:
@@ -204,7 +206,9 @@ def _split_at_means(d: Frame, lo: str, hi: str) -> Frame:
     columns = d.collect_schema().names()
     # the split parts have fractional weight: one dtype for the stack
     parts = [d.filter(~inside), left.select(*columns), right.select(*columns)]
-    return nw.concat([f.with_columns(nw.col("_w").cast(nw.Float64)) for f in parts])
+    # all parts come from `d`: all eager or all lazy
+    stack: Any = [f.with_columns(nw.col("_w").cast(nw.Float64)) for f in parts]
+    return nw.concat(stack)
 
 
 def _quantiles(
@@ -212,7 +216,7 @@ def _quantiles(
     within: list[str],
     lo: str,
     hi: str,
-    levels: Sequence[float],
+    levels: Sequence[float] | np.ndarray,
     names: Sequence[str],
     tail: str | None = None,
 ) -> Frame:
@@ -365,6 +369,8 @@ def quantile(
     >>> binstats.quantile(h, "growth", [0.1, 0.5, 0.9], by="date")
     >>> binstats.quantile(h, "amount", 0.9, by="date", tail="pareto")
     """
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
     levels = _check_levels(q)
     # minmax closes the bins; edge and pareto act where the quantile is picked
     closing = "minmax" if tail == "minmax" else None
@@ -372,10 +378,10 @@ def quantile(
     if tail not in (None, "edge", "minmax", "pareto"):
         msg = f"tail must be None, 'edge', 'minmax' or 'pareto', got {tail!r}"
         raise ValueError(msg)
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, closing)
+    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, closing)
     if np.ndim(q) == 0:
         out = _quantiles(d, within, lo, hi, levels, [name], picking)
-        return out.select(*keys, name)
+        return cast("IntoFrameT", out.select(*keys, name))
     names = [f"_q{i}" for i in range(len(levels))]
     wide = _quantiles(d, within, lo, hi, levels, names, picking)
     long = _unpivot(wide, names, within, name)
@@ -385,7 +391,7 @@ def quantile(
         default=float("nan"),  # never used: every row has a level
         return_dtype=nw.Float64(),
     )
-    return long.select(*keys, level.alias("q"), name)
+    return cast("IntoFrameT", long.select(*keys, level.alias("q"), name))
 
 
 @output(sort=True)
@@ -457,8 +463,12 @@ def cdf(
     >>> med = binstats.quantile(h, "growth", by="date", name="growth")
     >>> binstats.cdf(h, "growth", med, by=["date", "amount"])
     """
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, tail)
-    return _cdf(d, keys, within, lo, hi, at, axis, name)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, tail)
+    # per-group points arrive as a Narwhals frame too
+    points = cast("float | Sequence[float] | Frame", at)
+    return cast("IntoFrameT", _cdf(d, keys, within, lo, hi, points, axis, name))
 
 
 def _cdf(
@@ -484,10 +494,18 @@ def _cdf(
             ),
             nw.col(axis).alias("_at"),
         )
-        d = d.join(points, on=on, how="inner") if on else d.join(points, how="cross")
+        # the points are in the library of `d`: both eager or both lazy
+        bins: Any = d
+        d = (
+            bins.join(points, on=on, how="inner")
+            if on
+            else bins.join(points, how="cross")
+        )
     else:
         values = np.atleast_1d(np.asarray(at, dtype=float))
-        d = nw.concat([d.with_columns(nw.lit(float(t)).alias("_at")) for t in values])
+        # every part comes from `d`: all eager or all lazy
+        stack: Any = [d.with_columns(nw.lit(float(t)).alias("_at")) for t in values]
+        d = nw.concat(stack)
     low, up, t = nw.col(lo), nw.col(hi), nw.col("_at")
     w = nw.col("_w").cast(nw.Float64())
     finite = low.is_finite() & up.is_finite()
@@ -523,7 +541,7 @@ def _cdf(
 
 
 def _band_sums(
-    d: Frame, within: list[str], lo: str, hi: str, bands: Sequence[float]
+    d: Frame, within: list[str], lo: str, hi: str, bands: Sequence[float] | np.ndarray
 ) -> Frame:
     """Return the weight in each band of ``bands`` per group: ``within``, ``_m0``, ...
 
@@ -580,7 +598,7 @@ def _long(wide: Frame, within: list[str], n: int) -> Frame:
     return long.with_columns(band.alias("_band"))
 
 
-def _per_band(values: Sequence[float]) -> nw.Expr:
+def _per_band(values: Sequence[float] | np.ndarray) -> nw.Expr:
     """Return the value of each row's band ``_band`` (e.g. its lower edge)."""
     return nw.col("_band").replace_strict(
         list(range(len(values))),
@@ -642,7 +660,8 @@ def unresolved(
     if np.isnan(cuts).any():
         msg = "edges must not contain NaN"
         raise ValueError(msg)
-    d, _, _, lo, hi = _bins(h, axis, by, weight)
+    # @native passes h as a Narwhals frame and converts the result back
+    d, _, _, lo, hi = _bins(cast("Frame", h), axis, by, weight)
     return _unresolved(d, snap(cuts, d, lo, hi), lo, hi)
 
 
@@ -711,7 +730,9 @@ def mass(
     that side. The weight is null where a bin of `edges` covers only part of an open
     histogram bin with weight.
     """
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, tail)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, tail)
     bands = valid_edges(snap(valid_edges(edges), d, lo, hi))
     if not interpolate and _arrays_for(d, bands):
         d = _local(d)  # the check and the arrays read the bins: build them once
@@ -730,18 +751,19 @@ def mass(
         columns = {"bin": np.arange(n), lo: bands[:-1], hi: bands[1:]}
         out = _long_bands(groups, values, columns)
         out[weight] = values.ravel()
-        return nw.from_native(out)
+        return cast("IntoFrameT", nw.from_native(out))
     band = _long(_band_sums(d, within, lo, hi, bands), within, len(bands) - 1)
-    return band.select(
+    out = band.select(
         *keys,
         nw.col("_band").alias("bin"),
         _per_band(bands[:-1]).alias(lo),
         _per_band(bands[1:]).alias(hi),
         nw.col("_m").alias(weight),
     )
+    return cast("IntoFrameT", out)
 
 
-def _arrays_for(d: Frame, edges: Sequence[float]) -> bool:
+def _arrays_for(d: Frame, edges: Sequence[float] | np.ndarray) -> bool:
     """Return whether the bands of ``edges`` are computed on arrays, not expressions.
 
     pandas and Polars evaluate a few bands fastest as expressions; many bands, or
@@ -752,7 +774,7 @@ def _arrays_for(d: Frame, edges: Sequence[float]) -> bool:
 
 
 def _dense_bands(
-    d: Frame, keys: list[str], lo: str, hi: str, edges: Sequence[float]
+    d: Frame, keys: list[str], lo: str, hi: str, edges: Sequence[float] | np.ndarray
 ) -> tuple[pd.DataFrame, np.ndarray] | None:
     """Return the groups and their weight per band of ``edges``, or None.
 
@@ -874,13 +896,15 @@ def density(
     >>> binstats.density(h, "growth", grid, by="date")
     >>> binstats.density(h, "growth", grid, by="date", smooth=0.01)
     """
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
     grid = np.asarray(grid, dtype=float)
     cells = _cell_edges(grid)
     width = np.diff(cells)
     if smooth and not np.allclose(np.diff(grid), grid[1] - grid[0]):
         msg = "smoothing needs an evenly spaced grid"
         raise ValueError(msg)
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, tail)
+    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, tail)
     found = _dense_bands(d, keys, lo, hi, cells)
     if found is not None:  # one grid: vectorised over the groups
         groups, values = found
@@ -896,11 +920,11 @@ def density(
             (nw.col("_m") / _per_band(width)).alias("density"),
         )
     if not smooth:
-        return out
+        return cast("IntoFrameT", out)
     # every group has one row per grid point: smooth the rows of a (groups, grid) array
     # pandas here; the output decorator returns it in the input's library
     out = _pandas(out.to_native()).sort_values([*keys, axis], ignore_index=True)
     y = out["density"].to_numpy(float).reshape(-1, len(grid))
     sigma = smooth / (grid[1] - grid[0])
     out["density"] = np.concatenate([_gauss_smooth(row, sigma) for row in y])
-    return nw.from_native(out)
+    return cast("IntoFrameT", nw.from_native(out))

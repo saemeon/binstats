@@ -9,13 +9,14 @@ from a function of the histogram). Optional: a ``MapSpec`` (regions on a
 histogram; both report every problem at once.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any, cast
 
 import pandas as pd
 import polars as pl
 
-import binstats
+from . import _core as binstats
 
 #: Points (a group in a period) with a smaller weight are not drawn, unless a page says otherwise.
 MIN_COUNT = 100
@@ -91,12 +92,16 @@ class Control:
     label: str
     kind: str
     default: object = None
-    options: Mapping[object, str] | None = None
+    options: Mapping[Any, str] | None = None
     min: float | None = None
     max: float | None = None
     step: float | None = None
     marks: Mapping[float, str] | None = None
-    when: tuple[str | frozenset[str], tuple] | tuple[tuple[str | frozenset[str], tuple], ...] | None = None
+    when: (
+        tuple[str | frozenset[str], tuple]
+        | tuple[tuple[str | frozenset[str], tuple], ...]
+        | None
+    ) = None
     section: str = "page"
 
 
@@ -126,7 +131,7 @@ class Context:
     keys: tuple[str, ...] = ()
     stat_params: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
 
-    def param(self, key: str, default: object = None) -> object:
+    def param(self, key: str, default: object = None) -> Any:
         """Return one of its own controls' values (``default`` if it has none)."""
         value = self.params.get(key)
         return default if value is None else value
@@ -209,18 +214,25 @@ class Step:
     apply: Callable
     controls: tuple[Control, ...] = ()
     name: Callable[[Context], str] | None = None
-    unit: tuple[str, str] | Callable[[Context, tuple[str, str]], tuple[str, str]] | None = None
+    unit: (
+        tuple[str, str] | Callable[[Context, tuple[str, str]], tuple[str, str]] | None
+    ) = None
     history: bool = False
 
     def title(self, context: Context) -> str:
         """Return its name given its parameters."""
-        return self.name(context) if self.name is not None else self.label[:1].lower() + self.label[1:]
+        return (
+            self.name(context)
+            if self.name is not None
+            else self.label[:1].lower() + self.label[1:]
+        )
 
     def unit_after(self, context: Context, before: tuple[str, str]) -> tuple[str, str]:
         """Return the unit (key, number format) after the step, given the unit before it."""
-        if self.unit is None:
+        unit = self.unit
+        if unit is None:
             return before
-        return self.unit(context, before) if callable(self.unit) else self.unit
+        return unit if isinstance(unit, tuple) else unit(context, before)
 
 
 @dataclass(frozen=True)
@@ -423,7 +435,11 @@ class TimeAxis:
     ref: pd.DateOffset = field(default_factory=lambda: pd.DateOffset(months=12))
     ref_label: str = "12 months earlier"
     refs: Mapping[str, pd.DateOffset] = field(
-        default_factory=lambda: {"12 months earlier": pd.DateOffset(months=12), "3 months earlier": pd.DateOffset(months=3), "1 month earlier": pd.DateOffset(months=1)}
+        default_factory=lambda: {
+            "12 months earlier": pd.DateOffset(months=12),
+            "3 months earlier": pd.DateOffset(months=3),
+            "1 month earlier": pd.DateOffset(months=1),
+        }
     )
 
 
@@ -471,7 +487,11 @@ class Page:
     @property
     def kind(self) -> str:
         """Return ``"distribution"`` or ``"contributions"``."""
-        return "distribution" if isinstance(self.content, Distribution) else "contributions"
+        return (
+            "distribution"
+            if isinstance(self.content, Distribution)
+            else "contributions"
+        )
 
     @property
     def time_name(self) -> str | None:
@@ -485,24 +505,36 @@ class Page:
 
     def default_grids(self) -> dict[str, str]:
         """Return the first grid of every interval facet."""
-        return {a: next(iter(f.grids)) for a, f in self.facets.items() if f.is_interval}
+        return {
+            a: next(iter(grids_of(f))) for a, f in self.facets.items() if f.is_interval
+        }
 
     def choosable_grids(self) -> list[str]:
         """Return the interval facets with more than one grid (a choice in the view)."""
-        return [a for a, f in self.facets.items() if f.is_interval and len(f.grids) > 1]
+        return [
+            a for a, f in self.facets.items() if f.is_interval and len(grids_of(f)) > 1
+        ]
 
     def column(self, axis: str) -> str:
         """Return the column a facet selects on: the lower edge for an interval axis."""
         return f"{axis}_lo" if self.facets[axis].is_interval else axis
 
-    def values(self, axis: str, grids: Mapping[str, str]) -> dict:
+    def values(self, axis: str, grids: Mapping[str, str | None]) -> dict:
         """Return a facet's values and their labels (an interval axis: its grid's bins)."""
         facet = self.facets[axis]
-        return dict(facet.grids[grids[axis]].labels) if facet.is_interval else dict(facet.labels)
+        return (
+            dict(
+                grids_of(facet)[cast("str", grids[axis])].labels
+            )  # an interval facet's grid is named
+            if facet.is_interval
+            else dict(labels_of(facet))
+        )
 
     def statistics(self) -> dict[str, Statistic]:
         """Return every statistic a distribution page offers, by key, in menu order (none on a contributions page); resolved once per page."""
-        found = self.__dict__.get("_statistics")  # a frozen dataclass: the cache bypasses __setattr__
+        found = self.__dict__.get(
+            "_statistics"
+        )  # a frozen dataclass: the cache bypasses __setattr__
         if found is None:
             from . import (
                 statistics,
@@ -519,7 +551,42 @@ class Page:
         return pd.Timestamp(value).strftime(self.time.format)
 
 
-def _sorted(values: object) -> list:
+def grids_of(facet: Facet) -> Mapping[str, Grid]:
+    """Return the grids of an interval facet."""
+    return cast("Mapping[str, Grid]", facet.grids)  # an interval facet has grids
+
+
+def labels_of(facet: Facet) -> Mapping[object, str]:
+    """Return the labels of a category facet."""
+    return cast("Mapping[object, str]", facet.labels)  # a category facet has labels
+
+
+def time_of(page: Page) -> TimeAxis:
+    """Return the time axis of a page that has one."""
+    return cast("TimeAxis", page.time)  # called for pages over time only
+
+
+def distribution_of(page: Page) -> Distribution:
+    """Return the content of a distribution page."""
+    return cast("Distribution", page.content)  # called for distribution pages only
+
+
+def contributions_of(page: Page) -> Contributions:
+    """Return the content of a contributions page."""
+    return cast("Contributions", page.content)  # called for contributions pages only
+
+
+def map_of(page: Page) -> MapSpec:
+    """Return the map of a page that has one."""
+    return cast("MapSpec", page.map)  # the map view is offered with a map only
+
+
+def flows_of(page: Page) -> Flows:
+    """Return the flows of a page that has them."""
+    return cast("Flows", page.flows)  # the flows view is offered with flows only
+
+
+def _sorted(values: Iterable) -> list:
     """Return values sorted where they can be (mixed types: as they are)."""
     try:
         return sorted(values)
@@ -532,7 +599,9 @@ def validate(page: Page) -> list[str]:
     problems = []
     for axis, facet in page.facets.items():
         if (facet.labels is None) == (facet.grids is None):
-            problems.append(f"facet {axis!r}: give labels or grids, not both or neither")
+            problems.append(
+                f"facet {axis!r}: give labels or grids, not both or neither"
+            )
     for axis in [*page.by, *page.always_by]:
         if axis not in page.facets:
             problems.append(f"grouping {axis!r} is not a facet")  # noqa: PERF401 - one check after the other reads better
@@ -543,15 +612,21 @@ def validate(page: Page) -> list[str]:
         problems.append("sa is set but there is no seasonal_adjustment")
     if page.time is None and page.seasonal_adjustment is not None:
         problems.append("a page without a time axis has no seasonal adjustment")
-    categories = [a for a, f in page.facets.items() if not f.is_interval and f.labels is not None]
+    categories = [
+        a for a, f in page.facets.items() if not f.is_interval and f.labels is not None
+    ]
     if page.map is not None:
         if page.map.axis not in categories:
             problems.append(f"map axis {page.map.axis!r} is not a category facet")
         else:
             geography = page.map.geography
-            keys = set(page.facets[page.map.axis].labels)
+            keys = set(labels_of(page.facets[page.map.axis]))
             shapes = {f.get("id") for f in geography.shapes.get("features", [])}
-            for name, known in (("centres", set(geography.centres)), ("tiles", set(geography.tiles)), ("shapes", shapes)):
+            for name, known in (
+                ("centres", set(geography.centres)),
+                ("tiles", set(geography.tiles)),
+                ("shapes", shapes),
+            ):
                 if missing := _sorted(keys - known):
                     problems.append(f"map: regions without {name}: {missing[:5]}")
     if page.flows is not None:
@@ -564,14 +639,22 @@ def validate(page: Page) -> list[str]:
     if isinstance(content, Distribution):
         if content.stat not in page.statistics():
             problems.append(f"no statistic {content.stat!r}")
-        if content.level is not None and (content.level not in page.facets or not page.facets[content.level].is_interval):
+        if content.level is not None and (
+            content.level not in page.facets
+            or not page.facets[content.level].is_interval
+        ):
             problems.append(f"the level {content.level!r} is not an interval facet")
-        if content.bins is not None and any(a >= b for a, b in zip(content.bins, content.bins[1:], strict=False)):
+        if content.bins is not None and any(
+            a >= b for a, b in zip(content.bins, content.bins[1:], strict=False)
+        ):
             problems.append("the distribution's bins are not increasing")
         for key, band in content.bands.items():
             if not band.lower < band.upper:
                 problems.append(f"band {key!r}: lower is not below upper")
-        if content.display_range is not None and not content.display_range[0] < content.display_range[1]:
+        if (
+            content.display_range is not None
+            and not content.display_range[0] < content.display_range[1]
+        ):
             problems.append("the display range is empty")
     return [f"{page.name}: {p}" for p in problems]
 
@@ -579,11 +662,15 @@ def validate(page: Page) -> list[str]:
 def stored_edges(h: pl.DataFrame | pl.LazyFrame, axis: str) -> tuple[float, ...]:
     """Return the edges of an interval axis as stored: every lower and upper edge, sorted."""
     frame = h.lazy() if isinstance(h, pl.DataFrame) else h
-    ends = frame.select(pl.concat([pl.col(f"{axis}_lo"), pl.col(f"{axis}_hi")]).unique().sort()).collect()
+    ends = frame.select(
+        pl.concat([pl.col(f"{axis}_lo"), pl.col(f"{axis}_hi")]).unique().sort()
+    ).collect()
     return tuple(ends.to_series().to_list())
 
 
-def cut_edges(h: pl.DataFrame | pl.LazyFrame, axis: str, edges: tuple[float, ...], weight: str) -> list[float]:
+def cut_edges(
+    h: pl.DataFrame | pl.LazyFrame, axis: str, edges: tuple[float, ...], weight: str
+) -> list[float]:
     """Return the ``edges`` that fall inside a filled bin of the histogram (``binstats.unresolved``): none if ``edges`` can rebin it.
 
     Empty bins are not stored, so a grid need not coarsen the stored edges, only never
@@ -607,7 +694,9 @@ def check(page: Page, h: pl.DataFrame | pl.LazyFrame) -> list[str]:
     axes, measures = schema.axes, set(schema.measures)
     frame = h.lazy() if isinstance(h, pl.DataFrame) else h
     problems = []
-    if page.time is not None and (page.time.name not in axes or axes[page.time.name].kind != "time"):
+    if page.time is not None and (
+        page.time.name not in axes or axes[page.time.name].kind != "time"
+    ):
         problems.append(f"the histogram has no time axis {page.time.name!r}")
     if page.weight not in measures:
         problems.append(f"the histogram has no measure {page.weight!r} (the weight)")
@@ -615,24 +704,43 @@ def check(page: Page, h: pl.DataFrame | pl.LazyFrame) -> list[str]:
         if axis not in axes:
             problems.append(f"facet {axis!r} is not an axis of the histogram")
         elif facet.is_interval != (axes[axis].kind == "interval"):
-            problems.append(f"facet {axis!r}: the histogram's axis is {axes[axis].kind}")
+            problems.append(
+                f"facet {axis!r}: the histogram's axis is {axes[axis].kind}"
+            )
         elif facet.is_interval:
-            for name, grid in facet.grids.items():
+            for name, grid in grids_of(facet).items():
                 if cut := cut_edges(frame, axis, grid.edges, page.weight):
-                    problems.append(f"facet {axis!r}: the grid {name!r} cuts filled bins at {cut[:5]}")
+                    problems.append(
+                        f"facet {axis!r}: the grid {name!r} cuts filled bins at {cut[:5]}"
+                    )
         else:
-            found = set(frame.select(pl.col(axis).unique()).collect().to_series().to_list())
-            if missing := _sorted(map(str, found - set(facet.labels) - {None})):
-                problems.append(f"facet {axis!r}: values without a label: {missing[:5]}")
+            found = set(
+                frame.select(pl.col(axis).unique()).collect().to_series().to_list()
+            )
+            if missing := _sorted(map(str, found - set(labels_of(facet)) - {None})):
+                problems.append(
+                    f"facet {axis!r}: values without a label: {missing[:5]}"
+                )
     content = page.content
     if isinstance(content, Distribution):
         if content.axis not in axes or axes[content.axis].kind != "interval":
-            problems.append(f"the distribution axis {content.axis!r} is not an interval axis")
-        elif content.bins is not None and (cut := cut_edges(frame, content.axis, content.bins, page.weight)):
+            problems.append(
+                f"the distribution axis {content.axis!r} is not an interval axis"
+            )
+        elif content.bins is not None and (
+            cut := cut_edges(frame, content.axis, content.bins, page.weight)
+        ):
             problems.append(f"the distribution's bins cut filled bins at {cut[:5]}")
         for key, statistic in page.statistics().items():
-            problems += [f"statistic {key!r} needs the measure {m!r}" for m in sorted(statistic.needs - measures)]
+            problems += [
+                f"statistic {key!r} needs the measure {m!r}"
+                for m in sorted(statistic.needs - measures)
+            ]
     elif content.measures is not None:
         m = content.measures
-        problems += [f"no measure {n!r}" for n in (m.units_t, m.units_b, m.total_t, m.total_b) if n not in measures]
+        problems += [
+            f"no measure {n!r}"
+            for n in (m.units_t, m.units_b, m.total_t, m.total_b)
+            if n not in measures
+        ]
     return [f"{page.name}: {p}" for p in problems]

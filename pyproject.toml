@@ -19,11 +19,10 @@ maintainers = [
     { name = "Simon Niederberger", email = "s.niederberger@hotmail.com" },
 ]
 requires-python = ">=3.11"
-# pandas 3 changes row order and dtypes the tests rely on: 2.x until checked
-dependencies = ["numpy", "pandas>=2.2,<3", "polars", "narwhals"]
+dependencies = ["numpy", "pandas>=2.2", "polars", "narwhals"]
 
 [project.optional-dependencies]
-# binstats_viz, the Dash viewer
+# binstats.viz, the Dash viewer
 viz = ["dash", "plotly", "matplotlib"]
 # PySpark frames as input; the code runs on Spark 3
 spark = ["pyspark==3.5.4"]
@@ -35,21 +34,25 @@ Homepage = "https://github.com/saemeon/binstats"
 Repository = "https://github.com/saemeon/binstats"
 
 [dependency-groups]
-# dash-cockpit: the conformance check of the cockpit backend (binstats_viz.backend), and
-# with its extra report the demo's Word report (examples/viz_demo/report.py)
-test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit[report]", "binstats[viz,spark,charts]"]
+test = ["pytest", "pytest-cov", "scipy", "pyarrow", "binstats[viz,spark,charts]"]
+# dash-cockpit: the conformance check of the cockpit backend (binstats.viz.backend), and
+# with its extra report the demo's Word report (examples/viz_demo/report.py). It is not
+# on PyPI: CI does not install this group, and the tests that need it skip there.
+cockpit = ["dash-cockpit[report]"]
 doc = [
     "mkdocs",
     "mkdocs-material",
     "mkdocstrings[python]",
     "mike",
     "mkdocs-gallery",
+    # the gallery runs the examples, which draw with binstats.charts
+    "binstats[charts]",
 ]
+lint = ["ruff", "prek", "ty"]
 dev = [
-    "ruff",
-    "prek",
-    "ty",
+    { include-group = "lint" },
     { include-group = "test" },
+    { include-group = "cockpit" },
     { include-group = "doc" },
 ]
 
@@ -72,7 +75,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 binstats = ["py.typed"]
-binstats_viz = ["assets/*"]
+"binstats.viz" = ["assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -131,7 +134,7 @@ ignore = [
 "examples/**/*.py" = ["D400"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["binstats", "binstats_viz"]
+known-first-party = ["binstats"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

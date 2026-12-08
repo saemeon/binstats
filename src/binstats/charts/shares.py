@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import matplotlib as mpl
 import numpy as np
@@ -15,6 +15,7 @@ from matplotlib.ticker import PercentFormatter
 from ._common import (
     COLORS,
     COORD_COLUMNS,
+    Curves,
     as_coords,
     bin_colorbar,
     bin_label,
@@ -24,6 +25,7 @@ from ._common import (
     hex_color,
     is_category,
     label_rows,
+    merged,
     new_axes,
     row_group_keys,
     row_labels,
@@ -56,14 +58,22 @@ def _bin_colors(bins: pd.DataFrame, colors: Any, pivot: float) -> dict[int, str]
     below = bins[(bins["hi"] <= pivot) & ~at].sort_values("hi", ascending=False)
     above = bins[(bins["lo"] >= pivot) & ~at].sort_values("lo")
     reds = LinearSegmentedColormap.from_list(
-        "reds", [(0, COLORS["white"]), (0.6, COLORS["light_red"]), (1, COLORS["dark_red"])]
+        "reds",
+        [(0, COLORS["white"]), (0.6, COLORS["light_red"]), (1, COLORS["dark_red"])],
     )
     blues = LinearSegmentedColormap.from_list(
-        "blues", [(0, COLORS["white"]), (0.6, COLORS["light_blue"]), (1, COLORS["dark_blue"])]
+        "blues",
+        [(0, COLORS["white"]), (0.6, COLORS["light_blue"]), (1, COLORS["dark_blue"])],
     )
     return (
-        {b: hex_color(reds(v)) for b, v in zip(below["bin"], np.linspace(0.2, 1, len(below)), strict=True)}
-        | {b: hex_color(blues(v)) for b, v in zip(above["bin"], np.linspace(0.2, 1, len(above)), strict=True)}
+        {
+            b: hex_color(reds(v))
+            for b, v in zip(below["bin"], np.linspace(0.2, 1, len(below)), strict=True)
+        }
+        | {
+            b: hex_color(blues(v))
+            for b, v in zip(above["bin"], np.linspace(0.2, 1, len(above)), strict=True)
+        }
         # the pivot bin: a very light blue, neutral between the two sides
         | {b: hex_color(blues(0.07)) for b in bins.loc[at, "bin"]}
     )
@@ -82,7 +92,9 @@ def _stack_around(s: pd.DataFrame, pivot: float, pivot_side: str) -> pd.DataFram
     # side of each bin: "pos" above the axis, "neg" below, "mid" across it
     at_pivot = (s["lo"] < pivot) & (s["hi"] > pivot)
     s["side"] = np.where(s["lo"] >= pivot, "pos", "neg")
-    s.loc[at_pivot, "side"] = {"positive": "pos", "negative": "neg", "center": "mid"}[pivot_side]
+    s.loc[at_pivot, "side"] = {"positive": "pos", "negative": "neg", "center": "mid"}[
+        pivot_side
+    ]
 
     # nearest the pivot first: positives by lower edge, negatives by upper edge;
     # the pivot bin comes before its neighbours
@@ -92,7 +104,13 @@ def _stack_around(s: pd.DataFrame, pivot: float, pivot_side: str) -> pd.DataFram
     s = s.sort_values(["row", "group", "side", "near", "tie"], ignore_index=True)
 
     # a centred pivot bin pushes both stacks half its share away from the axis
-    half = s["share"].where(s["side"] == "mid", 0.0).groupby([s["row"], s["group"]]).transform("sum") / 2
+    half = (
+        s["share"]
+        .where(s["side"] == "mid", 0.0)
+        .groupby([s["row"], s["group"]])
+        .transform("sum")
+        / 2
+    )
     before = s.groupby(["row", "group", "side"])["share"].cumsum() - s["share"]
     s["floor"] = np.select(
         [s["side"] == "pos", s["side"] == "neg"],
@@ -105,7 +123,7 @@ def _stack_around(s: pd.DataFrame, pivot: float, pivot_side: str) -> pd.DataFram
 
 
 def shares_table(
-    shares: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
+    shares: Curves,
     *,
     pivot: float | None = None,
     pivot_side: Literal["positive", "negative", "center"] = "positive",
@@ -205,10 +223,15 @@ def shares_table(
     if isinstance(colors, Mapping):
         # a palette per group; a group not in ``colors`` gets the default
         palette = {g: _bin_colors(bins, colors.get(g), at) for g in s["group"].unique()}
-        s["color"] = [hex_color(palette[g][b], alpha=alpha) for g, b in zip(s["group"], s["bin"], strict=True)]
+        s["color"] = [
+            hex_color(palette[g][b], alpha=alpha)
+            for g, b in zip(s["group"], s["bin"], strict=True)
+        ]
     else:
         color_of = _bin_colors(bins, colors, at)
-        s["color"] = s["bin"].map({b: hex_color(c, alpha=alpha) for b, c in color_of.items()})
+        s["color"] = s["bin"].map(
+            {b: hex_color(c, alpha=alpha) for b, c in color_of.items()}
+        )
 
     # groups side by side within the period
     groups = list(dict.fromkeys(g for _, g in row_group_keys(shares)))
@@ -272,7 +295,7 @@ def _draw(ax: plt.Axes, s: pd.DataFrame, kind: str, **style: Any) -> None:
 
 
 def plot_shares(
-    data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
+    data: Curves | pd.DataFrame,
     *,
     pivot: float | None = None,
     pivot_side: Literal["positive", "negative", "center"] = "positive",
@@ -427,7 +450,7 @@ def plot_shares(
             ax,
             s,
             kind,
-            **({"color": s["color"].iloc[0], "lw": 0} | (band_properties or {})),
+            **merged({"color": s["color"].iloc[0], "lw": 0}, band_properties),
         )
     if zeroline:
         draw_zeroline(ax)
@@ -442,19 +465,27 @@ def plot_shares(
                 ax,
                 part,
                 ends=colorbar_ends,
-                edge_fmt=colorbar_fmt or (bin_label(scale=100, unit="%") if percent else bin_label()),
-                **({"fraction": 0.04, "pad": 0.02} | (colorbar_properties or {})),
+                edge_fmt=colorbar_fmt
+                or (bin_label(scale=100, unit="%") if percent else bin_label()),
+                **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
             )
             if group is not None:
                 cbar.ax.set_title(str(group), fontsize=7)
     elif legend:
         # top to bottom as in the chart, group by group
         bins = coords.drop_duplicates(["group", "label"] if palettes else "label")
-        bins = bins.sort_values(["sub", "bin_lo", "bin_hi"], ascending=[True, False, False])
+        bins = bins.sort_values(
+            ["sub", "bin_lo", "bin_hi"], ascending=[True, False, False]
+        )
+        names = bins["label"]
+        if palettes:
+            names = bins["group"].astype(str) + ": " + bins["label"].astype(str)
         handles = [
-            Patch(color=r.color, label=f"{r.group}: {r.label}" if palettes else r.label) for r in bins.itertuples()
+            Patch(color=color, label=name)
+            for color, name in zip(bins["color"], names, strict=True)
         ]
         ax.legend(handles=handles)
     ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, symbol=""))
     ax.set_ylabel("%")
-    return ax.figure
+    # the axes of a chart lie in a figure, not in a subfigure
+    return cast("plt.Figure", ax.figure)

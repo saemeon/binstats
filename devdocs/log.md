@@ -54,3 +54,33 @@ binstats_viz's own arrangements (`sidebar`, `cockpit`, `cockpit-docked`) are fro
 Why: the toolkit vision "generic core, thin adapters; dash-cockpit standardises the dashboard".
 Rejected: keep both shells growing, because that builds every shell feature twice.
 Revisit if dash-cockpit cannot reach production, since corp-labour's packed dashboard then still needs the own app.
+
+## [2026-12-08] decision | binstats.charts stays; binstats is self-contained
+`binstats.charts` stays in binstats, with `plot_<kind>` and `<kind>_table` (owner). The same charts also exist in the owner's plotting library since 2026-11-25; that duplicate is accepted. binstats refers to no other library of the owner: no import, no mention in code, docs or repo notes.
+Rejected: return only the tables and delete `plot_<kind>`, because binstats must be usable alone.
+Check 2026-12-08: a case-insensitive search of the tracked files for the organisation's short name finds nothing.
+
+## [2026-12-08] decision | The viewer is the subpackage binstats.viz, by a hard cut
+The viewer moved from the top-level package of its own to `binstats.viz` (owner), so the distribution installs one import name. No alias for the old name: binstats is alpha and not yet on PyPI, and a published name is costly to change.
+The viewer reaches its parent package relatively through `viz/_core.py` and still calls it as `binstats.<name>`, so the rule "relative imports only" holds for the whole package.
+Rejected: a second distribution for the viewer, because it doubles the release work for one maintainer.
+Checks 2026-12-08: `uv run pytest -q` 866 passed before, 868 after (new: `import binstats` imports neither the viewer nor Dash; `_core` in the generic test); `uv run ty check` 582 errors before and after; the wheel's `top_level.txt` lists `binstats` only and holds `binstats/viz/assets/style.css`; `mkdocs build --strict` exits 0; the demo app builds and serves `/assets/style.css` (200). Not checked: the demo in a real browser.
+The same change reformats the 31 changed Python files with `ruff format` (88 columns; the Stop hook runs the repo's prek hooks on changed files), so the move and the reformat are one diff. Two `noqa` comments that the reformat displaced are restored (`callbacks.py` with `fmt: skip`, `comparers.py`). After it: 868 passed, `ruff check` passes, 582 ty errors.
+
+## [2026-12-08] done | Viewer as a subpackage
+`src/binstats_viz` moved to `src/binstats/viz` (18 files, 7,261 lines), with tests, examples, docs, `pyproject.toml` and CLAUDE.md. Check 2026-12-08: the wheel's `top_level.txt` lists `binstats` only; `import binstats` imports neither the viewer nor Dash (tested); `uv run pytest -q` 869 passed.
+Consumers updated in the same session, each in its own repo: corp-labour (8 Python files, CLAUDE.md, `devdocs/architecture.md`, `devdocs/memory.md`; `tests/dashboard` 189 passed), the toolkit wiki (3 tool pages), devstubs `pack.py` (leaves out `src/binstats/viz`; the pack lists 59 files, none of the viewer). Left as they are: dated design notes and logs, and corp-labour's ROADMAP.md (2 mentions).
+Not checked: the demo in a real browser.
+
+## [2026-12-08] done | pandas 3
+The pin is `pandas>=2.2`; the lock holds pandas 3.1.2. Check 2026-12-08: `uv run pytest -q` 869 passed on pandas 3.1.2, and `uv run --with 'pandas<3' pytest -q` 869 passed on pandas 2.3.3.
+Before: 24 failed on pandas 3, all in the engine-parity tests. Causes: the tests found string columns by `dtype == object`, and `quantile_shape`, `quantile_ratios` and `share_between` returned object-typed column labels after a pivot. The fix is in `_native.output`, with the regression test `test_pandas_results_label_columns_as_pandas_does`.
+
+## [2026-12-08] done | ty errors
+Check 2026-12-08: `uv run ty check` passes (582 errors before). No rule is switched off. 9 `ty: ignore` comments, all in the viewer and each with its reason (7 Polars, 1 pandas, 1 numpy stubs); 134 `cast` calls, most of them the pattern of `reweight` (a decorated function casts its Narwhals frame once). New helpers: `_native.frame_of`, `_axes.kind_of`, `charts._common.merged` and the type `Curves`, typed accessors in `viz/spec.py`. The four `prep_<kind>_plot` functions annotate `h` as a frame of any engine.
+The same change formats all of `src` and `tests` with `ruff format`, so the diff holds format changes in files with no other change.
+
+## [2026-12-08] decision | CI does not install dash-cockpit
+dash-cockpit moves from the group `test` to its own group `cockpit` (owner); `dev` includes it, so `uv sync` on the developer's machine is unchanged. CI syncs with `--frozen --no-default-groups` and runs `uv run --no-sync`, because the lock names the path source `../dash-cockpit` and uv reads it for any sync that is not frozen. The 3 test modules that need dash-cockpit (30 tests) skip on CI.
+Rejected: check out the sibling repos in CI (binstats' CI would fail when dash-cockpit's main fails); git URL sources (the local checkouts would no longer be editable).
+Also: the group `lint` (ruff, prek, ty) for the type-check job, and `binstats[charts]` in the group `doc`, since the gallery's examples draw with matplotlib.

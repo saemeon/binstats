@@ -6,7 +6,7 @@ One row per group; the edges are one shared row (a common grid) or one row per g
 import functools
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -115,7 +115,8 @@ def take(dz: Dense, rows: np.ndarray) -> Dense:
         lo=dz.lo if shared else dz.lo[rows],
         hi=dz.hi if shared else dz.hi[rows],
         arrays={k: v[rows] for k, v in dz.arrays.items()},
-        lo_rank=None if shared else dz.lo_rank[rows],
+        # the ranks exist whenever the grid is not shared
+        lo_rank=None if shared else cast("np.ndarray", dz.lo_rank)[rows],
     )
 
 
@@ -128,7 +129,8 @@ def _rows(dz: Dense, start: int, stop: int) -> Dense:
         lo=dz.lo if shared else dz.lo[start:stop],
         hi=dz.hi if shared else dz.hi[start:stop],
         arrays={k: v[start:stop] for k, v in dz.arrays.items()},
-        lo_rank=None if shared else dz.lo_rank[start:stop],
+        # the ranks exist whenever the grid is not shared
+        lo_rank=None if shared else cast("np.ndarray", dz.lo_rank)[start:stop],
     )
 
 
@@ -191,10 +193,12 @@ def _search(dz: Dense, x: np.ndarray) -> np.ndarray:
     # Searching the targets in the keys counts the edges of the earlier rows (g * n)
     # plus the edges of row g below x; subtracting g * n leaves the latter.
     rows, n = x.shape[0], dz.lo.shape[1]
-    width = len(dz.lo_values) + 1
+    # set with the ranks, whenever the grid is not shared
+    lo_values = cast("np.ndarray", dz.lo_values)
+    width = len(lo_values) + 1
     offset = np.arange(rows)[:, None] * width
     keys = (offset + dz.lo_rank).ravel()
-    below = np.searchsorted(dz.lo_values, x, side="left")
+    below = np.searchsorted(lo_values, x, side="left")
     return (
         np.searchsorted(keys, offset + below, side="left")
         - np.arange(rows)[:, None] * n

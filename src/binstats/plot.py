@@ -70,7 +70,7 @@ def _is_date(column: pd.Series) -> bool:
 
 
 def _cells(
-    h: pd.DataFrame,
+    h: IntoFrame,
     axis: str,
     *,
     x: str = "date",
@@ -85,7 +85,7 @@ def _cells(
 
     Parameters
     ----------
-    h : pandas.DataFrame
+    h : DataFrame
         Histogram.
     axis : str
         Axis to measure, e.g. ``"growth"``.
@@ -142,7 +142,7 @@ def _base_of(times: pd.Series, base: Base) -> Callable[[Any], Any]:
 
 def _shares(
     d: pd.DataFrame,
-    edges: Sequence[float],
+    edges: Sequence[float] | np.ndarray,
     *,
     normalize: Normalize,
     base: Base = "first_of_year",
@@ -198,7 +198,7 @@ QUANTILE_SETS: dict[str, tuple[float, ...]] = {
 
 
 def prep_fan_plot(
-    h: pd.DataFrame,
+    h: IntoFrame,
     axis: str,
     *,
     quantiles: Sequence[float] | str = "many",
@@ -219,7 +219,7 @@ def prep_fan_plot(
 
     Parameters
     ----------
-    h : pandas.DataFrame
+    h : DataFrame
         Histogram.
     axis : str
         Axis to measure, e.g. ``"growth"``.
@@ -270,10 +270,10 @@ def prep_fan_plot(
     )
     # a quantile in an open tail is capped at the outermost finite edge (the
     # median is not)
-    quantiles, n_capped = {}, 0
+    capped, n_capped = {}, 0
     for key, (q, v) in plain.items():
         cap = np.isnan(v) & ~np.isnan(edge[key][1]) & (q != 0.5)
-        quantiles[key] = (q, np.where(cap, edge[key][1], v))
+        capped[key] = (q, np.where(cap, edge[key][1], v))
         n_capped += int(cap.sum())
     if n_capped:
         warnings.warn(
@@ -284,7 +284,7 @@ def prep_fan_plot(
     from .charts.fan import fan_table
 
     return fan_table(
-        quantiles,
+        capped,
         x_labels=x_labels,
         median=median,
         color=color,
@@ -320,7 +320,7 @@ def _drop_bins(d: pd.DataFrame, drop: Sequence[tuple[float, float]]) -> pd.DataF
 
 
 def prep_ridge_plot(
-    h: pd.DataFrame,
+    h: IntoFrame,
     axis: str,
     grid: npt.ArrayLike,
     *,
@@ -349,7 +349,7 @@ def prep_ridge_plot(
 
     Parameters
     ----------
-    h : pandas.DataFrame
+    h : DataFrame
         Histogram.
     axis : str
         Axis to measure, e.g. ``"growth"``.
@@ -469,7 +469,7 @@ def prep_ridge_plot(
 
 
 def prep_shares_plot(
-    h: pd.DataFrame,
+    h: IntoFrame,
     axis: str,
     edges: Sequence[float],
     *,
@@ -501,7 +501,7 @@ def prep_shares_plot(
 
     Parameters
     ----------
-    h : pandas.DataFrame
+    h : DataFrame
         Histogram.
     axis : str
         Axis to measure, e.g. ``"growth"``.
@@ -595,7 +595,7 @@ def prep_shares_plot(
 
 
 def prep_heatmap_plot(
-    h: pd.DataFrame,
+    h: IntoFrame,
     axis: str,
     edges: Sequence[float],
     *,
@@ -619,7 +619,7 @@ def prep_heatmap_plot(
 
     Parameters
     ----------
-    h : pandas.DataFrame
+    h : DataFrame
         Histogram.
     axis : str
         Axis to measure, e.g. ``"growth"``.

@@ -60,14 +60,18 @@ def test_layout_fan_from_samples():
     rng = np.random.default_rng(1)
     levels = [0.1, 0.25, 0.75, 0.9, 0.5]
     rows = pd.to_datetime(["2024-01-01", "2024-02-01", "2024-03-01"])
-    quantiles = {r: (levels, np.quantile(rng.normal(0.02, 0.01, 500), levels)) for r in rows}
+    quantiles = {
+        r: (levels, np.quantile(rng.normal(0.02, 0.01, 500), levels)) for r in rows
+    }
     c = fan_table(quantiles)
     assert set(c["label"]) == {"10-90%", "25-75%", "median"}
     assert set(c["group"]) == {"all"}
     med = c[c["label"] == "median"].sort_values("x")
     assert med["value"].tolist() == pytest.approx([quantiles[r][1][4] for r in rows])
     band = c[c["label"] == "10-90%"].sort_values("x")
-    assert (band["floor"] + band["dist"]).tolist() == pytest.approx(band["value"].tolist())
+    assert (band["floor"] + band["dist"]).tolist() == pytest.approx(
+        band["value"].tolist()
+    )
 
 
 def test_layout_fan_rejects_unpaired_levels_and_missing_median():
@@ -88,7 +92,9 @@ def test_layout_ridge_from_samples():
     densities = {
         r: (
             mids,
-            np.histogram(rng.normal(0.02, 0.01 * (i + 1), 2000), edges, density=True)[0],
+            np.histogram(rng.normal(0.02, 0.01 * (i + 1), 2000), edges, density=True)[
+                0
+            ],
         )
         for i, r in enumerate(rows)
     }
@@ -126,7 +132,10 @@ def test_layout_shares_and_heatmap_from_samples():
 
 def test_colorbar_properties_override_the_defaults():
     edges = np.array([-0.02, 0.0, 0.02, 0.04])
-    shares = {r: (edges, [0.2, 0.5, 0.3]) for r in pd.date_range("2024-01-01", periods=3, freq="MS")}
+    shares = {
+        r: (edges, [0.2, 0.5, 0.3])
+        for r in pd.date_range("2024-01-01", periods=3, freq="MS")
+    }
     fig = plot_heatmap(
         heatmap_table(shares),
         colorbar_properties={"label": "density"},
@@ -258,14 +267,18 @@ def test_properties_reach_their_artists():
     assert fig.axes[0].patches[0].get_alpha() == 0.5
     plt.close(fig)
 
-    densities = {(r, g): (np.linspace(-1, 1, 5), [0, 1, 2, 1, 0]) for r in range(2) for g in "ab"}
+    densities = {
+        (r, g): (np.linspace(-1, 1, 5), [0, 1, 2, 1, 0]) for r in range(2) for g in "ab"
+    }
     fig = plot_ridge(densities, fill="auto", fill_properties={"hatch": "x"})
     assert fig.axes[0].collections[0].get_hatch() == "x"
     plt.close(fig)
 
 
 def test_ridge_legend_one_entry_per_group_in_order():
-    densities = {(r, g): (np.linspace(-1, 1, 5), [0, 1, 2, 1, 0]) for r in range(3) for g in "ba"}
+    densities = {
+        (r, g): (np.linspace(-1, 1, 5), [0, 1, 2, 1, 0]) for r in range(3) for g in "ba"
+    }
     fig = plot_ridge(densities)
     labels = [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
     assert labels == ["b", "a"]
@@ -274,7 +287,9 @@ def test_ridge_legend_one_entry_per_group_in_order():
 
 @pytest.mark.parametrize("n_groups", [2, 3])
 def test_ridge_auto_fill_keeps_the_overlap_of_all_groups(n_groups):
-    densities = {(0, f"g{g}"): (np.linspace(-1, 1, 5), [0, 1, 2, 1, 0]) for g in range(n_groups)}
+    densities = {
+        (0, f"g{g}"): (np.linspace(-1, 1, 5), [0, 1, 2, 1, 0]) for g in range(n_groups)
+    }
     fig = plot_ridge(densities, fill="auto")
     (alpha,) = {round(c.get_facecolor()[0][3], 3) for c in fig.axes[0].collections}
     assert 1 - (1 - alpha) ** n_groups == pytest.approx(1 - 0.82**2, abs=0.01)
@@ -398,7 +413,9 @@ def test_ridge_shade_keeps_the_group_colours():
 
 def test_ridge_nan_stays_in_its_curve():
     grid = np.linspace(-1, 1, 5)
-    c = EXPORT["ridge"]({"a": (grid, [0, 1, np.nan, 1, 0]), "b": (grid, [0, 1, 2, 1, 0])})
+    c = EXPORT["ridge"](
+        {"a": (grid, [0, 1, np.nan, 1, 0]), "b": (grid, [0, 1, 2, 1, 0])}
+    )
     assert c["dist"].isna().sum() == 1
 
 
@@ -526,7 +543,12 @@ def test_default_colours_are_the_palette():
     assert by_bin[-np.inf][:7] == COLORS["dark_red"]
     assert by_bin[0.02][:7] == COLORS["dark_blue"]
     fan = fan_table({0: ([0.25, 0.5, 0.75], [-1.0, 0.0, 1.0])})
-    assert fan.loc[fan["label"].eq(fan["label"].iloc[0]), "color"].str[:7].eq(COLORS["dark_gray"]).all()
+    assert (
+        fan.loc[fan["label"].eq(fan["label"].iloc[0]), "color"]
+        .str[:7]
+        .eq(COLORS["dark_gray"])
+        .all()
+    )
     heat = heatmap_table({0: ([-1.0, 0.0, 1.0], [0.4, 0.6])})
     assert heat["color"].str[:7].eq(COLORS["dark_blue"]).all()
 
@@ -534,5 +556,7 @@ def test_default_colours_are_the_palette():
 def test_charts_import_without_pyplot():
     # a fresh interpreter: importing the charts draws nothing and loads no pyplot
     # by the package's own name, so the test also runs where it is installed under another
-    code = f"import sys, {charts.__name__}; assert 'matplotlib.pyplot' not in sys.modules"
+    code = (
+        f"import sys, {charts.__name__}; assert 'matplotlib.pyplot' not in sys.modules"
+    )
     subprocess.run([sys.executable, "-c", code], check=True)

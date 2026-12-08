@@ -17,7 +17,7 @@ from math import erf, sqrt
 import numpy as np
 import polars as pl
 
-from binstats_viz import Geography
+from binstats.viz import Geography
 
 #: The regions on a grid of equal squares: ``(column, row)``.
 TILES = {
@@ -26,13 +26,26 @@ TILES = {
     "I": (0, 2), "J": (1, 2), "K": (2, 2), "L": (3, 2),
 }  # fmt: skip
 #: Relative size of each region.
-SIZE = dict(zip(TILES, (900, 600, 480, 400, 300, 330, 250, 210, 200, 160, 120, 90), strict=True))
+SIZE = dict(
+    zip(TILES, (900, 600, 480, 400, 300, 330, 250, 210, 200, 160, 120, 90), strict=True)
+)
 #: Half the width of the zero band of growth.
 ZERO_TOL = 0.0025
 #: 0.5-pp bins of growth from -5.25% to 10.25%, aligned on the zero band, open ends.
 GROWTH_EDGES = [-np.inf, *np.round(np.arange(-0.0525, 0.1026, 0.005), 6), np.inf]
 #: Bands of growth for the share charts.
-GROWTH_BANDS = (-np.inf, -0.05, -0.02, -ZERO_TOL, ZERO_TOL, 0.01, 0.02, 0.03, 0.05, np.inf)
+GROWTH_BANDS = (
+    -np.inf,
+    -0.05,
+    -0.02,
+    -ZERO_TOL,
+    ZERO_TOL,
+    0.01,
+    0.02,
+    0.03,
+    0.05,
+    np.inf,
+)
 #: Size classes: edges and their shares of the units.
 SIZE_CLASSES = (0.0, 3000.0, 6000.0, 9000.0, 12000.0, 15000.0, 18000.0, np.inf)
 SIZE_SHARES = (0.12, 0.30, 0.27, 0.15, 0.08, 0.04, 0.04)
@@ -54,7 +67,14 @@ def shapes() -> dict:
     for key, (column, row) in TILES.items():
         x, y = float(column), -float(row)
         ring = [[x, y], [x + 1, y], [x + 1, y - 1], [x, y - 1], [x, y]]
-        features.append({"type": "Feature", "id": key, "properties": {"name": names()[key]}, "geometry": {"type": "Polygon", "coordinates": [ring]}})
+        features.append(
+            {
+                "type": "Feature",
+                "id": key,
+                "properties": {"name": names()[key]},
+                "geometry": {"type": "Polygon", "coordinates": [ring]},
+            }
+        )
     collection = {"type": "FeatureCollection", "features": features}
     return collection
 
@@ -65,8 +85,10 @@ def centres() -> dict[str, tuple[float, float]]:
 
 
 def geography() -> Geography:
-    """Return the regions as a ``binstats_viz`` geography: shapes, centres, tile grid, the whole."""
-    return Geography(shapes=shapes(), centres=centres(), tiles=TILES, total="All regions")
+    """Return the regions as a ``binstats.viz`` geography: shapes, centres, tile grid, the whole."""
+    return Geography(
+        shapes=shapes(), centres=centres(), tiles=TILES, total="All regions"
+    )
 
 
 @functools.cache
@@ -82,16 +104,25 @@ def growth_histogram(*, seed: int = 0) -> pl.DataFrame:
     for region in TILES:
         typical, zeros = rng.normal(0.019, 0.003), rng.uniform(0.12, 0.30)
         # origin: the region itself for most, the three nearest regions for the rest
-        nearest = sorted(TILES, key=lambda k: np.hypot(*np.subtract(middle[k], middle[region])))[1:4]
+        nearest = sorted(
+            TILES, key=lambda k: np.hypot(*np.subtract(middle[k], middle[region]))
+        )[1:4]
         origins = [region, *nearest]
         origin_shares = np.array([0.82, 0.09, 0.06, 0.03])
         for d, date in enumerate(dates):
             december = date.month == 12
             for s, size_share in enumerate(SIZE_SHARES):
-                mean = typical + 0.0006 * s - (0.004 if december else 0.0) + 0.001 * np.sin(d / 5)
+                mean = (
+                    typical
+                    + 0.0006 * s
+                    - (0.004 if december else 0.0)
+                    + 0.001 * np.sin(d / 5)
+                )
                 density = np.exp(-0.5 * ((mid - mean) / 0.012) ** 2)
                 shares = (1 - zeros) * density / density.sum() + zeros * zero
-                expected = SIZE[region] * 40 * size_share * np.outer(origin_shares, shares)
+                expected = (
+                    SIZE[region] * 40 * size_share * np.outer(origin_shares, shares)
+                )
                 counts = rng.poisson(expected)
                 o, y = np.nonzero(counts)
                 frames.append(
@@ -114,7 +145,12 @@ def growth_histogram(*, seed: int = 0) -> pl.DataFrame:
 
 
 #: Classes of the stock histogram: which end a unit is counted at.
-CLASSES = {"stay": (True, True), "move": (True, True), "enter": (True, False), "exit": (False, True)}
+CLASSES = {
+    "stay": (True, True),
+    "move": (True, True),
+    "enter": (True, False),
+    "exit": (False, True),
+}
 
 
 @functools.cache
@@ -129,11 +165,20 @@ def stock_histogram(*, seed: int = 1) -> pl.DataFrame:
     dates = pl.date_range(pl.date(2023, 1, 1), pl.date(2025, 12, 1), "1mo", eager=True)
     rows = []
     for region in TILES:
-        level, growth, trend = 6000 * rng.normal(1, 0.08), rng.normal(0.019, 0.003), rng.normal(0, 0.01)
+        level, growth, trend = (
+            6000 * rng.normal(1, 0.08),
+            rng.normal(0.019, 0.003),
+            rng.normal(0, 0.01),
+        )
         units = SIZE[region] * 40
         for date in dates:
             noise = rng.normal(0, 0.002)
-            shares = {"stay": 0.86, "move": 0.04, "enter": 0.07 + trend, "exit": 0.07 - trend}
+            shares = {
+                "stay": 0.86,
+                "move": 0.04,
+                "enter": 0.07 + trend,
+                "exit": 0.07 - trend,
+            }
             for cls, share in shares.items():
                 n = int(rng.poisson(units * max(share, 0.001)))
                 at_t, at_b = CLASSES[cls]
@@ -145,8 +190,28 @@ def stock_histogram(*, seed: int = 1) -> pl.DataFrame:
                     total_t = total_b * (1 + growth + noise) * 1.05
                 else:
                     total_t = n * each if at_t else 0.0
-                rows.append((date, region, cls, n, n if at_t else 0, n if at_b else 0, total_t, total_b))
-    columns = ["date", "region", "class", "count", "sum_n_t", "sum_n_b", "sum_total_t", "sum_total_b"]
+                rows.append(
+                    (
+                        date,
+                        region,
+                        cls,
+                        n,
+                        n if at_t else 0,
+                        n if at_b else 0,
+                        total_t,
+                        total_b,
+                    )
+                )
+    columns = [
+        "date",
+        "region",
+        "class",
+        "count",
+        "sum_n_t",
+        "sum_n_b",
+        "sum_total_t",
+        "sum_total_b",
+    ]
     histogram = pl.DataFrame(rows, schema=columns, orient="row")
     return histogram
 
@@ -169,7 +234,10 @@ def contributions(h: pl.DataFrame, keys: list[str]) -> pl.DataFrame:
     its total.
     """
     by = ["date", *keys]
-    base = h.group_by("date").agg(base_total=pl.col("sum_total_b").sum(), base_mean=pl.col("sum_total_b").sum() / pl.col("sum_n_b").sum())
+    base = h.group_by("date").agg(
+        base_total=pl.col("sum_total_b").sum(),
+        base_mean=pl.col("sum_total_b").sum() / pl.col("sum_n_b").sum(),
+    )
     sums = (
         h.group_by(*by, "class")
         .agg(pl.col("sum_n_t", "sum_n_b", "sum_total_t", "sum_total_b").sum())
@@ -211,8 +279,16 @@ def amount_histogram(*, seed: int = 2) -> pl.DataFrame:
             for d, date in enumerate(dates):
                 centre = np.log(level * factor * (1.02 ** (d / 12)))
                 # log-normal mass per bin: the CDF at the upper edge less that at the lower
-                upper = np.where(np.isinf(hi), 1.0, _normal_cdf((np.log(np.maximum(hi, 1)) - centre) / spread))
-                lower = np.where(lo <= 0, 0.0, _normal_cdf((np.log(np.maximum(lo, 1)) - centre) / spread))
+                upper = np.where(
+                    np.isinf(hi),
+                    1.0,
+                    _normal_cdf((np.log(np.maximum(hi, 1)) - centre) / spread),
+                )
+                lower = np.where(
+                    lo <= 0,
+                    0.0,
+                    _normal_cdf((np.log(np.maximum(lo, 1)) - centre) / spread),
+                )
                 counts = rng.poisson(SIZE[region] * 4 * (upper - lower))
                 y = np.nonzero(counts)[0]
                 n = counts[y]

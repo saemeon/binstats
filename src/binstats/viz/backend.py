@@ -5,7 +5,7 @@ actions (the facets' All / None, Clear all, Add and Duplicate a series), in the
 cockpit's sections (``section``). Each slot is a view, drawn by a tile: its menu of
 views and their own controls are the tile's; a tile sets the page's settings its chart
 may set in the own app (``controls.CHART_OWN``) itself through the cockpit's "Own". A
-view's figure is the one binstats_viz's own app draws for the same values.
+view's figure is the one binstats.viz's own app draws for the same values.
 """
 
 import json
@@ -22,7 +22,7 @@ from . import data, figures, keys, state
 from . import export as export_
 from . import statistics as statistics_
 from . import steps as steps_
-from .spec import Control, Page, Statistic, check, validate
+from .spec import Control, Page, Statistic, check, map_of, validate
 from .views import SLOTS, View, facts, merged, offered
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,13 @@ def facet_key(axis: str, grid: str | None) -> str:
 
 
 #: The cockpit's section of a page-wide control, by key (the rest of the page's: ``View``).
-PAGE_SECTIONS: Mapping[str, str] = {"period": "Period", "ref": "Period", "k": "Bins", "zone": "Bins", "k_inside": "Bins"}
+PAGE_SECTIONS: Mapping[str, str] = {
+    "period": "Period",
+    "ref": "Period",
+    "k": "Bins",
+    "zone": "Bins",
+    "k_inside": "Bins",
+}
 
 
 def section(control: Control) -> str:
@@ -45,16 +51,27 @@ def section(control: Control) -> str:
     i = keys.card_of(control.section)
     if i is not None:
         return f"Series {i + 1}"
-    if control.section == "filters" or keys.changes_histogram(control.key):  # a grid, a preset
+    if control.section == "filters" or keys.changes_histogram(
+        control.key
+    ):  # a grid, a preset
         return "Filters"
     return PAGE_SECTIONS.get(control.key, "View")
 
 
 def mapping(control: Control, *, when: tuple = (), section_: str = "") -> dict:
     """Return a control as the cockpit reads it (JSON-plain values, options as ordered pairs), with conditions ``when`` added to its own, in the cockpit's section ``section_`` (empty: none)."""
-    found = {"key": control.key, "label": control.label, "kind": control.kind, "default": controls_.plain(control.default), "section": section_}
+    found = {
+        "key": control.key,
+        "label": control.label,
+        "kind": control.kind,
+        "default": controls_.plain(control.default),
+        "section": section_,
+    }
     if control.options is not None:
-        found["options"] = [(controls_.plain(value), str(label)) for value, label in control.options.items()]
+        found["options"] = [
+            (controls_.plain(value), str(label))
+            for value, label in control.options.items()
+        ]
     for name in ("min", "max", "step"):
         if getattr(control, name) is not None:
             found[name] = getattr(control, name)
@@ -68,8 +85,13 @@ def mapping(control: Control, *, when: tuple = (), section_: str = "") -> dict:
 
 def table(frame: pl.DataFrame) -> dict:
     """Return a frame as a cockpit table: columns and rows, dates as ``YYYY-MM-DD``, non-finite numbers as None."""
-    frame = frame.with_columns(pl.col(c).cast(pl.String) for c, t in frame.schema.items() if t.is_temporal())
-    rows = [[None if isinstance(v, float) and not math.isfinite(v) else v for v in row] for row in frame.rows()]
+    frame = frame.with_columns(
+        pl.col(c).cast(pl.String) for c, t in frame.schema.items() if t.is_temporal()
+    )
+    rows = [
+        [None if isinstance(v, float) and not math.isfinite(v) else v for v in row]
+        for row in frame.rows()
+    ]
     return {"columns": list(frame.columns), "rows": rows}
 
 
@@ -86,7 +108,11 @@ def draw(view: View, view_state: state.ViewState) -> tuple[go.Figure, bool]:
         return view.draw(view_state), False
     except Exception as error:
         logger.exception("view %r on page %r failed", view.label, view_state.page.name)
-        return figures.message(f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"[:300]), True
+        return figures.message(
+            f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"[
+                :300
+            ]
+        ), True
 
 
 def _card_on(control: Control) -> tuple:
@@ -102,24 +128,62 @@ def _facets(page: Page) -> list[dict]:
     found = []
     choosable = page.choosable_grids()
     for axis, grid in state.slots(page):
-        options = [(state.encode(v), str(label)) for v, label in page.values(axis, {axis: grid}).items()]
+        options = [
+            (state.encode(v), str(label))
+            for v, label in page.values(axis, {axis: grid}).items()
+        ]
         when = ((keys.grid(axis), (grid,)),) if axis in choosable else ()
         title = page.facets[axis].title + (f" ({grid})" if when else "")
-        found.append({"key": facet_key(axis, grid), "label": title, "kind": "checklist", "default": [v for v, _ in options], "options": options, "when": when or None, "section": "Filters"})
+        found.append(
+            {
+                "key": facet_key(axis, grid),
+                "label": title,
+                "kind": "checklist",
+                "default": [v for v, _ in options],
+                "options": options,
+                "when": when or None,
+                "section": "Filters",
+            }
+        )
         for action, label in (("all", "all"), ("none", "none")):
-            found.append({"key": f"{action}:{state.slot_key(axis, grid)}", "label": f"{title}: {label}", "kind": "action", "when": when or None, "section": "Filters"})
+            found.append(
+                {
+                    "key": f"{action}:{state.slot_key(axis, grid)}",
+                    "label": f"{title}: {label}",
+                    "kind": "action",
+                    "when": when or None,
+                    "section": "Filters",
+                }
+            )
     return found
 
 
 def _actions(page: Page, cards: int) -> list[dict]:
     """Return Clear all, and on a distribution page with several series Add and Duplicate (each series while it is shown)."""
-    found = [{"key": "clear", "label": "Clear all filters", "kind": "action", "section": "Filters"}]
+    found = [
+        {
+            "key": "clear",
+            "label": "Clear all filters",
+            "kind": "action",
+            "section": "Filters",
+        }
+    ]
     if page.kind != "distribution" or cards < 2:
         return found
-    found.append({"key": "add", "label": "Add series", "kind": "action", "section": "View"})
+    found.append(
+        {"key": "add", "label": "Add series", "kind": "action", "section": "View"}
+    )
     for i in range(cards):
         when = None if i == 0 else (keys.card(i, "on"), (True,))
-        found.append({"key": f"duplicate:{i}", "label": f"Duplicate series {i + 1}", "kind": "action", "when": when, "section": f"Series {i + 1}"})
+        found.append(
+            {
+                "key": f"duplicate:{i}",
+                "label": f"Duplicate series {i + 1}",
+                "kind": "action",
+                "when": when,
+                "section": f"Series {i + 1}",
+            }
+        )
     return found
 
 
@@ -146,12 +210,22 @@ def backend(
     have = facts(page, h)
     offers = {slot: offered(slot_views, have) for slot, slot_views in registry.items()}
     page_steps = steps_.offered(page, steps_.merged(steps))
-    setting = controls_.Setting(page, data.periods(h, page), offers, registry, page_steps, cards)
+    setting = controls_.Setting(
+        page, data.periods(h, page), offers, registry, page_steps, cards
+    )
     # a chart's own settings ("Own: …", ``plot:``) are the cockpit's: a tile sets any key of its group
-    every = [c for c in controls_.collect(setting, controls_.GROUPS) if not c.key.startswith("plot:")]
+    every = [
+        c
+        for c in controls_.collect(setting, controls_.GROUPS)
+        if not c.key.startswith("plot:")
+    ]
     shared = [c for c in every if keys.slot_of(c.key) is None]
     shared_keys = {c.key for c in shared}
-    problems += [f"{page.name}: control {c.key!r} has a key over 64 characters" for c in every if len(c.key) > 64]
+    problems += [
+        f"{page.name}: control {c.key!r} has a key over 64 characters"
+        for c in every
+        if len(c.key) > 64
+    ]
     if problems:
         raise ValueError("\n".join(problems))
     start = controls_.defaults(every)
@@ -163,7 +237,11 @@ def backend(
     handles = {}
     for c in shared:
         parsed = keys.parse_param(c.key)
-        if parsed is not None and parsed[2] == "handles" and keys.param(parsed[0], parsed[1], "q") in start:
+        if (
+            parsed is not None
+            and parsed[2] == "handles"
+            and keys.param(parsed[0], parsed[1], "q") in start
+        ):
             handles[c.key] = keys.param(parsed[0], parsed[1], "q")
 
     def page_event(values: Mapping, event: Mapping, context: Mapping) -> dict:
@@ -181,18 +259,38 @@ def backend(
         if source == "add":
             return controls_.plain(controls_.compose(values, "add", None, cards, start))
         if head == "duplicate" and rest.isdigit():
-            return controls_.plain(controls_.compose(values, "duplicate", int(rest), cards, start))
+            return controls_.plain(
+                controls_.compose(values, "duplicate", int(rest), cards, start)
+            )
         return {}
 
-    def compute(slot: str, values: Mapping) -> tuple[View, state.ViewState, go.Figure, bool]:
-        """Return the slot's chosen view, its state, its figure as binstats_viz's own app draws them for these values, and whether the view failed."""
+    def compute(
+        slot: str, values: Mapping
+    ) -> tuple[View, state.ViewState, go.Figure, bool]:
+        """Return the slot's chosen view, its state, its figure as binstats.viz's own app draws them for these values, and whether the view failed."""
         coerced, _ = controls_.coerce(every, values)
         labels = offers[slot]
-        first = page.views.get(slot) if page.views.get(slot) in labels else next(iter(labels))
+        stated = page.views.get(slot)
+        first = (
+            stated if stated is not None and stated in labels else next(iter(labels))
+        )
         key = coerced.get(keys.view(slot)) or first
-        checked = [values.get(facet_key(a, g), everything[state.slot_key(a, g)]) for a, g in slots]
+        checked = [
+            values.get(facet_key(a, g), everything[state.slot_key(a, g)])
+            for a, g in slots
+        ]
         with lock:
-            view_state = state.view_state(page, prepare, coerced, checked, options=keys.options_of(coerced, slot, key), slot=slot, steps=page_steps, most=cards, memo=memo)
+            view_state = state.view_state(
+                page,
+                prepare,
+                coerced,
+                checked,
+                options=keys.options_of(coerced, slot, key),
+                slot=slot,
+                steps=page_steps,
+                most=cards,
+                memo=memo,
+            )
             view = registry[slot][key]
             figure, failed = draw(view, view_state)
         return view, view_state, figure, failed
@@ -209,7 +307,11 @@ def backend(
             if failed or view_state.selection.is_empty():
                 return [element]
             with lock:
-                kind, drawn = view.export(view_state) if view.export is not None else export_.traces_table(figure)
+                kind, drawn = (
+                    view.export(view_state)
+                    if view.export is not None
+                    else export_.traces_table(figure)
+                )
             element["table"] = table(drawn)
             if kind:
                 element["export_kind"] = kind
@@ -218,7 +320,14 @@ def backend(
         label = SLOTS[slot].label if slot in SLOTS else slot.capitalize()
         # a tile owns what the own app lets its chart own (``controls.CHART_OWN``)
         ownable = [k for k in controls_.CHART_OWN.get(slot, ()) if k in shared_keys]
-        found = {"label": label, "run": run, "export": export, "controls": [mapping(c) for c in every if keys.slot_of(c.key) == slot], "ownable": ownable, "description": page.about}
+        found = {
+            "label": label,
+            "run": run,
+            "export": export,
+            "controls": [mapping(c) for c in every if keys.slot_of(c.key) == slot],
+            "ownable": ownable,
+            "description": page.about,
+        }
         if slot == "map" and page.map is not None:
             region = facet_key(page.map.axis, None)
 
@@ -226,12 +335,26 @@ def backend(
                 """Return the map facet after a click on a region (``state.clicked_region``)."""
                 if event.get("type") != "click":
                     return {}
-                return {region: state.clicked_region(values.get(region) or [], everything[state.slot_key(page.map.axis, None)], event.get("data"))}
+                return {
+                    region: state.clicked_region(
+                        values.get(region) or [],
+                        everything[state.slot_key(map_of(page).axis, None)],
+                        event.get("data"),
+                    )
+                }
 
             found["on_event"] = on_event
         return found
 
-    group = {"label": page.title, "controls": [*[mapping(c, when=_card_on(c), section_=section(c)) for c in shared], *_facets(page), *_actions(page, cards)], "on_event": page_event}
+    group = {
+        "label": page.title,
+        "controls": [
+            *[mapping(c, when=_card_on(c), section_=section(c)) for c in shared],
+            *_facets(page),
+            *_actions(page, cards),
+        ],
+        "on_event": page_event,
+    }
     found = {
         "id": page.name,
         "title": page.title,

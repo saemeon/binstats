@@ -32,8 +32,13 @@ def backends() -> dict:
 
 def test_the_example_cockpit_builds_without_loading_a_page():
     calls = []
-    lazy = [dash_cockpit.Lazy(b.id, lambda b=b: calls.append(b.id), b.title) for b in cockpit.BACKENDS]
-    assert dash_cockpit.build(lazy, title="Test", start=cockpit.START).layout is not None
+    lazy = [
+        dash_cockpit.Lazy(b.id, lambda b=b: calls.append(b.id), b.title)
+        for b in cockpit.BACKENDS
+    ]
+    assert (
+        dash_cockpit.build(lazy, title="Test", start=cockpit.START).layout is not None
+    )
     assert calls == []
 
 
@@ -47,9 +52,23 @@ def test_the_pinned_link_of_both_pages_round_trips_compressed(backends):
     query = encode_link(cockpit.START, backends, page="growth-1")
     pinned = pin(cockpit.START, backends)
     # the plain token is over the cockpit's limit; the compressed one is not
-    assert len(encode_token({"v": 1, "nodes": pinned["nodes"], "page": "growth-1"}, compress=False)) > 16_000
+    assert (
+        len(
+            encode_token(
+                {"v": 1, "nodes": pinned["nodes"], "page": "growth-1"}, compress=False
+            )
+        )
+        > 16_000
+    )
     assert query.startswith("?s=" + COMPRESSED) and too_long(query) is None
     found, page, notes = decode_link(query)
-    assert notes == [] and page == "growth-1" and found == {"v": 1, "nodes": pinned["nodes"]}
+    assert (
+        notes == []
+        and page == "growth-1"
+        and found == {"v": 1, "nodes": pinned["nodes"]}
+    )
     for node in TILES:
-        assert resolve(found, node, backends)[0] == resolve(cockpit.START, node, backends)[0]
+        assert (
+            resolve(found, node, backends)[0]
+            == resolve(cockpit.START, node, backends)[0]
+        )

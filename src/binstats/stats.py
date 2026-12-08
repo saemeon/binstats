@@ -6,7 +6,7 @@ Each is computed from the sums stored in the histogram or from its bins.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import narwhals as nw
 import numpy as np
@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import _dense
 from ._axes import keys as _keys_of
-from ._native import native, output
+from ._native import frame_of, native, output
 from .ops import _join, _pandas
 from .representations import _bins, _quantiles
 
@@ -59,9 +59,11 @@ def total(
 
         - ``total``: the sum of `weight`.
     """
-    d, keys, within, _, _ = _bins(h, axis, by, weight)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    d, keys, within, _, _ = _bins(frame, axis, by, weight)
     out = d.group_by(within).agg(nw.col("_w").sum().alias("total"))
-    return out.select(*keys, "total")
+    return cast("IntoFrameT", out.select(*keys, "total"))
 
 
 def _count_of(columns: Sequence[str], value: str) -> str:
@@ -105,18 +107,20 @@ def average(
     ``average = sum_<value> / n``, where ``n`` is ``count_<value>`` (the rows with a
     value) if the histogram has it, else ``count``. Null where ``n`` is zero.
     """
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
     total = f"sum_{value}"
-    if total not in h.collect_schema().names():
+    if total not in frame.collect_schema().names():
         msg = f"the exact mean of {value!r} needs the measure {total!r}"
         raise KeyError(msg)
-    keys = _keys_of(h.collect_schema().names(), by)
-    if f"{value}_lo" in h.collect_schema().names():
-        h = h.filter(~nw.col(f"{value}_lo").is_null())
-    count = _count_of(h.collect_schema().names(), value)
+    keys = _keys_of(frame.collect_schema().names(), by)
+    if f"{value}_lo" in frame.collect_schema().names():
+        frame = frame.filter(~nw.col(f"{value}_lo").is_null())
+    count = _count_of(frame.collect_schema().names(), value)
     sums = [nw.col(count).sum(), nw.col(total).sum()]
-    out = h.group_by(keys).agg(*sums) if keys else h.select(*sums)
+    out = frame.group_by(keys).agg(*sums) if keys else frame.select(*sums)
     mean = nw.when(nw.col(count) > 0).then(nw.col(total) / nw.col(count))
-    return out.select(*keys, mean.alias("average"))
+    return cast("IntoFrameT", out.select(*keys, mean.alias("average")))
 
 
 @output(sort=True)
@@ -164,20 +168,22 @@ def var(
     since a histogram usually holds a whole population; Polars and pandas default to
     the sample variance (``ddof=1``).
     """
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
     total, squares = f"sum_{value}", f"sum_{value}_sq"
-    missing = [m for m in (total, squares) if m not in h.collect_schema().names()]
+    missing = [m for m in (total, squares) if m not in frame.collect_schema().names()]
     if missing:
         msg = f"the variance of {value!r} needs the measures {missing}"
         raise KeyError(msg)
-    keys = _keys_of(h.collect_schema().names(), by)
-    if f"{value}_lo" in h.collect_schema().names():
-        h = h.filter(~nw.col(f"{value}_lo").is_null())
-    count = _count_of(h.collect_schema().names(), value)
+    keys = _keys_of(frame.collect_schema().names(), by)
+    if f"{value}_lo" in frame.collect_schema().names():
+        frame = frame.filter(~nw.col(f"{value}_lo").is_null())
+    count = _count_of(frame.collect_schema().names(), value)
     sums = [nw.col(count).sum(), nw.col(total).sum(), nw.col(squares).sum()]
-    out = h.group_by(keys).agg(*sums) if keys else h.select(*sums)
+    out = frame.group_by(keys).agg(*sums) if keys else frame.select(*sums)
     n, s, q = nw.col(count), nw.col(total), nw.col(squares)
     expr = nw.when(n > ddof).then((q - s * s / n) / (n - ddof))
-    return out.select(*keys, expr.alias("var"))
+    return cast("IntoFrameT", out.select(*keys, expr.alias("var")))
 
 
 @output(sort=True)
@@ -216,8 +222,12 @@ def std(
 
         - ``std``: the standard deviation of `value`.
     """
-    variance = var(h, value, by=by, ddof=ddof, sort=False)  # Narwhals in, Narwhals out
-    keys = _keys_of(h.collect_schema().names(), by)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    variance = var(
+        frame, value, by=by, ddof=ddof, sort=False
+    )  # Narwhals in, Narwhals out
+    keys = _keys_of(frame.collect_schema().names(), by)
     return variance.select(*keys, (nw.col("var") ** 0.5).alias("std"))
 
 
@@ -371,8 +381,12 @@ def whiskers(
     ``IQR = Q3 - Q1``. A bin's mean is known from ``count`` and ``sum_<axis>``. Where
     no bin lies inside a fence, the whisker is the quartile.
     """
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, tail)
-    return _whiskers(d, within, lo, hi, k).select(*keys, "whislo", "whishi")
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, tail)
+    return cast(
+        "IntoFrameT", _whiskers(d, within, lo, hi, k).select(*keys, "whislo", "whishi")
+    )
 
 
 def _mean(
@@ -463,8 +477,10 @@ def mean(
 
         - ``mean``: the weighted mean.
     """
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, tail)
-    return _mean(d, within, lo, hi, k).select(*keys, "mean")
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, tail)
+    return cast("IntoFrameT", _mean(d, within, lo, hi, k).select(*keys, "mean"))
 
 
 @output(sort=True)
@@ -521,7 +537,9 @@ def boxplot(
     -----
     Tukey's boxplot: the fences lie 1.5 interquartile ranges beyond the quartiles.
     """
-    d, keys, within, lo, hi = _bins(h, axis, by, weight, spread, tail)
+    # @native passes h as a Narwhals frame and converts the result back
+    source = cast("Frame", h)
+    d, keys, within, lo, hi = _bins(source, axis, by, weight, spread, tail)
     # the quartiles once, for the box and the fences
     out = _quantiles(d, within, lo, hi, [0.25, 0.5, 0.75], ["Q1", "Q2", "Q3"])
     quartiles = out.select(
@@ -541,7 +559,9 @@ def boxplot(
         .otherwise(nw.col("mean"))
         .alias("mean")
     )
-    return out.select(*keys, "Q1", "Q2", "Q3", "whislo", "whishi", "mean")
+    return cast(
+        "IntoFrameT", out.select(*keys, "Q1", "Q2", "Q3", "whislo", "whishi", "mean")
+    )
 
 
 @output(sort=True)
@@ -599,7 +619,7 @@ def mad(
     keys, lo, hi, bins = _group_bins(h, axis, by, weight, spread, tail)
     dz = _dense.dense(bins, keys, lo, hi, ["_w"])
     _, out = _dense.median_mad(dz, dz.arrays["_w"])
-    return dz.groups.assign(mad=out)
+    return cast("IntoFrameT", dz.groups.assign(mad=out))
 
 
 def _group_bins(
@@ -685,7 +705,7 @@ def huber(
     keys, lo, hi, bins = _group_bins(h, axis, by, weight, spread, tail)
     dz = _dense.dense(bins, keys, lo, hi, ["_w", "_rep"])
     est = _huber_rows(dz, dz.arrays["_w"], dz.arrays["_rep"], c, tol, max_iter)
-    return dz.groups.assign(huber=est)
+    return cast("IntoFrameT", dz.groups.assign(huber=est))
 
 
 @_dense.by_rows
@@ -769,7 +789,7 @@ def mode(density: IntoFrameT, axis: str) -> IntoFrameT:
     """
     groups, x, y = _curves(density, axis)
     top, has = _peak(y)
-    return groups.assign(mode=np.where(has, x[top], np.nan))
+    return cast("IntoFrameT", groups.assign(mode=np.where(has, x[top], np.nan)))
 
 
 @output(sort=True)
@@ -832,11 +852,12 @@ def half_width(density: IntoFrameT, axis: str, level: float = 0.5) -> IntoFrameT
 
     left = x[top] - crossing(left_i, left_i + 1, left_i >= 0)
     right = crossing(right_i, right_i - 1, right_i < y.shape[1]) - x[top]
-    return groups.assign(
+    out = groups.assign(
         mode=np.where(has, x[top], np.nan),
         left=np.where(has, left, np.nan),
         right=np.where(has, right, np.nan),
     )
+    return cast("IntoFrameT", out)
 
 
 @output(sort=True)
@@ -888,7 +909,7 @@ def gini(
     ``s_k`` the sum share and ``G_k`` the Gini within bin ``k``. The bins are
     collected and computed for all groups at once.
     """
-    frame = nw.from_native(h)
+    frame = frame_of(h)
     if f"sum_{axis}" not in frame.collect_schema().names():
         msg = f"the Gini of {axis!r} needs the measures 'count' and 'sum_{axis}'"
         raise KeyError(msg)
@@ -896,7 +917,7 @@ def gini(
     bins = _pandas(d)
     dz = _dense.dense(bins, keys, lo, hi, ["_n", "_sx"])
     lower, upper = _dense.gini_bounds(dz)
-    return dz.groups.assign(gini_lower=lower, gini_upper=upper)
+    return cast("IntoFrameT", dz.groups.assign(gini_lower=lower, gini_upper=upper))
 
 
 @output(sort=True)
@@ -957,7 +978,7 @@ def per_group(
     ...     return [w[hi <= 0].sum() / w.sum()]
     >>> binstats.per_group(h, "growth", share_below, ["below"], by="date")
     """
-    d, keys, _, lo, hi = _bins(nw.from_native(h), axis, by, weight, spread, tail)
+    d, keys, _, lo, hi = _bins(frame_of(h), axis, by, weight, spread, tail)
     bins = _pandas(d.to_native()).sort_values([*keys, lo, hi], ignore_index=True)
     # one sort, then each group's arrays are views between its boundaries
     if keys:
@@ -968,7 +989,10 @@ def per_group(
         starts, groups = np.array([0]), pd.DataFrame(index=[0])
     parts = [np.split(bins[c].to_numpy(float), starts[1:]) for c in (lo, hi, "_w")]
     rows = [list(reduce(*arrays)) for arrays in zip(*parts, strict=True)]
-    return pd.concat([groups, pd.DataFrame(rows, columns=list(names))], axis=1)
+    return cast(
+        "IntoFrameT",
+        pd.concat([groups, pd.DataFrame(rows, columns=list(names))], axis=1),
+    )
 
 
 @output(sort=True)
@@ -1038,9 +1062,10 @@ def lmoments(
     keys, lo, hi, bins = _group_bins(h, axis, by, weight, spread, tail)
     dz = _dense.dense(bins, keys, lo, hi, ["_w"])
     b = _dense.integrals(dz, dz.arrays["_w"], [0, 1, 2, 3], (0.0, 1.0))
-    return dz.groups.assign(
+    out = dz.groups.assign(
         **dict(zip(["l1", "l2", "t3", "t4"], moments(*b), strict=True))
     )
+    return cast("IntoFrameT", out)
 
 
 @output(sort=True)
@@ -1103,7 +1128,7 @@ def trimmed_mean(
     keys, lo, hi, bins = _group_bins(h, axis, by, weight, spread, tail)
     dz = _dense.dense(bins, keys, lo, hi, ["_w"])
     (integral,) = _dense.integrals(dz, dz.arrays["_w"], [0], (trim, 1 - trim))
-    return dz.groups.assign(trimmed_mean=integral / (1 - 2 * trim))
+    return cast("IntoFrameT", dz.groups.assign(trimmed_mean=integral / (1 - 2 * trim)))
 
 
 @output(sort=True)
@@ -1147,13 +1172,15 @@ def theil(
     ``mld = log m - sum(log x) / n`` (L, GE(0)). Both split exactly into a part
     within and a part between groups (:func:`decompose_inequality`).
     """
-    sums = _inequality_sums(h, value, by)
-    keys = _keys_of(h.collect_schema().names(), by)
+    # @native passes h as a Narwhals frame and converts the result back
+    frame = cast("Frame", h)
+    sums = _inequality_sums(frame, value, by)
+    keys = _keys_of(frame.collect_schema().names(), by)
     n, s, xlog, log = (nw.col(c) for c in ("_n", "_s", "_xlog", "_log"))
     mean = s / n
     t = xlog / s - mean.log()
     mld = mean.log() - log / n
-    return sums.select(*keys, t.alias("theil"), mld.alias("mld"))
+    return cast("IntoFrameT", sums.select(*keys, t.alias("theil"), mld.alias("mld")))
 
 
 def _inequality_sums(h: Frame, value: str, by: str | Sequence[str] | None) -> Frame:

@@ -1,6 +1,6 @@
-# binstats_viz: composing series (cards, steps, comparers, levels, the store)
+# binstats.viz: composing series (cards, steps, comparers, levels, the store)
 
-A design note for `src/binstats_viz/`. It describes how a user composes what the
+A design note for `src/binstats/viz/`. It describes how a user composes what the
 charts show, and which parts a project can replace.
 
 ## The concepts

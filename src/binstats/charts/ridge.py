@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -13,11 +13,13 @@ from matplotlib.ticker import PercentFormatter
 from ._common import (
     COLORS,
     COORD_COLUMNS,
+    Curves,
     as_coords,
     as_rows,
     check_coords,
     group_colors,
     hex_color,
+    merged,
     new_axes,
     row_group_keys,
     row_labels,
@@ -31,7 +33,7 @@ __all__ = ["plot_ridge", "ridge_table"]
 
 
 def ridge_table(
-    densities: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
+    densities: Curves,
     *,
     scale: Literal["common", "peak"] = "common",
     height: float = 0.9,
@@ -121,7 +123,9 @@ def ridge_table(
     n = [len(x) for x in xs]
     v = pd.DataFrame(
         {
-            "row": as_rows([r for (r, _), m in zip(keys, n, strict=True) for _ in range(m)]),
+            "row": as_rows(
+                [r for (r, _), m in zip(keys, n, strict=True) for _ in range(m)]
+            ),
             "group": [g for (_, g), m in zip(keys, n, strict=True) for _ in range(m)],
             "x": np.concatenate(xs) if xs else [],
             "y": np.concatenate(ys) if ys else [],
@@ -154,7 +158,7 @@ def ridge_table(
 
 
 def plot_ridge(
-    data: Mapping[Any, tuple[Sequence[float], Sequence[float]]] | pd.DataFrame,
+    data: Curves | pd.DataFrame,
     *,
     scale: Literal["common", "peak"] = "common",
     height: float = 0.9,
@@ -341,19 +345,19 @@ def plot_ridge(
                 s["x"],
                 fl,
                 s["value"],
-                **({"facecolor": face, "lw": 0} | (fill_properties or {})),
+                **merged({"facecolor": face, "lw": 0}, fill_properties),
                 zorder=z,
             )
         ax.plot(
             s["x"],
             s["value"],
-            **({"color": line, "lw": 0.9, "label": label} | (line_properties or {})),
+            **merged({"color": line, "lw": 0.9, "label": label}, line_properties),
             zorder=z + 5e-4,
         )
         ax.plot(
             [s["x"].min(), s["x"].max()],
             [fl, fl],
-            **({"color": COLORS["light_gray"], "lw": 0.6} | (baseline_properties or {})),
+            **merged({"color": COLORS["light_gray"], "lw": 0.6}, baseline_properties),
             zorder=z + 2e-4,
         )
 
@@ -373,7 +377,10 @@ def plot_ridge(
         ax.set_xlabel("%")
     if zeroline:
         # as a zero line, vertical: above the grid, below the ridges
-        ax.axvline(0.0, color=COLORS["gray"], lw=plt.rcParams["lines.linewidth"], zorder=0.9)
+        ax.axvline(
+            0.0, color=COLORS["gray"], lw=plt.rcParams["lines.linewidth"], zorder=0.9
+        )
     if legend and n_groups > 1:
         ax.legend()
-    return ax.figure
+    # the axes of a chart lie in a figure, not in a subfigure
+    return cast("plt.Figure", ax.figure)

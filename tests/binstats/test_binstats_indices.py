@@ -47,9 +47,9 @@ def test_shares_above_and_between():
     assert binstats.share_between(_uniform(), "x", 0.2, 0.5)["share_between"][0] == (
         pytest.approx(0.3)
     )
-    assert binstats.share_between(h, "x", upper=0.1, by="d")["share_between"].tolist() == (
-        pytest.approx([0.1, 0.1])
-    )
+    assert binstats.share_between(h, "x", upper=0.1, by="d")[
+        "share_between"
+    ].tolist() == (pytest.approx([0.1, 0.1]))
 
 
 def test_lorenz_and_share_ratios_match_the_raw_data():
@@ -139,5 +139,3 @@ def test_pooled_reference_with_any_weight():
     assert len(d) == 2
     p = binstats.polarization(h, "x", along="g", ref="pooled", weight="sum_w")
     assert len(p) == 2
-
-

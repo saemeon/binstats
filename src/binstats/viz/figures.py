@@ -6,6 +6,7 @@ Every figure takes a table and returns a ``go.Figure``; an empty table gives a n
 """
 
 import re
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 import plotly.express as px
@@ -39,7 +40,16 @@ def _panelled(figure: go.Figure) -> go.Figure:
     return figure
 
 
-def lines(table: pl.DataFrame, x: str, y: str, title: str, *, step: bool = False, x_label: str = "", reference: str | None = None) -> go.Figure:
+def lines(
+    table: pl.DataFrame,
+    x: str,
+    y: str,
+    title: str,
+    *,
+    step: bool = False,
+    x_label: str = "",
+    reference: str | None = None,
+) -> go.Figure:
     """Return a line chart of ``y`` against ``x``, one line per ``series``; one panel per ``panel`` if the table has it.
 
     ``reference``: the label of a series drawn in grey (and those starting with it).
@@ -66,7 +76,14 @@ def lines(table: pl.DataFrame, x: str, y: str, title: str, *, step: bool = False
     return _panelled(figure) if panelled else figure
 
 
-def time_series(table: pl.DataFrame, title: str, *, time: str = "date", reference: str | None = None, fmt: str = ".1%") -> go.Figure:
+def time_series(
+    table: pl.DataFrame,
+    title: str,
+    *,
+    time: str = "date",
+    reference: str | None = None,
+    fmt: str = ".1%",
+) -> go.Figure:
     """Return the statistics over time (``compute.series``; with ``panel``, one chart per group).
 
     With a column ``fmt`` of several formats (statistics in different units, one chart
@@ -74,16 +91,24 @@ def time_series(table: pl.DataFrame, title: str, *, time: str = "date", referenc
     """
     figure = lines(table, time, "value", title, reference=reference)
     figure.update_yaxes(tickformat=fmt)
-    formats = dict(table.select("series", "fmt").unique().iter_rows()) if "fmt" in table.columns and not table.is_empty() else {}
+    formats = (
+        dict(table.select("series", "fmt").unique().iter_rows())
+        if "fmt" in table.columns and not table.is_empty()
+        else {}
+    )
     if len(set(formats.values())) > 1:
         figure.update_yaxes(matches=None)
         for trace in figure.data:
             if trace.name in formats:
-                figure.layout[f"yaxis{trace.yaxis[1:]}"].tickformat = formats[trace.name]
+                figure.layout[f"yaxis{trace.yaxis[1:]}"].tickformat = formats[
+                    trace.name
+                ]
     return figure
 
 
-def distribution(table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%") -> go.Figure:
+def distribution(
+    table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%"
+) -> go.Figure:
     """Return the distribution in a month (``compute.distribution``) as steps; ``fmt``: the axis's format."""
     figure = lines(table, "x", "share", title, step=True, x_label=axis_label)
     figure.update_xaxes(tickformat=fmt)
@@ -92,28 +117,64 @@ def distribution(table: pl.DataFrame, title: str, axis_label: str, *, fmt: str =
 
 
 #: The colours of the statistics marked on a distribution.
-MARKS = ("#d6542a", "#2a78d6", "#3a9a5b", "#8a4fbf", "#c99a1a", "#1a9ab0", "#b0426f", "#5c6b73")
+MARKS = (
+    "#d6542a",
+    "#2a78d6",
+    "#3a9a5b",
+    "#8a4fbf",
+    "#c99a1a",
+    "#1a9ab0",
+    "#b0426f",
+    "#5c6b73",
+)
 
 
-def mark_statistics(figure: go.Figure, marks: pl.DataFrame, x_range: tuple[float, float]) -> go.Figure:
+def mark_statistics(
+    figure: go.Figure, marks: pl.DataFrame, x_range: tuple[float, float]
+) -> go.Figure:
     """Mark statistics on a distribution (``compute.marks``): a dashed line at each value on the axis, its region shaded and a bar along the top, a label each in a list at the top left.
 
     Only what lies within ``x_range`` is drawn (one far out would stretch the axis);
     a region is cut to it.
     """
     lower, upper = x_range
-    rows = marks.select("statistic", "value", "lower", "upper", "fmt", "location").iter_rows()
+    rows = marks.select(
+        "statistic", "value", "lower", "upper", "fmt", "location"
+    ).iter_rows()
     for i, (name, value, low, high, fmt, location) in enumerate(rows):
         colour = MARKS[i % len(MARKS)]
         text = f"{name}: {format(value, fmt)}" if value is not None else name
         if low is not None and high is not None and high > lower and low < upper:
             left, right = max(low, lower), min(high, upper)
             top = 1.0 - 0.025 * i
-            figure.add_vrect(x0=left, x1=right, fillcolor=colour, opacity=0.06, line_width=0, layer="below")
-            figure.add_shape(type="line", x0=left, x1=right, y0=top, y1=top, yref="paper", line={"color": colour, "width": 3})
+            figure.add_vrect(
+                x0=left,
+                x1=right,
+                fillcolor=colour,
+                opacity=0.06,
+                line_width=0,
+                layer="below",
+            )
+            figure.add_shape(
+                type="line",
+                x0=left,
+                x1=right,
+                y0=top,
+                y1=top,
+                yref="paper",
+                line={"color": colour, "width": 3},
+            )
             text += f" — range [{format(low, fmt)}, {format(high, fmt)})"
         if location and value is not None and lower <= value <= upper:
-            figure.add_shape(type="line", x0=value, x1=value, y0=0, y1=1, yref="paper", line={"color": colour, "dash": "dash", "width": 1.5})
+            figure.add_shape(
+                type="line",
+                x0=value,
+                x1=value,
+                y0=0,
+                y1=1,
+                yref="paper",
+                line={"color": colour, "dash": "dash", "width": 1.5},
+            )
         figure.add_annotation(
             x=0.01, y=0.93 - 0.065 * i, xref="paper", yref="paper", text=text, showarrow=False, xanchor="left",
             font={"color": colour, "size": 11}, bgcolor="rgba(255,255,255,0.8)",
@@ -121,7 +182,9 @@ def mark_statistics(figure: go.Figure, marks: pl.DataFrame, x_range: tuple[float
     return figure
 
 
-def contributions(table: pl.DataFrame, title: str, *, time: str = "date", fmt: str = ".1%") -> go.Figure:
+def contributions(
+    table: pl.DataFrame, title: str, *, time: str = "date", fmt: str = ".1%"
+) -> go.Figure:
     """Return the parts stacked per month (``compute.contributions``) and their total as a line.
 
     With ``panel`` (``compute.contributions_within``), one chart per group, without totals.
@@ -161,7 +224,15 @@ def contributions(table: pl.DataFrame, title: str, *, time: str = "date", fmt: s
 def message(text: str) -> go.Figure:
     """Return an empty chart that says what to choose."""
     figure = go.Figure()
-    figure.add_annotation(text=text, showarrow=False, x=0.5, y=0.5, xref="paper", yref="paper", font={"size": 14})
+    figure.add_annotation(
+        text=text,
+        showarrow=False,
+        x=0.5,
+        y=0.5,
+        xref="paper",
+        yref="paper",
+        font={"size": 14},
+    )
     figure.update_xaxes(visible=False)
     figure.update_yaxes(visible=False)
     return figure
@@ -179,7 +250,7 @@ def finer(fmt: str) -> str:
     match = re.search(r"\.(\d+)", fmt)
     if match is None:
         return fmt
-    return f"{fmt[: match.start()]}.{int(match.group(1)) + 1}{fmt[match.end():]}"
+    return f"{fmt[: match.start()]}.{int(match.group(1)) + 1}{fmt[match.end() :]}"
 
 
 def adjusted_title(title: str, sa: bool, raw: int) -> str:
@@ -204,17 +275,29 @@ SELECTED = "#0b0b0b"
 def _base(figure: go.Figure, title: str) -> go.Figure:
     """Fit the map to its regions, hide the world around them, set the title."""
     figure.update_geos(fitbounds="locations", visible=False, projection_type="mercator")
-    figure.update_layout(title=title, margin={"t": 50, "l": 0, "r": 0, "b": 0}, legend_title_text="")
+    figure.update_layout(
+        title=title, margin={"t": 50, "l": 0, "r": 0, "b": 0}, legend_title_text=""
+    )
     return figure
 
 
-def _outline(table: pl.DataFrame, axis: str, selected: list) -> dict:
+def _outline(table: pl.DataFrame, axis: str, selected: Sequence) -> dict:
     """Return the regions' outline: thick for the selected ones."""
     keys = table[axis].to_list()
-    return {"color": ["#0b0b0b" if k in selected else "white" for k in keys], "width": [2.5 if k in selected else 0.6 for k in keys]}
+    return {
+        "color": ["#0b0b0b" if k in selected else "white" for k in keys],
+        "width": [2.5 if k in selected else 0.6 for k in keys],
+    }
 
 
-def _choropleth(table: pl.DataFrame, axis: str, z: list, selected: list, geography: Geography, **kwargs: object) -> go.Choropleth:
+def _choropleth(
+    table: pl.DataFrame,
+    axis: str,
+    z: list,
+    selected: Sequence,
+    geography: Geography,
+    **kwargs: object,
+) -> go.Choropleth:
     """Return the regions coloured by ``z`` (empty where ``z`` is missing); clicking one returns its key."""
     trace = go.Choropleth(
         geojson=geography.shapes,
@@ -234,7 +317,7 @@ def map_colour(
     title: str,
     *,
     geography: Geography,
-    selected: list = (),
+    selected: Sequence = (),
     reference: float | None = None,
     fmt: str = ".1%",
 ) -> go.Figure:
@@ -248,32 +331,76 @@ def map_colour(
     else:
         z, scale, mid = (values - reference).to_list(), "RdBu_r", 0.0
         hover = f"%{{location}}: %{{z:+{fmt.lstrip('+')}}} against {geography.total}<extra></extra>"
-    trace = _choropleth(table, axis, z, selected, geography, colorscale=scale, zmid=mid, hovertemplate=hover, colorbar={"tickformat": fmt})
+    trace = _choropleth(
+        table,
+        axis,
+        z,
+        selected,
+        geography,
+        colorscale=scale,
+        zmid=mid,
+        hovertemplate=hover,
+        colorbar={"tickformat": fmt},
+    )
     return _base(go.Figure(trace), title)
 
 
-def map_circles(table: pl.DataFrame, axis: str, title: str, *, geography: Geography, selected: list = (), fmt: str = ".1%") -> go.Figure:
+def map_circles(
+    table: pl.DataFrame,
+    axis: str,
+    title: str,
+    *,
+    geography: Geography,
+    selected: Sequence = (),
+    fmt: str = ".1%",
+) -> go.Figure:
     """Return a circle per region at its centre: area = ``count``, colour = ``value``."""
     if table.is_empty():
         return message(EMPTY)
     centres = geography.centres
     keys = table[axis].to_list()
-    base = _choropleth(table, axis, [0] * len(keys), selected, geography, colorscale=[[0, "#e1e0d9"], [1, "#e1e0d9"]], showscale=False, hoverinfo="skip")
+    base = _choropleth(
+        table,
+        axis,
+        [0] * len(keys),
+        selected,
+        geography,
+        colorscale=[[0, "#e1e0d9"], [1, "#e1e0d9"]],
+        showscale=False,
+        hoverinfo="skip",
+    )
     size = (table["count"] / table["count"].max()).sqrt() * 45
     circles = go.Scattergeo(
         lon=[centres[k][0] for k in keys],
         lat=[centres[k][1] for k in keys],
         customdata=keys,
         # d3 and Python agree on the common formats (".1%", ",.0f")
-        text=[f"{k}: {format(v, fmt)}, {c:,} counts" if v is not None else f"{k}: too few" for k, v, c in table.select(axis, "value", "count").iter_rows()],
+        text=[
+            f"{k}: {format(v, fmt)}, {c:,} counts" if v is not None else f"{k}: too few"
+            for k, v, c in table.select(axis, "value", "count").iter_rows()
+        ],
         hoverinfo="text",
         # a region without a value (too few, or a step left none) is not coloured: NaN
-        marker={"size": size.to_list(), "color": table["value"].fill_null(float("nan")).to_list(), "colorscale": "Blues", "line": {"color": "white", "width": 1}, "colorbar": {"tickformat": fmt}, "sizemode": "diameter"},
+        marker={
+            "size": size.to_list(),
+            "color": table["value"].fill_null(float("nan")).to_list(),
+            "colorscale": "Blues",
+            "line": {"color": "white", "width": 1},
+            "colorbar": {"tickformat": fmt},
+            "sizemode": "diameter",
+        },
     )
     return _base(go.Figure([base, circles]), title)
 
 
-def map_bars(bands: pl.DataFrame, axis: str, title: str, *, geography: Geography, selected: list = ()) -> go.Figure:
+def map_bars(
+    bands: pl.DataFrame,
+    axis: str,
+    title: str,
+    *,
+    geography: Geography,
+    selected: Sequence = (),
+) -> go.Figure:
     """Return small bars at each region's centre: the share in each band (``compute.regional_bands``).
 
     The bars' spacing and height are scaled to the geography's extent.
@@ -285,7 +412,16 @@ def map_bars(bands: pl.DataFrame, axis: str, title: str, *, geography: Geography
     gap, full = 0.011 * (max(lons) - min(lons)), 0.18 * (max(lats) - min(lats))
     keys = bands[axis].unique(maintain_order=True).to_list()
     regions = pl.DataFrame({axis: keys})
-    base = _choropleth(regions, axis, [0] * len(keys), selected, geography, colorscale=[[0, "#f0efec"], [1, "#f0efec"]], showscale=False, hoverinfo="skip")
+    base = _choropleth(
+        regions,
+        axis,
+        [0] * len(keys),
+        selected,
+        geography,
+        colorscale=[[0, "#f0efec"], [1, "#f0efec"]],
+        showscale=False,
+        hoverinfo="skip",
+    )
     traces = [base]
     labels = bands["band"].unique(maintain_order=True).to_list()
     colours = ["#e34948", "#898781", "#1baf7a", "#2a78d6", "#eda100"]
@@ -298,12 +434,29 @@ def map_bars(bands: pl.DataFrame, axis: str, title: str, *, geography: Geography
             lon += [x, x, None]
             lat += [y, y + share * full, None]
             text += [f"{key}: {label} {share:.0%}"] * 3
-        traces.append(go.Scattergeo(lon=lon, lat=lat, mode="lines", line={"width": 5, "color": colours[n % len(colours)]}, name=label, text=text, hoverinfo="text"))
+        traces.append(
+            go.Scattergeo(
+                lon=lon,
+                lat=lat,
+                mode="lines",
+                line={"width": 5, "color": colours[n % len(colours)]},
+                name=label,
+                text=text,
+                hoverinfo="text",
+            )
+        )
     return _base(go.Figure(traces), title)
 
 
 def map_tiles(
-    series: pl.DataFrame, latest: pl.DataFrame, axis: str, title: str, *, geography: Geography, selected: list = (), fmt: str = ".1%"
+    series: pl.DataFrame,
+    latest: pl.DataFrame,
+    axis: str,
+    title: str,
+    *,
+    geography: Geography,
+    selected: Sequence = (),
+    fmt: str = ".1%",
 ) -> go.Figure:
     """Return a square per region on the geography's tile grid with its time series inside.
 
@@ -319,34 +472,63 @@ def map_tiles(
     lo, hi = series["value"].min(), series["value"].max()
     if lo is None:
         return message(EMPTY)
-    span = (hi - lo) or 1.0
+    span = (hi - lo) or 1.0  # ty: ignore[unsupported-operator]  # polars types Series.min as any literal; the values are floats
     keys = [k for k in tiles if k in values]
     vmin, vmax = min(known), max(known)
     # white ink on the darker squares
-    ink = {k: "white" if values[k] is not None and (values[k] - vmin) / ((vmax - vmin) or 1) > 0.6 else "#0b0b0b" for k in keys}
+    ink = {
+        k: "white"
+        if values[k] is not None and (values[k] - vmin) / ((vmax - vmin) or 1) > 0.6
+        else "#0b0b0b"
+        for k in keys
+    }
     for key in keys:
         # the square in axis units, so the time series inside fits it
         col, row = tiles[key]
         value = values[key]
-        colour = "#e1e0d9" if value is None else sample_colorscale("Blues", (value - vmin) / ((vmax - vmin) or 1))[0]
+        colour = (
+            "#e1e0d9"
+            if value is None
+            else sample_colorscale("Blues", (value - vmin) / ((vmax - vmin) or 1))[0]
+        )
         figure.add_shape(
             type="rect", x0=col - 0.46, x1=col + 0.46, y0=-row - 0.46, y1=-row + 0.46, fillcolor=colour,
             line={"color": SELECTED if key in selected else "white", "width": 3 if key in selected else 1}, layer="below",
         )  # fmt: skip
-        figure.add_annotation(x=col - 0.42, y=-row + 0.42, text=key, showarrow=False, xanchor="left", yanchor="top", font={"size": 11, "color": ink[key]})
+        figure.add_annotation(
+            x=col - 0.42,
+            y=-row + 0.42,
+            text=key,
+            showarrow=False,
+            xanchor="left",
+            yanchor="top",
+            font={"size": 11, "color": ink[key]},
+        )
     # invisible points at the centres: hover, click and the colour bar
     figure.add_trace(
         go.Scatter(
             x=[tiles[k][0] for k in keys],
             y=[-tiles[k][1] for k in keys],
             mode="markers",
-            marker={"size": 40, "opacity": 0.01, "color": [float("nan") if values[k] is None else values[k] for k in keys], "colorscale": "Blues", "cmin": vmin, "cmax": vmax, "colorbar": {"tickformat": fmt}},
+            marker={
+                "size": 40,
+                "opacity": 0.01,
+                "color": [
+                    float("nan") if values[k] is None else values[k] for k in keys
+                ],
+                "colorscale": "Blues",
+                "cmin": vmin,
+                "cmax": vmax,
+                "colorbar": {"tickformat": fmt},
+            },
             customdata=keys,
             hovertemplate=f"%{{customdata}}: %{{marker.color:{fmt}}}<extra></extra>",
         )
     )
     for key in keys:
-        one = series.filter((pl.col(axis) == key) & pl.col("value").is_not_null()).sort("date")
+        one = series.filter((pl.col(axis) == key) & pl.col("value").is_not_null()).sort(
+            "date"
+        )
         n = max(one.height - 1, 1)
         col, row = tiles[key]
         figure.add_trace(
@@ -363,11 +545,22 @@ def map_tiles(
     columns, rows = max(c for c, _ in tiles.values()), max(r for _, r in tiles.values())
     figure.update_xaxes(visible=False, range=[-0.6, columns + 0.6])
     figure.update_yaxes(visible=False, scaleanchor="x", range=[-rows - 0.6, 0.6])
-    figure.update_layout(title=title, showlegend=False, margin={"t": 50, "l": 0, "r": 0, "b": 0}, plot_bgcolor="rgba(0,0,0,0)")
+    figure.update_layout(
+        title=title,
+        showlegend=False,
+        margin={"t": 50, "l": 0, "r": 0, "b": 0},
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
     return figure
 
 
-def _arc(start: tuple[float, float], end: tuple[float, float], *, bend: float = 0.2, points: int = 16) -> tuple[list, list]:
+def _arc(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    *,
+    bend: float = 0.2,
+    points: int = 16,
+) -> tuple[list, list]:
     """Return a curved path from ``start`` to ``end`` (lon, lat), bent to the left of its direction.
 
     A flow and its reverse bend to opposite sides, so both stay visible.
@@ -382,7 +575,14 @@ def _arc(start: tuple[float, float], end: tuple[float, float], *, bend: float = 
 
 
 def map_flows(
-    flows: pl.DataFrame, net: pl.DataFrame, axis: str, title: str, *, geography: Geography, top: int = 30, selected: list = ()
+    flows: pl.DataFrame,
+    net: pl.DataFrame,
+    axis: str,
+    title: str,
+    *,
+    geography: Geography,
+    top: int = 30,
+    selected: Sequence = (),
 ) -> go.Figure:
     """Return the largest flows between regions as curved arrows over the regions' net inflow.
 
@@ -399,7 +599,9 @@ def map_flows(
     traces = [base]
     largest = flows.head(top)
     widest = largest["count"].max() or 1
-    for origin, destination, count in largest.select("origin", "destination", "count").iter_rows():
+    for origin, destination, count in largest.select(
+        "origin", "destination", "count"
+    ).iter_rows():
         lon, lat = _arc(centres[origin], centres[destination])
         width = 1 + 7 * count / widest
         # an arrowhead on the last point, pointing along the path (``angleref="previous"``)
@@ -424,7 +626,10 @@ def map_matrix(pairs: pl.DataFrame, title: str, *, labels: dict) -> go.Figure:
     if pairs.is_empty():
         return message(EMPTY)
     keys = list(labels)
-    counts = {(o, d): c for o, d, c in pairs.select("origin", "destination", "count").iter_rows()}
+    counts = {
+        (o, d): c
+        for o, d, c in pairs.select("origin", "destination", "count").iter_rows()
+    }
     z = [[counts.get((o, d), 0) for d in keys] for o in keys]
     figure = go.Figure(
         go.Heatmap(
@@ -434,7 +639,11 @@ def map_matrix(pairs: pl.DataFrame, title: str, *, labels: dict) -> go.Figure:
             customdata=z,
             colorscale="Blues",
             hovertemplate="%{y} → %{x}: %{customdata:,}<extra></extra>",
-            colorbar={"title": "count", "tickvals": [0, 1, 2, 3, 4, 5], "ticktext": ["1", "10", "100", "1k", "10k", "100k"]},
+            colorbar={
+                "title": "count",
+                "tickvals": [0, 1, 2, 3, 4, 5],
+                "ticktext": ["1", "10", "100", "1k", "10k", "100k"],
+            },
         )
     )
     figure.update_yaxes(autorange="reversed", scaleanchor="x")
@@ -443,20 +652,27 @@ def map_matrix(pairs: pl.DataFrame, title: str, *, labels: dict) -> go.Figure:
     return figure
 
 
-def map_sankey(flows: pl.DataFrame, title: str, *, labels: dict, top: int = 40) -> go.Figure:
+def map_sankey(
+    flows: pl.DataFrame, title: str, *, labels: dict, top: int = 40
+) -> go.Figure:
     """Return the ``top`` flows between regions as a Sankey diagram: origins left, destinations right."""
     if flows.is_empty():
         return message(EMPTY)
     largest = flows.head(top)
     origins = largest["origin"].unique(maintain_order=True).to_list()
     destinations = largest["destination"].unique(maintain_order=True).to_list()
-    nodes = [f"{labels.get(k, k)} (from)" for k in origins] + [f"{labels.get(k, k)} (to)" for k in destinations]
+    nodes = [f"{labels.get(k, k)} (from)" for k in origins] + [
+        f"{labels.get(k, k)} (to)" for k in destinations
+    ]
     figure = go.Figure(
         go.Sankey(
             node={"label": nodes, "pad": 8, "thickness": 12, "color": "#85b7eb"},
             link={
                 "source": [origins.index(o) for o in largest["origin"].to_list()],
-                "target": [len(origins) + destinations.index(d) for d in largest["destination"].to_list()],
+                "target": [
+                    len(origins) + destinations.index(d)
+                    for d in largest["destination"].to_list()
+                ],
                 "value": largest["count"].to_list(),
                 "color": "rgba(42,120,214,0.3)",
             },
@@ -472,7 +688,15 @@ def map_sankey(flows: pl.DataFrame, title: str, *, labels: dict, top: int = 40) 
 
 
 def heatmap(
-    table: pl.DataFrame, x: str, y: str, z: str, title: str, *, y_label: str = "", z_format: str = ".1%", y_format: str | None = None
+    table: pl.DataFrame,
+    x: str,
+    y: str,
+    z: str,
+    title: str,
+    *,
+    y_label: str = "",
+    z_format: str = ".1%",
+    y_format: str | None = None,
 ) -> go.Figure:
     """Return ``z`` as colour over ``x`` (columns) and ``y`` (rows: numbers in order, labels in the table's order)."""
     if table.is_empty():
@@ -492,12 +716,18 @@ def heatmap(
             hovertemplate=f"%{{x}}, %{{y}}: %{{z:{z_format}}}<extra></extra>",
         )
     )
-    figure.update_yaxes(title=y_label, autorange=True if numeric else "reversed", tickformat=y_format if numeric else None)
+    figure.update_yaxes(
+        title=y_label,
+        autorange=True if numeric else "reversed",
+        tickformat=y_format if numeric else None,
+    )
     figure.update_layout(title=title, margin={"t": 60})
     return figure
 
 
-def scatter(table: pl.DataFrame, title: str, *, x_label: str, y_label: str, fmt: str = ".1%") -> go.Figure:
+def scatter(
+    table: pl.DataFrame, title: str, *, x_label: str, y_label: str, fmt: str = ".1%"
+) -> go.Figure:
     """Return each group as a dot (``compute.level_and_change``): x the value, y its change, size the count."""
     if table.is_empty():
         return message(EMPTY)
@@ -510,7 +740,11 @@ def scatter(table: pl.DataFrame, title: str, *, x_label: str, y_label: str, fmt:
             mode="markers+text",
             text=table["series"].to_list(),
             textposition="top center",
-            marker={"size": size.to_list(), "color": "rgba(42,120,214,0.55)", "line": {"color": "white", "width": 1}},
+            marker={
+                "size": size.to_list(),
+                "color": "rgba(42,120,214,0.55)",
+                "line": {"color": "white", "width": 1},
+            },
             hovertemplate=f"%{{text}}: %{{x:{fmt}}}, change %{{y:{change}}}<extra></extra>",
         )
     )
@@ -521,7 +755,9 @@ def scatter(table: pl.DataFrame, title: str, *, x_label: str, y_label: str, fmt:
     return figure
 
 
-def waterfall(parts: pl.DataFrame, labels: dict, title: str, *, fmt: str = ".1%") -> go.Figure:
+def waterfall(
+    parts: pl.DataFrame, labels: Mapping, title: str, *, fmt: str = ".1%"
+) -> go.Figure:
     """Return one month's parts (``compute.parts_in_month``) as steps from zero to their total."""
     if parts.is_empty():
         return message(EMPTY)
@@ -548,17 +784,43 @@ def waterfall(parts: pl.DataFrame, labels: dict, title: str, *, fmt: str = ".1%"
 # ---------------------------------------------------------------------------
 
 
-def curves(table: pl.DataFrame, x: str, y: str, title: str, *, x_label: str = "", x_format: str = ".1%", y_format: str = ".1%", diagonal: bool = False) -> go.Figure:
+def curves(
+    table: pl.DataFrame,
+    x: str,
+    y: str,
+    title: str,
+    *,
+    x_label: str = "",
+    x_format: str = ".1%",
+    y_format: str = ".1%",
+    diagonal: bool = False,
+) -> go.Figure:
     """Return one curve per ``series`` (a CDF, a Lorenz curve, quantile curves); ``diagonal``: the line of equality."""
     figure = lines(table, x, y, title, x_label=x_label)
     if diagonal and not table.is_empty():
-        figure.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", line={"color": REFERENCE, "dash": "dot"}, name="equality"))
+        figure.add_trace(
+            go.Scatter(
+                x=[0, 1],
+                y=[0, 1],
+                mode="lines",
+                line={"color": REFERENCE, "dash": "dot"},
+                name="equality",
+            )
+        )
     figure.update_xaxes(tickformat=x_format)
     figure.update_yaxes(tickformat=y_format)
     return figure
 
 
-def ridges(curve: pl.DataFrame, peaks: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%", overlap: float = 1.5) -> go.Figure:
+def ridges(
+    curve: pl.DataFrame,
+    peaks: pl.DataFrame,
+    title: str,
+    axis_label: str,
+    *,
+    fmt: str = ".1%",
+    overlap: float = 1.5,
+) -> go.Figure:
     """Return one density per ``series``, stacked as ridges (``compute.density``), each with its mode and half-width marked.
 
     ``overlap``: how far a ridge reaches into the one above, in ridge spacings.
@@ -567,14 +829,22 @@ def ridges(curve: pl.DataFrame, peaks: pl.DataFrame, title: str, axis_label: str
         return message(EMPTY)
     names = curve["series"].unique(maintain_order=True).to_list()
     peak = curve["density"].max() or 1.0
-    scale = overlap / peak
+    scale = overlap / peak  # ty: ignore[unsupported-operator]  # polars types Series.max as any literal; the density is a float
     figure = go.Figure()
     colours = px.colors.qualitative.Plotly
     for n, name in enumerate(reversed(names)):
         one = curve.filter(pl.col("series") == name).sort("x")
         base = float(n)
         colour = colours[(len(names) - 1 - n) % len(colours)]
-        figure.add_trace(go.Scatter(x=one["x"].to_list(), y=[base] * one.height, line={"width": 0}, showlegend=False, hoverinfo="skip"))
+        figure.add_trace(
+            go.Scatter(
+                x=one["x"].to_list(),
+                y=[base] * one.height,
+                line={"width": 0},
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
         figure.add_trace(
             go.Scatter(
                 x=one["x"].to_list(), y=(base + one["density"] * scale).to_list(), fill="tonexty", line={"color": colour, "width": 1.5},
@@ -584,14 +854,27 @@ def ridges(curve: pl.DataFrame, peaks: pl.DataFrame, title: str, axis_label: str
         mark = peaks.filter(pl.col("series") == name)
         if not mark.is_empty():
             mode = mark["mode"][0]
-            figure.add_trace(go.Scatter(x=[mode], y=[base], mode="markers", marker={"symbol": "line-ns-open", "size": 14, "color": colour}, showlegend=False, hovertemplate=f"{name}: mode %{{x:{fmt}}}<extra></extra>"))
-    figure.update_yaxes(tickvals=list(range(len(names))), ticktext=list(reversed(names)), showgrid=False)
+            figure.add_trace(
+                go.Scatter(
+                    x=[mode],
+                    y=[base],
+                    mode="markers",
+                    marker={"symbol": "line-ns-open", "size": 14, "color": colour},
+                    showlegend=False,
+                    hovertemplate=f"{name}: mode %{{x:{fmt}}}<extra></extra>",
+                )
+            )
+    figure.update_yaxes(
+        tickvals=list(range(len(names))), ticktext=list(reversed(names)), showgrid=False
+    )
     figure.update_xaxes(title=axis_label, tickformat=fmt)
     figure.update_layout(title=title, showlegend=False, margin={"t": 60})
     return figure
 
 
-def boxes(table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%") -> go.Figure:
+def boxes(
+    table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%"
+) -> go.Figure:
     """Return one box per ``series`` from binned quartiles, whiskers and mean (``compute.boxplot``)."""
     if table.is_empty():
         return message(EMPTY)
@@ -609,7 +892,9 @@ def boxes(table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%")
     return figure
 
 
-def histogram_bars(table: pl.DataFrame, axis: str, title: str, axis_label: str, *, fmt: str = ".1%") -> go.Figure:
+def histogram_bars(
+    table: pl.DataFrame, axis: str, title: str, axis_label: str, *, fmt: str = ".1%"
+) -> go.Figure:
     """Return bins of any width as bars whose area is their share (``compute.bins``): height the share per unit of the axis."""
     finite = table.filter(pl.col("density").is_not_null())
     if finite.is_empty():
@@ -635,7 +920,11 @@ def group_bars(table: pl.DataFrame, title: str, *, fmt: str = ".1%") -> go.Figur
     """Return statistics per group as horizontal bars (``compute.cards_by_group``), the groups in their order; several statistics side by side."""
     if table.is_empty():
         return message(EMPTY)
-    names = table["statistic"].unique(maintain_order=True).to_list() if "statistic" in table.columns else [None]
+    names = (
+        table["statistic"].unique(maintain_order=True).to_list()
+        if "statistic" in table.columns
+        else [None]
+    )
     bars = []
     for i, name in enumerate(names):
         one = table if name is None else table.filter(pl.col("statistic") == name)
@@ -650,20 +939,60 @@ def group_bars(table: pl.DataFrame, title: str, *, fmt: str = ".1%") -> go.Figur
     figure.update_yaxes(autorange="reversed")
     figure.update_xaxes(tickformat=fmt)
     groups = table["series"].n_unique()
-    figure.update_layout(title=title, margin={"t": 60}, barmode="group", showlegend=len(names) > 1, height=max(300, 28 * groups * max(1, len(names) * 0.6) + 120))
+    figure.update_layout(
+        title=title,
+        margin={"t": 60},
+        barmode="group",
+        showlegend=len(names) > 1,
+        height=max(300, 28 * groups * max(1, len(names) * 0.6) + 120),
+    )
     return figure
 
 
-def change_bars(table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%") -> go.Figure:
+def change_bars(
+    table: pl.DataFrame, title: str, axis_label: str, *, fmt: str = ".1%"
+) -> go.Figure:
     """Return each bin's share now and then (``compute.change_of_shares``): the change as bars, both shares as steps."""
     if table.is_empty():
         return message(EMPTY)
     x = table["x"].to_list()
     colours = ["#1baf7a" if c >= 0 else "#e34948" for c in table["change"].to_list()]
-    figure = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.6, 0.4], vertical_spacing=0.06)
-    figure.add_trace(go.Scatter(x=x, y=table["share_ref"].to_list(), line_shape="hvh", line={"color": REFERENCE}, name="then"), row=1, col=1)
-    figure.add_trace(go.Scatter(x=x, y=table["share"].to_list(), line_shape="hvh", line={"color": "#185fa5"}, name="now"), row=1, col=1)
-    figure.add_trace(go.Bar(x=x, y=table["change"].to_list(), marker_color=colours, name="change", showlegend=False), row=2, col=1)
+    figure = make_subplots(
+        rows=2, cols=1, shared_xaxes=True, row_heights=[0.6, 0.4], vertical_spacing=0.06
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=x,
+            y=table["share_ref"].to_list(),
+            line_shape="hvh",
+            line={"color": REFERENCE},
+            name="then",
+        ),
+        row=1,
+        col=1,
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=x,
+            y=table["share"].to_list(),
+            line_shape="hvh",
+            line={"color": "#185fa5"},
+            name="now",
+        ),
+        row=1,
+        col=1,
+    )
+    figure.add_trace(
+        go.Bar(
+            x=x,
+            y=table["change"].to_list(),
+            marker_color=colours,
+            name="change",
+            showlegend=False,
+        ),
+        row=2,
+        col=1,
+    )
     figure.update_yaxes(tickformat=".1%")
     figure.update_xaxes(tickformat=fmt, title=axis_label, row=2, col=1)
     figure.update_layout(title=title, margin={"t": 60}, bargap=0)
@@ -674,9 +1003,20 @@ def table_figure(table: pl.DataFrame, title: str, *, note: str = "") -> go.Figur
     """Return a table as a figure (the histogram's description), with a note under the title."""
     if table.is_empty():
         return message(EMPTY)
-    cells = [[("" if v is None else str(v)) for v in table[c].to_list()] for c in table.columns]
-    figure = go.Figure(go.Table(header={"values": table.columns, "align": "left", "fill_color": "#f1f1f1"}, cells={"values": cells, "align": "left"}))
-    figure.update_layout(title=f"{title}<br><sup>{note}</sup>" if note else title, margin={"t": 70, "l": 10, "r": 10, "b": 10})
+    cells = [
+        [("" if v is None else str(v)) for v in table[c].to_list()]
+        for c in table.columns
+    ]
+    figure = go.Figure(
+        go.Table(
+            header={"values": table.columns, "align": "left", "fill_color": "#f1f1f1"},
+            cells={"values": cells, "align": "left"},
+        )
+    )
+    figure.update_layout(
+        title=f"{title}<br><sup>{note}</sup>" if note else title,
+        margin={"t": 70, "l": 10, "r": 10, "b": 10},
+    )
     return figure
 
 
@@ -686,14 +1026,22 @@ def table_figure(table: pl.DataFrame, title: str, *, note: str = "") -> go.Figur
 
 DAY_MS = 86_400_000
 #: The background of the distribution charts: white, as matplotlib draws them.
-WHITE = {"plot_bgcolor": "white", "xaxis": {"gridcolor": "#e5e5e5"}, "yaxis": {"gridcolor": "#e5e5e5", "zerolinecolor": "#888780"}}
+WHITE = {
+    "plot_bgcolor": "white",
+    "xaxis": {"gridcolor": "#e5e5e5"},
+    "yaxis": {"gridcolor": "#e5e5e5", "zerolinecolor": "#888780"},
+}
 
 
 def _rgba(colour: str, alpha: float | None = None) -> str:
     """Return ``#rrggbb[aa]`` as ``rgba(...)``; ``alpha`` replaces the colour's own."""
     hex_ = colour.lstrip("#")
     r, g, b = (int(hex_[i : i + 2], 16) for i in (0, 2, 4))
-    a = alpha if alpha is not None else (int(hex_[6:8], 16) / 255 if len(hex_) == 8 else 1.0)
+    a = (
+        alpha
+        if alpha is not None
+        else (int(hex_[6:8], 16) / 255 if len(hex_) == 8 else 1.0)
+    )
     return f"rgba({r},{g},{b},{a:.3f})"
 
 
@@ -706,16 +1054,42 @@ def chart_fan(table: pl.DataFrame, title: str, *, fmt: str = ".1%") -> go.Figure
         band = table.filter(pl.col("label") == label).sort("x")
         x = band["x"].to_list()
         if band["q_lo"][0] == band["q_hi"][0]:  # the median
-            figure.add_trace(go.Scatter(x=x, y=band["value"].to_list(), line={"color": _rgba(band["color"][0], 1.0), "width": 2}, name=label))
+            figure.add_trace(
+                go.Scatter(
+                    x=x,
+                    y=band["value"].to_list(),
+                    line={"color": _rgba(band["color"][0], 1.0), "width": 2},
+                    name=label,
+                )
+            )
             continue
-        figure.add_trace(go.Scatter(x=x, y=band["floor"].to_list(), line={"width": 0}, showlegend=False, hoverinfo="skip"))
-        figure.add_trace(go.Scatter(x=x, y=band["value"].to_list(), line={"width": 0}, fill="tonexty", fillcolor=_rgba(band["color"][0]), name=label))
+        figure.add_trace(
+            go.Scatter(
+                x=x,
+                y=band["floor"].to_list(),
+                line={"width": 0},
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
+        figure.add_trace(
+            go.Scatter(
+                x=x,
+                y=band["value"].to_list(),
+                line={"width": 0},
+                fill="tonexty",
+                fillcolor=_rgba(band["color"][0]),
+                name=label,
+            )
+        )
     figure.update_yaxes(tickformat=fmt)
     figure.update_layout(title=title, margin={"t": 60}, **WHITE)
     return figure
 
 
-def chart_bars(table: pl.DataFrame, title: str, *, y_format: str = ".0%", legend: bool = True) -> go.Figure:
+def chart_bars(
+    table: pl.DataFrame, title: str, *, y_format: str = ".0%", legend: bool = True
+) -> go.Figure:
     """Return segments from ``floor`` to ``value`` over ``[x, x + width)`` (``prep_shares_plot``, ``prep_heatmap_plot``): one trace per ``label``.
 
     Shares stack (or diverge around the pivot) per period; a heatmap's cells are the
@@ -727,7 +1101,11 @@ def chart_bars(table: pl.DataFrame, title: str, *, y_format: str = ".0%", legend
     figure = go.Figure()
     for label in table["label"].unique(maintain_order=True).to_list():
         one = table.filter(pl.col("label") == label)
-        width = [w * DAY_MS for w in one["width"].to_list()] if dated else one["width"].to_list()
+        width = (
+            [w * DAY_MS for w in one["width"].to_list()]
+            if dated
+            else one["width"].to_list()
+        )
         figure.add_trace(
             go.Bar(
                 x=one["x"].to_list(), y=one["dist"].to_list(), base=one["floor"].to_list(), width=width, offset=0,
@@ -736,7 +1114,9 @@ def chart_bars(table: pl.DataFrame, title: str, *, y_format: str = ".0%", legend
             )
         )  # fmt: skip
     figure.update_yaxes(tickformat=y_format)
-    figure.update_layout(title=title, margin={"t": 60}, barmode="overlay", bargap=0, **WHITE)
+    figure.update_layout(
+        title=title, margin={"t": 60}, barmode="overlay", bargap=0, **WHITE
+    )
     return figure
 
 
@@ -749,12 +1129,24 @@ def chart_ridge(table: pl.DataFrame, title: str, *, fmt: str = ".1%") -> go.Figu
     ticks: dict[float, str] = {}
     # draw the lines from the top down, so that a lower line's curve covers the one above
     keys = table.select("row", "group").unique(maintain_order=True)
-    order = keys.join(table.group_by("row", "group").agg(pl.col("floor").first()), on=["row", "group"]).sort("floor", descending=True)
+    order = keys.join(
+        table.group_by("row", "group").agg(pl.col("floor").first()), on=["row", "group"]
+    ).sort("floor", descending=True)
     for row, group, floor in order.iter_rows():
-        one = table.filter((pl.col("row") == row) & (pl.col("group") == group)).sort("x")
+        one = table.filter((pl.col("row") == row) & (pl.col("group") == group)).sort(
+            "x"
+        )
         x, label, colour = one["x"].to_list(), one["label"][0], one["color"][0]
         ticks[floor] = str(label)
-        figure.add_trace(go.Scatter(x=x, y=one["floor"].to_list(), line={"width": 0}, showlegend=False, hoverinfo="skip"))
+        figure.add_trace(
+            go.Scatter(
+                x=x,
+                y=one["floor"].to_list(),
+                line={"width": 0},
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
         figure.add_trace(
             go.Scatter(
                 x=x, y=one["value"].to_list(), fill="tonexty", fillcolor=_rgba(colour, 0.55), line={"color": _rgba(colour, 1.0), "width": 1},
@@ -764,6 +1156,10 @@ def chart_ridge(table: pl.DataFrame, title: str, *, fmt: str = ".1%") -> go.Figu
         )  # fmt: skip
         shown.add(group)
     figure.update_xaxes(tickformat=fmt)
-    figure.update_yaxes(tickvals=list(ticks), ticktext=list(ticks.values()), showgrid=False)
-    figure.update_layout(title=title, margin={"t": 60}, height=max(400, 22 * len(ticks) + 140), **WHITE)
+    figure.update_yaxes(
+        tickvals=list(ticks), ticktext=list(ticks.values()), showgrid=False
+    )
+    figure.update_layout(
+        title=title, margin={"t": 60}, height=max(400, 22 * len(ticks) + 140), **WHITE
+    )
     return figure

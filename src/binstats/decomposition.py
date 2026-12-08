@@ -8,16 +8,15 @@ from __future__ import annotations
 import itertools
 import math
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Literal, cast
 
-import narwhals as nw
 import numpy as np
 import pandas as pd
 
 from ._axes import axes as axes_of
 from ._axes import interval
 from ._axes import keys as keys_of
-from ._native import output
+from ._native import frame_of, output
 from .comparison import (
     _level,
     _pairs,
@@ -50,7 +49,7 @@ def decompose_growth(
     ref: Ref,
     group: str | Sequence[str],
     by: str | Sequence[str] | None = None,
-    how: str = "outer",
+    how: Literal["left", "right", "inner", "outer"] = "outer",
     since: str | datetime.date | np.datetime64 | None = None,
 ) -> IntoFrameT:
     """Split the growth of a total into the contributions of groups.
@@ -129,7 +128,7 @@ def decompose_growth(
     ...     h, "count", along="date", ref=yoy, group="amount", since="2019-01-01"
     ... )
     """
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys, group_keys = keys_of(columns, by), keys_of(columns, group)
     w = _sides(h, along, ref, [*by_keys, *group_keys], [measure], how)
     level = [*_level(along), *by_keys]
@@ -144,7 +143,8 @@ def decompose_growth(
             "along one axis, ref a pd.DateOffset"
         )
         raise ValueError(msg)
-    return _chain(out, group_keys, base=since, step=ref, at=along, by=by_keys)
+    chained = _chain(out, group_keys, base=since, step=ref, at=along, by=by_keys)
+    return cast("IntoFrameT", chained)
 
 
 @output(sort=True)
@@ -156,7 +156,7 @@ def decompose_mean(
     ref: Ref,
     group: str | Sequence[str],
     by: str | Sequence[str] | None = None,
-    how: str = "outer",
+    how: Literal["left", "right", "inner", "outer"] = "outer",
 ) -> IntoFrameT:
     """Split the difference of a mean into composition and structure.
 
@@ -225,7 +225,7 @@ def decompose_mean(
     >>> yoy = pd.DateOffset(months=12)
     >>> binstats.decompose_mean(h, "growth", along="date", ref=yoy, group="amount")
     """
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys, group_keys = keys_of(columns, by), keys_of(columns, group)
     total = f"sum_{value}"
     h = _with_value(h, value)
@@ -353,7 +353,7 @@ def decompose_quantile(
     """
     along_axes = [along] if isinstance(along, str) else list(along)
     refs = _references(along_axes, ref)
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys, group_keys = keys_of(columns, by), keys_of(columns, group)
     owners = {c: a for a, cols in axes_of(columns).items() for c in cols}
     level = [*along_axes, *by_keys]
@@ -374,7 +374,7 @@ def decompose_quantile(
                 spread=spread,
                 tail=tail,
             ).assign(q=float(level))
-            for level in q
+            for level in cast("Sequence[float]", q)
         ]
         out = pd.concat(split, ignore_index=True)
         return out[["q", *(c for c in out.columns if c != "q")]]
@@ -473,7 +473,7 @@ def decompose_variance(
     ref: Ref,
     group: str | Sequence[str],
     by: str | Sequence[str] | None = None,
-    how: str = "outer",
+    how: Literal["left", "right", "inner", "outer"] = "outer",
 ) -> IntoFrameT:
     """Split the difference of a variance into within and between parts.
 
@@ -541,7 +541,7 @@ def decompose_variance(
     (population) variances exactly. A group found on one side only has share 0 and
     the same mean and variance on the other side.
     """
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys, group_keys = keys_of(columns, by), keys_of(columns, group)
     total, squares = f"sum_{value}", f"sum_{value}_sq"
     w = _sides(
@@ -663,7 +663,7 @@ def _shapley(
     values = {}
     for f in names:
         others = [g for g in names if g != f]
-        value_f = 0.0
+        value_f: Any = 0.0
         for size in range(k):
             weight = (
                 math.factorial(size) * math.factorial(k - size - 1) / math.factorial(k)
@@ -679,7 +679,7 @@ def _switched(
     factors: dict[str, dict[str, pd.Series]], switched: frozenset
 ) -> pd.Series:
     """Multiply the factors, taking those in ``switched`` from the compared side."""
-    product = 1.0
+    product: Any = 1.0
     for f, sides in factors.items():
         product = product * sides["" if f in switched else "_ref"]
     return product.fillna(0.0)
@@ -749,7 +749,7 @@ def decompose_mean_shapley(
     exactly. With a single grouping, the parts equal the totals of
     :func:`decompose_mean`.
     """
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys = keys_of(columns, by)
     nested = [keys_of(columns, g) for g in groups]
     cells = [c for keys in nested for c in keys]
@@ -771,7 +771,7 @@ def decompose_mean_shapley(
         {f if f == "structure" else f"composition_{f}": v for f, v in values.items()}
     )
     result["difference"] = result.sum(axis=1)
-    return result.reset_index()
+    return cast("IntoFrameT", result.reset_index())
 
 
 @output(sort=True)
@@ -847,7 +847,7 @@ def decompose_quantile_shapley(
     if tail not in (None, "edge"):
         msg = "tail must be None or 'edge'"
         raise ValueError(msg)
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     lo, hi = interval(columns, axis)
     by_keys = keys_of(columns, by)
     nested = [keys_of(columns, g) for g in groups]
@@ -871,7 +871,7 @@ def decompose_quantile_shapley(
         {f if f == "structure" else f"composition_{f}": v for f, v in values.items()}
     )
     result["difference"] = result.sum(axis=1)
-    return result.reset_index()
+    return cast("IntoFrameT", result.reset_index())
 
 
 @output(sort=True)
@@ -917,9 +917,9 @@ def decompose_inequality(
         - ``theil_between``, ``mld_between``: the term for the gap between the group
           mean and the overall mean.
     """
-    columns = nw.from_native(h).collect_schema().names()
+    columns = frame_of(h).collect_schema().names()
     by_keys, group_keys = keys_of(columns, by), keys_of(columns, group)
-    g = _pandas(_inequality_sums(nw.from_native(h), value, [*by_keys, *group_keys]))
+    g = _pandas(_inequality_sums(frame_of(h), value, [*by_keys, *group_keys]))
     whole = (
         g.groupby(by_keys, dropna=False)[["_n", "_s"]].transform("sum")
         if by_keys

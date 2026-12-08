@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import narwhals as nw
 import pandas as pd
 
 from ._axes import axes as axes_of
-from ._axes import contract_problems, measure_kind, validated
+from ._axes import contract_problems, kind_of, validated
 from ._axes import measures as measures_of
+from ._native import frame_of
 from .ops import _collect
 
 if TYPE_CHECKING:
@@ -73,7 +74,7 @@ def schema(h: IntoFrame) -> Schema:
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     """
-    frame = validated(nw.from_native(h))
+    frame = validated(frame_of(h))
     dtypes = frame.collect_schema()
     axes = {}
     for name, cols in axes_of(dtypes.names()).items():
@@ -82,7 +83,7 @@ def schema(h: IntoFrame) -> Schema:
         else:
             kind = "time" if dtypes[name].is_temporal() else "category"
         axes[name] = Axis(name, kind, tuple(cols))
-    measures = {m: measure_kind(m) for m in measures_of(dtypes.names())}
+    measures = {m: kind_of(m) for m in measures_of(dtypes.names())}
     return Schema(axes, measures)
 
 
@@ -171,11 +172,13 @@ def check(h: IntoFrame, *, level: str = "rows") -> None:
     if level not in LEVELS:
         msg = f"level must be one of {LEVELS}, got {level!r}"
         raise ValueError(msg)
-    problems = contract_problems(h)
+    # narwhalify passes h as a Narwhals frame
+    frame = cast("Frame", h)
+    problems = contract_problems(frame)
     if level in ("rows", "full") and not problems:
-        problems += _row_problems(h)
+        problems += _row_problems(frame)
     if level == "full" and not problems:
-        problems += _cell_problems(h)
+        problems += _cell_problems(frame)
     if problems:
         msg = "not a valid histogram: " + "; ".join(problems)
         raise ValueError(msg)
