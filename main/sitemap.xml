@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/histogram/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/histogram_api/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/viz_composition/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/generated/gallery/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/generated/gallery/1_binstats/mg_execution_times/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/generated/gallery/1_binstats/plot_1_charts_from_a_histogram/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://saemeon.github.io/binstats/latest/generated/gallery/1_binstats/plot_1_histogram_and_statistics/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+</urlset>
