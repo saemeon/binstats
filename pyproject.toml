@@ -22,8 +22,8 @@ requires-python = ">=3.11"
 dependencies = ["numpy", "pandas>=2.2", "polars", "narwhals"]
 
 [project.optional-dependencies]
-# binstats.viz, the Dash viewer
-viz = ["dash", "plotly", "matplotlib"]
+# binstats.viz, the Dash viewer; pyarrow: Polars reads text columns of pandas frames with it
+viz = ["dash", "plotly", "matplotlib", "pyarrow"]
 # PySpark frames as input; the code runs on Spark 3
 spark = ["pyspark==3.5.4"]
 # binstats.charts and the tables of binstats.prep_*_plot (imported there only)
@@ -36,11 +36,11 @@ Documentation = "https://saemeon.github.io/binstats/"
 Changelog = "https://github.com/saemeon/binstats/blob/main/CHANGELOG.md"
 
 [dependency-groups]
-test = ["pytest", "pytest-cov", "scipy", "pyarrow", "binstats[viz,spark,charts]"]
-# dash-cockpit: the conformance check of the cockpit backend (binstats.viz.backend), and
-# with its extra report the demo's Word report (examples/viz_demo/report.py). It is not
-# on PyPI: CI does not install this group, and the tests that need it skip there.
-cockpit = ["dash-cockpit[report]"]
+# dash-cockpit: the conformance check of the cockpit backend (binstats.viz.backend)
+test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit>=0.0.1", "binstats[viz,spark,charts]"]
+# the demo's Word report (examples/viz_demo/report.py). dash-reportbuilder is not on
+# PyPI: CI does not install this group, and the report test skips there.
+cockpit = ["dash-cockpit[report]>=0.0.1", "dash-reportbuilder"]
 doc = [
     "mkdocs",
     "mkdocs-material",
@@ -59,7 +59,6 @@ dev = [
 ]
 
 [tool.uv.sources]
-dash-cockpit = { path = "../dash-cockpit", editable = true }
 dash-reportbuilder = { path = "../dash-reportbuilder", editable = true }
 
 [build-system]

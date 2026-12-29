@@ -26,7 +26,7 @@ Statistics and interactive views of binned distributions. Two packages:
 
 ```bash
 pip install binstats               # numpy, pandas, polars, narwhals
-pip install "binstats[viz]"        # + dash, plotly: binstats.viz
+pip install "binstats[viz]"        # + dash, plotly, matplotlib, pyarrow: binstats.viz
 pip install "binstats[spark]"      # + pyspark 3.5.4
 pip install "binstats[charts]"     # + matplotlib: binstats.charts, binstats.prep_*_plot
 ```

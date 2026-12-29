@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      # --frozen: the lock names the path source ../dash-cockpit, which exists
+      # --frozen: the lock names the path source ../dash-reportbuilder, which exists
       # on the developer's machine only; the group cockpit is not installed
       - name: Install dependencies
         run: uv sync --frozen --no-default-groups --group test

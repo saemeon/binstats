@@ -102,3 +102,14 @@ The first release goes to PyPI without a trial on TestPyPI (owner). The local sd
 binstats 0.0.1 is on PyPI: the owner published the GitHub release `v0.0.1` on commit 9a47e6d, and `publish.yml` uploaded by trusted publishing (run 48149033699, all steps passed). PyPI lists `binstats-0.0.1-py3-none-any.whl` and `binstats-0.0.1.tar.gz`, author by name, no e-mail.
 Check 2026-12-08: `uv pip install binstats` from pypi.org in a fresh Python 3.13 environment installs 0.0.1 (with pandas 3.1.2); `import binstats` works, exposes 71 public names and imports neither Dash nor the viewer.
 Before the release: sdist trimmed in `MANIFEST.in`, metadata completed, CHANGELOG section `[0.0.1]`. Not done: the docs site, which returns 404 until GitHub Pages is switched on (roadmap item "Docs site online").
+
+## [2026-12-29] decision | dash-cockpit comes from PyPI
+dash-cockpit 0.0.1 is on PyPI, so binstats takes it from there instead of the path `../dash-cockpit` (owner). It moves to the group `test`, so CI runs `test_backend.py` and `test_cockpit_example.py`. This replaces the main point of "CI does not install dash-cockpit" (2026-12-08).
+`../dash-reportbuilder` stays a path source in the group `cockpit`: it is not on PyPI, and dash-cockpit's extra `report` needs it. CI keeps `--frozen --no-default-groups` and skips `test_report_example.py`.
+Consequence: local changes in `~/Git/dash-cockpit` reach binstats only after a release.
+Revisit if dash-reportbuilder is published: then drop the path source and the group `cockpit`.
+Checks 2026-12-29, dash-cockpit 0.0.1: all tests in four runs, 869 passed; with the group `test` only, `tests/viz` and `test_smoke.py` 222 passed, 1 skipped (the report). CI itself has not run.
+
+## [2026-12-29] done | The extra viz installs pyarrow
+The README's viewer example failed on a clean install of 0.0.1: pandas 3 stores text as `str`, and `polars.from_pandas` needs pyarrow for it (`viz/data.py`). The tests did not see it, because the group `test` holds pyarrow. pyarrow is now in the extra `viz`; `test_the_viz_extra_installs_pyarrow` guards it (seen failing before the change).
+Check 2026-12-29: a wheel built from this checkout, installed as `binstats[viz]` in a fresh Python 3.13 environment, runs the README's examples and serves the app. On PyPI only with the next release.
