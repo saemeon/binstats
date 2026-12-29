@@ -66,6 +66,10 @@ dependencies = [
 charts = [
     { name = "matplotlib" },
 ]
+plotly = [
+    { name = "matplotlib" },
+    { name = "plotly" },
+]
 spark = [
     { name = "pyspark" },
 ]
@@ -124,18 +128,20 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "binstats", extras = ["charts"], marker = "extra == 'plotly'" },
     { name = "dash", marker = "extra == 'viz'" },
     { name = "matplotlib", marker = "extra == 'charts'" },
     { name = "matplotlib", marker = "extra == 'viz'" },
     { name = "narwhals" },
     { name = "numpy" },
     { name = "pandas", specifier = ">=2.2" },
+    { name = "plotly", marker = "extra == 'plotly'" },
     { name = "plotly", marker = "extra == 'viz'" },
     { name = "polars" },
     { name = "pyarrow", marker = "extra == 'viz'" },
     { name = "pyspark", marker = "extra == 'spark'", specifier = "==3.5.4" },
 ]
-provides-extras = ["viz", "spark", "charts"]
+provides-extras = ["viz", "spark", "charts", "plotly"]
 
 [package.metadata.requires-dev]
 cockpit = [

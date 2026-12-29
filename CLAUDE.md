@@ -5,7 +5,7 @@ kind: library
 stage: alpha
 naming reference: polars (boost-histogram for `project`, `rebin`)
 
-One package in `src/`: `binstats`, statistics on binned distributions on any engine (pandas, Polars, PySpark), with the subpackage `binstats.viz`, its Dash viewer. User docs: `docs/histogram.md` (the object, API, design and reasons), `docs/histogram_api.md`, `docs/viz_composition.md`; the viewer's guide `docs/viewer.md` and gallery `docs/views.md` (pictures: `uv run python examples/viz_demo/gallery.py`, after a change to a view).
+One package in `src/`: `binstats`, statistics on binned distributions on any engine (pandas, Polars, PySpark), with the subpackage `binstats.viz`, its Dash viewer, and `binstats.charts`, the charts over time from one table, with matplotlib (`plot_<kind>`) and plotly (`plotly_<kind>`). User docs: `docs/histogram.md` (the object, API, design and reasons), `docs/histogram_api.md`, `docs/viz_composition.md`; the viewer's guide `docs/viewer.md` and gallery `docs/views.md` (pictures: `uv run python examples/viz_demo/gallery.py`, after a change to a view).
 
 ## Commands
 - Setup: `uv sync` (the `test` group pulls dash-cockpit and the extras `viz`, `spark`, `charts`; the `cockpit` group pulls dash-reportbuilder)

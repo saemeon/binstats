@@ -556,6 +556,10 @@ the table, the settings of the save panel and the file format. Among the setting
 percent and plain numbers.
 `examples/viz_demo/saving.py` does this with matplotlib and `binstats.charts`.
 
+To use the viewer's charts over time without the viewer, e.g. in a notebook, see
+[`binstats.charts`](reference/charts.md): `plotly_fan`, `plotly_shares`,
+`plotly_heatmap` and `plotly_ridge` draw them.
+
 ### In a dash-cockpit
 
 `binstats.viz.backend.backend(page)` returns a page as a backend for

@@ -9,7 +9,7 @@ It has three parts:
 | Part | What it does | Start here |
 |---|---|---|
 | `binstats` | Builds histograms from pandas, Polars or PySpark frames. Computes quantiles, means, inequality measures, comparisons and decompositions. | [Example](generated/gallery/1_binstats/plot_1_histogram_and_statistics.md), [functions](reference/binstats.md) |
-| `binstats.charts` | Draws static charts with matplotlib: fan, shares, heatmap, ridges. | [Example](generated/gallery/1_binstats/plot_1_charts_from_a_histogram.md), [functions](reference/charts.md) |
+| `binstats.charts` | Draws a distribution over time as a fan, shares, heatmap or ridges: `plot_fan` and the others with matplotlib, `plotly_fan` and the others with plotly. | [Example](generated/gallery/1_binstats/plot_1_charts_from_a_histogram.md), [functions](reference/charts.md) |
 | `binstats.viz` | An interactive viewer in the browser, for any binstats histogram. | [Build a viewer](viewer.md), [all views](views.md) |
 
 ![A fan chart in the viewer](images/views/chart-fan.webp)
@@ -19,7 +19,8 @@ It has three parts:
 ```bash
 pip install binstats               # statistics on pandas and Polars
 pip install "binstats[viz]"        # and the viewer
-pip install "binstats[charts]"     # and the static charts
+pip install "binstats[charts]"     # and the charts with matplotlib
+pip install "binstats[plotly]"     # and the charts with plotly too
 pip install "binstats[spark]"      # and PySpark 3.5.4
 ```
 

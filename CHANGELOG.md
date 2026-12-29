@@ -11,6 +11,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Documentation: a home page, a guide to the viewer with every setting, a picture of every view, a reference of the functions.
+- `binstats.charts.plotly_fan`, `plotly_shares`, `plotly_heatmap` and `plotly_ridge`: the charts with plotly, from the same data and tables as `plot_<kind>`, with the extra `plotly`. The viewer draws with them.
 - A renderer of saved figures receives the number format of the distribution's axis as `axisformat`.
 
 ### Changed
@@ -25,6 +26,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A viewer `Grid` with whole-number edges works; a selection on it failed with a Polars error.
 - The viewer's "Ridges over time" works when the drawn range ends at an open outer bin, as it does by default; it failed. The density of a period no longer rises at that end.
 - The viewer's share charts name their bins in the axis's own unit; they printed percent on every axis (4 minutes as "400%").
+- The viewer's fan has no stray markers when it shows fewer than 20 periods.
 - The demo's saved fan, shares, heatmap and ridge figures show the axis's own unit; they were drawn in percent on every axis.
 
 ## [0.0.1] - 2026-12-08

@@ -28,6 +28,8 @@ viz = ["dash", "plotly", "matplotlib", "pyarrow"]
 spark = ["pyspark==3.5.4"]
 # binstats.charts and the tables of binstats.prep_*_plot (imported there only)
 charts = ["matplotlib"]
+# binstats.charts.plotly_*, the same charts with plotly
+plotly = ["binstats[charts]", "plotly"]
 
 [project.urls]
 Homepage = "https://github.com/saemeon/binstats"

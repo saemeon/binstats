@@ -10,7 +10,7 @@ Each layer builds only on those before it.
 - Comparisons along an axis (`comparison.py`: `along`, `ref` as a level, a function of the level, a `pd.DateOffset`, `"pooled"` or `"others"`) and the decompositions on them (`decomposition.py`, `decompose_*`). A fixed-composition counterfactual is `reweight`, then `project`.
 - Indices, arithmetic on measures (`indices.py`). One-off arithmetic lives with the analysis that uses it.
 - `export.py`: a format step: a statistic's long result split into `(along, values)` numpy arrays per group; the one function that returns no frame of the input's engine.
-- Charts (`plot.py`): `prep_<kind>_plot` computes the statistic and returns `binstats.charts.<kind>_table` (imported inside the functions only, tested). `binstats.charts` (matplotlib, `charts` extra) draws it on the given axes with `COLORS` and the axes' own `zeroline`, so a house style wraps it from outside.
+- Charts (`plot.py`): `prep_<kind>_plot` computes the statistic and returns `binstats.charts.<kind>_table` (imported inside the functions only, tested). `binstats.charts` draws it: `plotly_<kind>` (`_plotly.py`, `plotly` extra; plotly imported inside the functions only, tested) and `plot_<kind>` (matplotlib, `charts` extra), on the given axes with `COLORS` and the axes' own `zeroline`, so a house style wraps it from outside.
 - Extension points for a new statistic or comparison: `bins` (the bin table), `per_group` (a reduce over each group's bins), `pair` (each level next to its reference).
 
 ## binstats rules
@@ -27,7 +27,7 @@ Imports only numpy, pandas, polars, plotly, dash and its parent package, the las
 - `keys` (every control's key, what a change redraws), `levels` (a chart's and a card's own settings).
 - `statistics`: each a `Statistic` (`func(h, by, context)`) on binstats; `standard()` on every distribution page.
 - `steps` (`spec.Step` before and after a statistic), `comparers` (a series against a `spec.Reference`).
-- `data` (load, prepare, select, a bounded memo per page), `compute` (tables from binstats verbs), `export` (a view's table and figure through the project's `Renderers`), `figures` (Plotly).
+- `data` (load, prepare, select, a bounded memo per page), `compute` (tables from binstats verbs), `export` (a view's table and figure through the project's `Renderers`), `figures` (the Plotly drawings only the viewer needs; the charts over time are `binstats.charts.plotly_<kind>`).
 - `state` (`ViewState`, the cards and their cascade; pure), `views` (each chart a `View` in a slot), `controls` (`spec.Control`, groups, coercion, the link).
 - `layout` (`sidebar`, `cockpit`, `cockpit-docked`), `callbacks` (wiring only: one store per page), `app.build`.
 - `backend`: a page as a dash-cockpit backend, plain mappings, importing nothing of dash-cockpit. A tile draws what the own app draws for the same values (tested).

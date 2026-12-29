@@ -29,6 +29,7 @@ pip install binstats               # numpy, pandas, polars, narwhals
 pip install "binstats[viz]"        # + dash, plotly, matplotlib, pyarrow: binstats.viz
 pip install "binstats[spark]"      # + pyspark 3.5.4
 pip install "binstats[charts]"     # + matplotlib: binstats.charts, binstats.prep_*_plot
+pip install "binstats[plotly]"     # + matplotlib, plotly: binstats.charts.plotly_*
 ```
 
 For development (Python 3.13, all extras and the dev tools):

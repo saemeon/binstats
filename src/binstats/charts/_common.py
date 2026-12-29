@@ -361,19 +361,25 @@ def bin_table(
     )
 
 
-def label_rows(ax: Any, coords: pd.DataFrame) -> None:
-    """Name the x ticks after the rows, if the coords have a ``row`` column.
+def row_ticks(coords: pd.DataFrame) -> pd.Series | None:
+    """Return the x tick of each row by its name; None if the coords have no ``row`` column.
 
     With a ``width`` column, a tick sits in the middle of its row's bars or cells.
     """
     if "row" not in coords.columns:
-        return
+        return None
     rows = coords.groupby("row", sort=False)
     ticks = rows["x"].min()
     if "width" in coords.columns:
         ticks = (ticks + rows["x"].max() + rows["width"].first()) / 2
-    ticks = ticks.sort_values()
-    ax.set_xticks(ticks.to_numpy(), ticks.index.tolist())
+    return ticks.sort_values()
+
+
+def label_rows(ax: Any, coords: pd.DataFrame) -> None:
+    """Name the x ticks after the rows, if the coords have a ``row`` column."""
+    ticks = row_ticks(coords)
+    if ticks is not None:
+        ax.set_xticks(ticks.to_numpy(), ticks.index.tolist())
 
 
 def bin_colorbar(

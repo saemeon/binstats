@@ -129,3 +129,6 @@ Ridges over time: failed when the drawn range ended at the edge of an open outer
 
 ## [2026-12-29] done | Saved figures know the unit of the distribution's axis
 Renderers get the distribution's number format as `axisformat` (`export.FRAME`, set in `callbacks.py`), next to `yformat`. Before, a fan, shares, heatmap or ridge figure of an axis not in percent was drawn in percent. A renderer that passes its settings on unchanged must drop or read the new key. A cockpit's own download does not carry it.
+
+## [2026-12-29] decision | The plotly charts belong to `binstats.charts`
+The plotly versions of the fan, shares, heatmap and ridges moved from `viz/figures.py` to `binstats.charts` as `plotly_<kind>`, next to `plot_<kind>` (matplotlib); both take the same mapping or table. `binstats.viz` is the Dash viewer and draws with them; the drawings only the viewer needs (maps, flows, waterfalls, lines) stay in `viz/figures.py` (owner). Rejected: `charts.plotly.plot_<kind>` (says plot twice, a module named like the library), `backend="plotly"` (other return type and options), a package of its own (another release to keep in step; the split is mostly a move later). Promise: same table, same meaning; not the same options or look. Revisit if someone needs the charts without histograms, or when they are merged with a house-style copy.

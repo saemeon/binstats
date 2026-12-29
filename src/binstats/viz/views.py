@@ -18,7 +18,7 @@ import dataclasses
 import itertools
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, cast
 
 import plotly.graph_objects as go
 import polars as pl
@@ -359,6 +359,21 @@ def by_percentile(state: ViewState) -> go.Figure:
 # ---------------------------------------------------------------------------
 
 
+def _over_time(kind: str, table: pl.DataFrame, title: str, **options: Any) -> go.Figure:
+    """Draw a table of ``binstats.prep_<kind>_plot`` with ``binstats.charts.plotly_<kind>``; a note if it is empty."""
+    from .. import charts  # needs matplotlib, which the other views do not
+
+    if table.is_empty():
+        return figures.message(figures.EMPTY)
+    draw = {
+        "fan": charts.plotly_fan,
+        "shares": charts.plotly_shares,
+        "heatmap": charts.plotly_heatmap,
+        "ridge": charts.plotly_ridge,
+    }[kind]
+    return draw(table.to_pandas(), title=title, **options)
+
+
 def _fan_table(state: ViewState) -> tuple[str, pl.DataFrame]:
     return "fan", compute.fan_table(
         state.selection, state.page, quantiles=state.option("quantiles", "many")
@@ -368,10 +383,10 @@ def _fan_table(state: ViewState) -> tuple[str, pl.DataFrame]:
 def fan(state: ViewState) -> go.Figure:
     """Draw the fan chart of the distribution over time, the selection as one population (as ``binstats.charts.plot_fan``)."""
     content = _content(state)
-    return figures.chart_fan(
-        _fan_table(state)[1],
+    return _over_time(
+        *_fan_table(state),
         f"Percentiles of {content.axis_label} over time",
-        fmt=content.format,
+        value_fmt=content.format,
     )
 
 
@@ -385,9 +400,7 @@ def time_by_bins(state: ViewState) -> go.Figure:
     """Draw the density of every period per display bin, all groups together (as ``binstats.charts.plot_heatmap``)."""
     content = _content(state)
     title = f"Distribution of {content.axis_label} over time (all groups together)"
-    return figures.chart_bars(
-        _heatmap_table(state)[1], title, y_format=content.format, legend=False
-    )
+    return _over_time(*_heatmap_table(state), title, value_fmt=content.format)
 
 
 def _shares_table(state: ViewState) -> tuple[str, pl.DataFrame]:
@@ -397,7 +410,7 @@ def _shares_table(state: ViewState) -> tuple[str, pl.DataFrame]:
 def band_shares(state: ViewState) -> go.Figure:
     """Draw the shares in the page's bins over time, stacked to one, the selection as one population (as ``binstats.charts.plot_shares``)."""
     title = f"Shares of {_content(state).axis_label} over time"
-    return figures.chart_bars(_shares_table(state)[1], title)
+    return _over_time(*_shares_table(state), title)
 
 
 def _diverging_table(state: ViewState) -> tuple[str, pl.DataFrame]:
@@ -415,7 +428,7 @@ def diverging_shares(state: ViewState) -> go.Figure:
         else "January's total of the same year"
     )
     title = f"Shares of {_content(state).axis_label}, below and above zero (of {of})"
-    return figures.chart_bars(_diverging_table(state)[1], title)
+    return _over_time(*_diverging_table(state), title)
 
 
 def _ridge_table(state: ViewState) -> tuple[str, pl.DataFrame]:
@@ -432,10 +445,10 @@ def ridges_over_time(state: ViewState) -> go.Figure:
     """Draw the density per period, one ridge each, the selection as one population (as ``binstats.charts.plot_ridge``)."""
     content = _content(state)
     period = {"Y": "year", "Q": "quarter", "M": "month"}[state.option("freq", "Y")]
-    return figures.chart_ridge(
-        _ridge_table(state)[1],
+    return _over_time(
+        *_ridge_table(state),
         f"Density of {content.axis_label}, one ridge per {period}",
-        fmt=content.format,
+        value_fmt=content.format,
     )
 
 
