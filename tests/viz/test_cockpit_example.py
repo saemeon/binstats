@@ -49,13 +49,13 @@ def test_the_example_cockpit_draws_every_tile(backends):
 
 
 def test_the_pinned_link_of_both_pages_round_trips_compressed(backends):
-    query = encode_link(cockpit.START, backends, page="growth-1")
+    query = encode_link(cockpit.START, backends, page="delays-1")
     pinned = pin(cockpit.START, backends)
     # the plain token is over the cockpit's limit; the compressed one is not
     assert (
         len(
             encode_token(
-                {"v": 1, "nodes": pinned["nodes"], "page": "growth-1"}, compress=False
+                {"v": 1, "nodes": pinned["nodes"], "page": "delays-1"}, compress=False
             )
         )
         > 16_000
@@ -64,7 +64,7 @@ def test_the_pinned_link_of_both_pages_round_trips_compressed(backends):
     found, page, notes = decode_link(query)
     assert (
         notes == []
-        and page == "growth-1"
+        and page == "delays-1"
         and found == {"v": 1, "nodes": pinned["nodes"]}
     )
     for node in TILES:

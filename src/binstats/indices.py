@@ -158,15 +158,15 @@ def share_above(
 ) -> IntoFrameT:
     """Return the share of the weight at or above each point per group.
 
-    For example, the breadth of growth: the share of growth rates above inflation
-    or above last year's median.
+    For example, the share of trains more than ten minutes late, or later than last
+    year's median.
 
     Parameters
     ----------
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     at : float, sequence of float, or DataFrame
         Points on `axis`, the same for every group. Or a frame of the same engine
         with the column `axis` (the points) and some of the `by` columns, which
@@ -227,7 +227,7 @@ def share_between(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     lower, upper : float
         Ends of the interval; ``-inf`` or ``inf`` for an open end (not both). Exact
         at bin edges, otherwise interpolated within the bin.
@@ -447,11 +447,11 @@ def fixed_composition_quantile(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     q : float or sequence of float
         Quantile level or levels, in (0, 1]. Several levels add the column ``q``.
     group : str
-        Axis whose mix is held fixed, e.g. ``"amount"``.
+        Axis whose mix is held fixed, e.g. ``"distance"``.
     ref : object
         Reference for each level of `along`: a level, a function of the level, a
         ``pd.DateOffset`` subtracted from the level, or ``"pooled"`` (the shares of
@@ -472,7 +472,7 @@ def fixed_composition_quantile(
         group's outermost finite bin edge. If 'minmax', the bin is closed at the
         smallest or largest value (``min_<axis>``, ``max_<axis>``). If 'pareto', an
         open upper bin with a positive lower edge and a known mean gets a Pareto
-        tail (for positive levels, not for growth rates). If None, a quantile in an
+        tail (for positive levels, not for changes). If None, a quantile in an
         open bin is null.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to
@@ -489,9 +489,9 @@ def fixed_composition_quantile(
 
     Examples
     --------
-    >>> yoy = pd.DateOffset(months=12)
+    >>> year = pd.DateOffset(months=12)
     >>> binstats.fixed_composition_quantile(
-    ...     h, "growth", group="amount", ref=yoy, along="date"
+    ...     h, "delay", group="distance", ref=year, along="date"
     ... )
     """
     extra = [] if by is None else [by] if isinstance(by, str) else list(by)
@@ -569,7 +569,7 @@ def quantile_curves(
         group's outermost finite bin edge. If 'minmax', the bin is closed at the
         smallest or largest value (``min_<axis>``, ``max_<axis>``). If 'pareto', an
         open upper bin with a positive lower edge and a known mean gets a Pareto
-        tail (for positive levels, not for growth rates). If None, a quantile in an
+        tail (for positive levels, not for changes). If None, a quantile in an
         open bin is null.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to

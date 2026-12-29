@@ -20,14 +20,14 @@ then the statistic's table transformed, then compared with a reference:
   view of one period shows.
 - A **statistic** reduces each group's distribution to a value (`Statistic`), with its
   parameters as controls, weighed by the page's weight or the card's (`Card.weight`,
-  offered from `Distribution.weights`: e.g. an amount-weighted median).
+  offered from `Distribution.weights`: e.g. an distance-weighted median).
 - **Post-steps** transform the statistic's table: seasonal adjustment, a moving mean
   over the calendar (a missing period leaves its windows empty).
   `Step(stage="post")`: `apply(table, context) -> table`; a step may change the unit
   (`Step.unit`, fixed or from the unit before).
 - A **comparer** (`Comparer`) sets the series against a **reference** (`Reference`):
-  another card's series (one method against another: mean − median, movers against
-  stayers), a group along a facet (all groups pooled, the other groups, one group:
+  another card's series (one method against another: mean − median, weekdays against
+  weekends), a group along a facet (all groups pooled, the other groups, one group:
   `binstats.pair` gives the reference's histogram, and the same statistic, steps and
   weight are computed on it), or a period (earlier by one of `TimeAxis.refs`, the first).
   The operation is the comparer: a difference, a ratio less one, a log ratio, an index.
@@ -128,7 +128,7 @@ one change, one selection, one set of series; every view takes the cards through
   group's composition and within parts; or, for a statistic that only splits, its
   part now less its part then). The view checks the parts' sum against the statistic
   and says how far apart they are where they do not add up. Contributions of flows to
-  a total (stayers, movers, entries, exits) are an accounting identity, not a
+  a total (e.g. of the sources of power output) are an accounting identity, not a
   statistic of one axis: a contributions page.
 - Views that show one value (maps, heatmap, scatter, tiles, decompositions, fixed
   composition) draw one card's first statistic, with its steps and comparison: the card
@@ -138,8 +138,8 @@ one change, one selection, one set of series; every view takes the cards through
   region is whole bins (`statistics.region`), so what is shaded is what the step
   "only the range" keeps.
 - Series names: the statistic's name with its parameters, its weight, the steps'
-  names, the comparison ("Median, weighted by amount, seasonally adjusted, minus all
-  sectors together"), then the group.
+  names, the comparison ("Median, weighted by distance, seasonally adjusted, minus all
+  regions together"), then the group.
 
 ## Inspiration
 

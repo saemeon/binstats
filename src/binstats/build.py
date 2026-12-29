@@ -53,7 +53,7 @@ def histogram(
         - ``min_<x>``, ``max_<x>``: the smallest or largest value of ``x``.
 
         For sums of squares or products, add the column to the panel first, e.g.
-        ``growth_sq``, and ask for ``sum_growth_sq``.
+        ``delay_sq``, and ask for ``sum_delay_sq``.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.
@@ -70,9 +70,9 @@ def histogram(
     Examples
     --------
     >>> edges = [-np.inf, -0.1, 0.0, 0.1, np.inf]
-    >>> h = binstats.histogram(panel, {"date": None, "growth": edges})
+    >>> h = binstats.histogram(panel, {"date": None, "delay": edges})
     >>> h = binstats.histogram(
-    ...     panel, {"date": None, "growth": edges}, ["count", "sum_growth"]
+    ...     panel, {"date": None, "delay": edges}, ["count", "sum_delay"]
     ... )
     """
     bad = [m for m in measures if m != "count" and not m.startswith(_BUILT)]
@@ -119,8 +119,8 @@ def bin(df: IntoFrameT, axes: Mapping[str, Sequence[float]]) -> IntoFrameT:
 
     Examples
     --------
-    >>> panel = binstats.bin(panel, {"amount": [-np.inf, 3000, 6000, np.inf]})
-    >>> axes = {"date": None, "amount_lo": None, "amount_hi": None}
+    >>> panel = binstats.bin(panel, {"distance": [0, 25, 80, np.inf]})
+    >>> axes = {"date": None, "distance_lo": None, "distance_hi": None}
     >>> h = binstats.histogram(panel, axes)
     """
     grids = {x: edges(g) for x, g in axes.items()}

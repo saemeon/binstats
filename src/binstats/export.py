@@ -49,23 +49,23 @@ def export(
         pandas, Polars or PySpark frame.
     along : str or (str, str)
         Column whose values form the first array, e.g. ``"q"``; or the lower and
-        upper edge columns of a bin, e.g. ``("growth_lo", "growth_hi")``.
+        upper edge columns of a bin, e.g. ``("delay_lo", "delay_hi")``.
     by : str or sequence of str, optional
         Columns that define the groups. If None, the whole result is one group.
     value : str
         Column that holds the values, the second array.
     groups : DataFrame, optional
         Frame with the `by` columns of every group to export, e.g.
-        ``binstats.total(h, "growth", by="date")``. A group missing from `result`
+        ``binstats.total(h, "delay", by="date")``. A group missing from `result`
         gets the common ``along`` array and NaN values. If None, the groups found
         in `result`.
 
     Examples
     --------
-    >>> med = binstats.quantile(h, "growth", [0.25, 0.5, 0.75], by="date")
+    >>> med = binstats.quantile(h, "delay", [0.25, 0.5, 0.75], by="date")
     >>> arrays = binstats.export(med, "q", by="date")
-    >>> m = binstats.mass(h, "growth", [-np.inf, 0.0, np.inf], by="date")
-    >>> edges = ("growth_lo", "growth_hi")
+    >>> m = binstats.mass(h, "delay", [-np.inf, 0.0, np.inf], by="date")
+    >>> edges = ("delay_lo", "delay_hi")
     >>> arrays = binstats.export(m, edges, by="date", value="count")
     """
     keys = [by] if isinstance(by, str) else list(by or [])

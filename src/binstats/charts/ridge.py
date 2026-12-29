@@ -277,9 +277,9 @@ def plot_ridge(
     Examples
     --------
     >>> rng = np.random.default_rng(0)
-    >>> edges = np.linspace(-0.04, 0.08, 49)
+    >>> edges = np.linspace(0, 0.8, 41)
     >>> mids = (edges[:-1] + edges[1:]) / 2
-    >>> samples = {str(y): rng.normal(0.02, 0.01, 1000) for y in range(2020, 2026)}
+    >>> samples = {str(y): rng.normal(0.4, 0.1, 1000) for y in range(2020, 2026)}
     >>> curves = {
     ...     y: (mids, np.histogram(v, edges, density=True)[0]) for y, v in samples.items()
     ... }

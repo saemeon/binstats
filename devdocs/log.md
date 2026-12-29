@@ -113,3 +113,16 @@ Checks 2026-12-29, dash-cockpit 0.0.1: all tests in four runs, 869 passed; with 
 ## [2026-12-29] done | The extra viz installs pyarrow
 The README's viewer example failed on a clean install of 0.0.1: pandas 3 stores text as `str`, and `polars.from_pandas` needs pyarrow for it (`viz/data.py`). The tests did not see it, because the group `test` holds pyarrow. pyarrow is now in the extra `viz`; `test_the_viz_extra_installs_pyarrow` guards it (seen failing before the change).
 Check 2026-12-29: a wheel built from this checkout, installed as `binstats[viz]` in a fresh Python 3.13 environment, runs the README's examples and serves the app. On PyPI only with the next release.
+
+## [2026-12-29] done | Documentation of the viewer
+New pages: `docs/index.md` (home), `docs/viewer.md` (guide, every setting), `docs/views.md` (45 views with a picture and what each needs), `docs/reference/` (functions, from the docstrings). The three design notes stay, under "Design". The pictures are committed (`docs/images/views`, 820 KB), since the Docs workflow has no Chrome; `examples/viz_demo/gallery.py` draws them anew.
+`tests/viz/test_docs.py` runs the code of the guide and the home page, and fails if a view, setting, statistic or public function is missing (seen failing on five gaps made on purpose).
+
+## [2026-12-29] decision | Examples on neutral themes
+The demo, the examples, the benchmark, the docstrings and the documentation no longer use growth rates with a spike at zero, amount classes, size classes, or stayers, movers, entries and exits: their themes and bins looked like an internal project of the owner (owner). New: train delays in minutes, bike rides in km, power output by source, temperatures. Rejected: changing the bins of the picture "Ridges over time" only. Not changed: the axis names and golden files of `tests/binstats`, and what 0.0.1 and the git history already published.
+
+## [2026-12-29] finding | Two viewer faults found by writing the documentation
+Boxplot: the boxes of several groups lay at the same place, so one was visible (`figures.boxes` gave no `x`). Grid: edges given as whole numbers failed on selection with Polars 2 (`is_in`); `Grid` now holds floats. Both have a regression test, seen failing before the fix.
+
+## [2026-12-29] finding | Two more viewer faults, hidden by percent data
+Ridges over time: failed when the drawn range ended at the edge of an open outer bin, which is the default range (`compute._points` now keeps half a step away). Share charts: bins were named in percent on every axis (`compute.shares_table` now reads the page's format). Both have a regression test, seen failing before the fix.

@@ -1,9 +1,9 @@
 """Time the histogram operations on a synthetic histogram, per engine.
 
 Run ``uv run python benchmarks/operations.py [months]``. The histogram has a fine
-growth axis (0.025-pp bins within +-15%, 1-pp bins out to +-100%, open tails), an
-amount axis of seven groups and a size category; the statistics run on its
-projections ``date x yoy`` (small) and ``date x amount x yoy`` (large).
+axis of train delays (0.1-minute bins from 30 early to 120 late, open tails), an axis
+of five trip distances and a region; the statistics run on its projections
+``date x delay`` (small) and ``date x trip x delay`` (large).
 """
 
 import sys
@@ -20,48 +20,36 @@ import binstats
 
 warnings.filterwarnings("ignore")
 YEAR = pd.DateOffset(months=12)
-#: 0.025 pp within +-15%, 1 pp to +-100%, open tails.
-YOY_BINS = np.unique(
-    np.round(
-        np.r_[
-            -np.inf,
-            np.arange(-1.0, -0.15, 0.01),
-            np.linspace(-0.15, 0.15, 1201),
-            np.arange(0.16, 1.001, 0.01),
-            np.inf,
-        ],
-        5,
-    )
-)
-AMOUNT_GROUPS = [0.0, 3000.0, 6000.0, 9000.0, 12000.0, 15000.0, 18000.0, np.inf]
-YOY_BANDS = [-np.inf, -0.05, -0.02, -0.0025, 0.0025, 0.01, 0.02, 0.03, 0.05, np.inf]
-YOY_RIDGE_GRID = np.round(np.arange(-0.1, 0.15, 0.001), 4)
+#: 0.1 minutes from 30 early to 120 late, open tails.
+DELAY_BINS = np.r_[-np.inf, np.round(np.linspace(-30, 120, 1501), 1), np.inf]
+TRIP_CLASSES = [0.0, 25.0, 80.0, 200.0, 450.0, np.inf]
+DELAY_BANDS = [-np.inf, -4.0, 0.0, 4.0, 10.0, 20.0, 30.0, np.inf]
+RIDGE_GRID = np.round(np.arange(-10, 50, 0.25), 2)
 
 
 def synthetic(months: int = 72, seed: int = 0) -> pd.DataFrame:
-    """Return a histogram of normal growth by date, amount group and size, a spike at zero."""
+    """Return a histogram of right-skewed (Gumbel) delays by date, trip distance and region."""
     rng = np.random.default_rng(seed)
-    lo, hi = YOY_BINS[:-1], YOY_BINS[1:]
-    mid = np.clip((lo + hi) / 2, -1.0, 1.0)
+    lo, hi = DELAY_BINS[:-1], DELAY_BINS[1:]
+    mid = np.clip((lo + hi) / 2, -31.0, 125.0)
     frames = []
     for date in pd.date_range("2019-01-01", periods=months, freq="MS"):
-        for g in range(len(AMOUNT_GROUPS) - 1):
-            for size, n in (("Small", 20_000), ("Medium", 30_000), ("Large", 50_000)):
-                density = np.exp(-0.5 * ((mid - 0.015 - 0.001 * g) / 0.03) ** 2)
-                expected = n * (0.8 * density / density.sum() + 0.2 * (lo == -0.0025))
-                counts = rng.poisson(expected)
+        for t in range(len(TRIP_CLASSES) - 1):
+            for region, n in (("North", 20_000), ("South", 30_000), ("West", 50_000)):
+                below = np.exp(-np.exp(-(DELAY_BINS - 3 - t) / 6))
+                counts = rng.poisson(n * np.diff(below))
                 keep = counts > 0
                 frames.append(
                     pd.DataFrame(
                         {
                             "date": date,
-                            "company_size": size,
-                            "amount_lo": AMOUNT_GROUPS[g],
-                            "amount_hi": AMOUNT_GROUPS[g + 1],
-                            "yoy_lo": lo[keep],
-                            "yoy_hi": hi[keep],
+                            "region": region,
+                            "trip_lo": TRIP_CLASSES[t],
+                            "trip_hi": TRIP_CLASSES[t + 1],
+                            "delay_lo": lo[keep],
+                            "delay_hi": hi[keep],
                             "count": counts[keep],
-                            "sum_yoy": counts[keep] * mid[keep],
+                            "sum_delay": counts[keep] * mid[keep],
                         }
                     )
                 )
@@ -84,9 +72,9 @@ def main() -> None:
     """Time each operation per engine."""
     full = synthetic(int(sys.argv[1]) if len(sys.argv) > 1 else 72)
     print(f"{len(full):,} filled cells", flush=True)
-    small = binstats.project(full, "date", "yoy")
-    large = binstats.project(full, "date", "amount", "yoy")
-    size = binstats.project(full, "date", "company_size", "yoy")
+    small = binstats.project(full, "date", "delay")
+    large = binstats.project(full, "date", "trip", "delay")
+    regions = binstats.project(full, "date", "region", "delay")
     engines = {
         "pandas": lambda d: d,
         "polars": pl.from_pandas,
@@ -95,61 +83,61 @@ def main() -> None:
     for engine, native in engines.items():
         f, s, lg = native(full), native(small), native(large)
         timed(
-            "project full -> date x yoy",
+            "project full -> date x delay",
             engine,
-            lambda f=f: binstats.project(f, "date", "yoy"),
+            lambda f=f: binstats.project(f, "date", "delay"),
         )
         timed(
-            "project full -> date x amount x yoy",
+            "project full -> date x trip x delay",
             engine,
-            lambda f=f: binstats.project(f, "date", "amount", "yoy"),
+            lambda f=f: binstats.project(f, "date", "trip", "delay"),
         )
         timed(
-            "rebin amount (large)",
+            "rebin trip (large)",
             engine,
-            lambda lg=lg: binstats.rebin(lg, "amount", AMOUNT_GROUPS),
+            lambda lg=lg: binstats.rebin(lg, "trip", TRIP_CLASSES),
         )
         timed(
             "quantile median by date (small)",
             engine,
-            lambda s=s: binstats.quantile(s, "yoy", by="date"),
+            lambda s=s: binstats.quantile(s, "delay", by="date"),
         )
         timed(
             "quantile 13 levels by date (small)",
             engine,
             lambda s=s: binstats.quantile(
-                s, "yoy", list(np.linspace(0.1, 0.9, 13)), by="date"
+                s, "delay", list(np.linspace(0.1, 0.9, 13)), by="date"
             ),
         )
         timed(
-            "quantile median by date, amount (large)",
+            "quantile median by date, trip (large)",
             engine,
-            lambda lg=lg: binstats.quantile(lg, "yoy", by=["date", "amount"]),
+            lambda lg=lg: binstats.quantile(lg, "delay", by=["date", "trip"]),
         )
         timed(
             "total by date (small)",
             engine,
-            lambda s=s: binstats.total(s, "yoy", by="date"),
+            lambda s=s: binstats.total(s, "delay", by="date"),
         )
         timed(
-            "mass YOY_BANDS by date (small)",
+            "mass DELAY_BANDS by date (small)",
             engine,
-            lambda s=s: binstats.mass(s, "yoy", YOY_BANDS, by="date"),
+            lambda s=s: binstats.mass(s, "delay", DELAY_BANDS, by="date"),
         )
         timed(
             "density ridge grid by date (small)",
             engine,
-            lambda s=s: binstats.density(s, "yoy", YOY_RIDGE_GRID, by="date"),
+            lambda s=s: binstats.density(s, "delay", RIDGE_GRID, by="date"),
         )
         timed(
             "boxplot by date (small)",
             engine,
-            lambda s=s: binstats.boxplot(s, "yoy", by="date"),
+            lambda s=s: binstats.boxplot(s, "delay", by="date"),
         )
         timed(
-            "boxplot by date, amount (large)",
+            "boxplot by date, trip (large)",
             engine,
-            lambda lg=lg: binstats.boxplot(lg, "yoy", by=["date", "amount"]),
+            lambda lg=lg: binstats.boxplot(lg, "delay", by=["date", "trip"]),
         )
         timed(
             "normalize by date (small)",
@@ -157,27 +145,27 @@ def main() -> None:
             lambda s=s: binstats.normalize(s, by="date"),
         )
     for engine in ("pandas", "polars"):
-        sz = engines[engine](size)
+        sz = engines[engine](regions)
         timed(
-            "decompose_mean yoy by size",
+            "decompose_mean delay by region",
             engine,
             lambda engine=engine: binstats.decompose_mean(
                 engines[engine](
                     full[
-                        ["date", "company_size", "yoy_lo", "yoy_hi", "count", "sum_yoy"]
-                    ].pipe(lambda d: binstats.project(d, "date", "company_size", "yoy"))
+                        ["date", "region", "delay_lo", "delay_hi", "count", "sum_delay"]
+                    ].pipe(lambda d: binstats.project(d, "date", "region", "delay"))
                 ),
-                "yoy",
+                "delay",
                 along="date",
                 ref=YEAR,
-                group="company_size",
+                group="region",
             ),
         )
         timed(
-            "decompose_quantile median by size",
+            "decompose_quantile median by region",
             engine,
             lambda sz=sz: binstats.decompose_quantile(
-                sz, "yoy", along="date", ref=YEAR, group="company_size"
+                sz, "delay", along="date", ref=YEAR, group="region"
             ),
         )
 

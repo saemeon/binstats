@@ -1,0 +1,3 @@
+# binstats.charts
+
+::: binstats.charts

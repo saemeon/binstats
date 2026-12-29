@@ -6,7 +6,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Documentation: a home page, a guide to the viewer with every setting, a picture of every view, a reference of the functions.
+
 ### Fixed
+
+- The viewer's boxplot draws the boxes of several groups side by side; they lay on top of each other.
+- A viewer `Grid` with whole-number edges works; a selection on it failed with a Polars error.
+- The viewer's "Ridges over time" works when the drawn range ends at an open outer bin, as it does by default; it failed. The density of a period no longer rises at that end.
+- The viewer's share charts name their bins in the axis's own unit; they printed percent on every axis (4 minutes as "400%").
+
+### Changed
+
+- The demo, the examples and the documentation use train delays, bike rides, power output and temperatures.
 
 - The extra `viz` installs `pyarrow`: without it, `binstats.viz` failed on a pandas histogram with text columns under pandas 3.
 

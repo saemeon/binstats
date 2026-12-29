@@ -303,7 +303,7 @@ def group_bars(state: ViewState) -> go.Figure:
 
 
 def by_percentile(state: ViewState) -> go.Figure:
-    """Draw the statistic by percentile of the level (e.g. the amount), in the period."""
+    """Draw the statistic by percentile of the level (e.g. the distance), in the period."""
     # the view is offered for a page with a level
     page, level = state.page, cast("str", _content(state).level)
     # the level on its own grid, as stored: no facet on it, its grouping dropped

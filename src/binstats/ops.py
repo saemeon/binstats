@@ -101,7 +101,7 @@ def min_weight_edges(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis whose bins are merged, e.g. ``"growth"``.
+        Axis whose bins are merged, e.g. ``"delay"``.
     min_weight : float
         Smallest weight a merged bin may hold, in every group.
     by : str or sequence of str, optional
@@ -159,7 +159,7 @@ def rebin(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Interval or time axis to merge, e.g. ``"growth"`` or ``"date"``.
+        Interval or time axis to merge, e.g. ``"delay"`` or ``"date"``.
     edges : sequence of float, optional
         New edges of an interval axis. Each old bin must lie within one new bin;
         otherwise a ``ValueError`` is raised. An edge that is not an edge of `h`
@@ -176,7 +176,7 @@ def rebin(
 
     Examples
     --------
-    >>> binstats.rebin(h, "growth", [-np.inf, -0.1, 0.0, 0.1, np.inf])
+    >>> binstats.rebin(h, "delay", [-np.inf, 0, 5, 30, np.inf])
     >>> binstats.rebin(h, "date", freq="Q")
     """
     if (edges is None) == (freq is None):
@@ -313,7 +313,7 @@ def normalize(
     --------
     >>> binstats.normalize(h, by="date")
     >>> binstats.normalize(
-    ...     h, by=["date", "group"], weight="sum_amount", name="share_amount"
+    ...     h, by=["date", "group"], weight="sum_distance", name="share_distance"
     ... )
     >>> binstats.normalize(h, by="date", ref=pd.DateOffset(years=1), along="date")
     """
@@ -401,7 +401,7 @@ def reweight(
         Histogram: a pandas, Polars or PySpark frame.
     group : str or sequence of str
         Axis or axes whose composition is set, e.g. ``"group"`` or
-        ``["wage", "size"]``.
+        ``["age", "region"]``.
     ref : object
         Reference shares. Inside the data: a level of `along`, a function of the
         level, a ``pd.DateOffset`` subtracted from the level, or ``"pooled"`` (the
@@ -457,9 +457,9 @@ def reweight(
     --------
     >>> binstats.reweight(h, group="group", ref="pooled", along="date")
     >>> binstats.reweight(h, group="group", ref=pd.DateOffset(years=1), along="date")
-    >>> binstats.reweight(h, group="size", ref={"Small": 0.3, "Large": 0.7})
+    >>> binstats.reweight(h, group="region", ref={"north": 0.3, "south": 0.7})
     >>> binstats.reweight(
-    ...     h, group=["wage", "size"], ref={"wage": wages, "size": sizes}, along="date"
+    ...     h, group=["age", "region"], ref={"age": ages, "region": regions}, along="date"
     ... )
     """
     if observed not in ("level", "pooled"):
@@ -868,7 +868,7 @@ def filter(h: IntoFrameT, /, *, strict: bool = True, **constraints: Any) -> Into
     Examples
     --------
     >>> binstats.filter(h, date=slice("2020-01-01", None))
-    >>> binstats.filter(h, growth=slice(-0.1, 0.1), group=["a", "b"])
+    >>> binstats.filter(h, delay=slice(0, 10), group=["a", "b"])
     """
     # @native passes h as a Narwhals frame and converts the result back
     frame = cast("Frame", h)
@@ -1008,7 +1008,7 @@ def with_labels(h: IntoFrameT, axis: str) -> IntoFrameT:
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Interval axis to label, e.g. ``"growth"``.
+        Interval axis to label, e.g. ``"delay"``.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.

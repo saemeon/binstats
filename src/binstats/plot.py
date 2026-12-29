@@ -88,14 +88,14 @@ def _cells(
     h : DataFrame
         Histogram.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     x : str
         Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
-        category (e.g. ``"company_size"``) or an interval axis (e.g. ``"amount"``),
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
     group : str, optional
-        Axis or column whose values form groups, e.g. ``"company_size"``. If None,
+        Axis or column whose values form groups, e.g. ``"region"``. If None,
         one group, ``"all"``.
     freq : {'Y', 'Q', 'M'}, optional
         Period of a time axis `x`: each time is replaced by the start of its year,
@@ -222,14 +222,14 @@ def prep_fan_plot(
     h : DataFrame
         Histogram.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     quantiles : sequence of float or str
         Quantile levels, in (0, 1), or the name of a set in :data:`QUANTILE_SETS`.
         Levels below 0.5 pair with those above, from the outside in; the median,
         0.5, is always computed.
     x : str
         Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
-        category (e.g. ``"company_size"``) or an interval axis (e.g. ``"amount"``),
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
     freq : {'Y', 'Q', 'M'}, optional
@@ -250,7 +250,7 @@ def prep_fan_plot(
 
     Examples
     --------
-    >>> table = binstats.prep_fan_plot(h, "growth", quantiles="deciles")
+    >>> table = binstats.prep_fan_plot(h, "delay", quantiles="deciles")
     >>> fig = binstats.charts.plot_fan(table)
     """
     if isinstance(quantiles, str):
@@ -352,17 +352,17 @@ def prep_ridge_plot(
     h : DataFrame
         Histogram.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     grid : array_like
         Points along `axis` at which the density is evaluated, strictly increasing;
         they must stay out of open outer bins.
     x : str
         Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
-        category (e.g. ``"company_size"``) or an interval axis (e.g. ``"amount"``),
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
     group : str, optional
-        Axis or column whose values form groups, e.g. ``"company_size"``. If None,
+        Axis or column whose values form groups, e.g. ``"region"``. If None,
         one group, ``"all"``.
     freq : {'Y', 'Q', 'M'}, optional
         Period of a time axis `x`: each time is replaced by the start of its year,
@@ -407,8 +407,8 @@ def prep_ridge_plot(
 
     Examples
     --------
-    >>> grid = np.linspace(-0.1, 0.1, 81)
-    >>> table = binstats.prep_ridge_plot(h, "growth", grid, freq="Y")
+    >>> grid = np.linspace(-10, 50, 121)
+    >>> table = binstats.prep_ridge_plot(h, "delay", grid, freq="Y")
     >>> fig = binstats.charts.plot_ridge(table)
     """
     d = _cells(h, axis, x=x, group=group, freq=freq, weight=weight)
@@ -504,17 +504,17 @@ def prep_shares_plot(
     h : DataFrame
         Histogram.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     edges : sequence of float
         Bin edges along `axis`, strictly increasing; ``-inf`` and ``inf`` make open
         outer bins.
     x : str
         Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
-        category (e.g. ``"company_size"``) or an interval axis (e.g. ``"amount"``),
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
     group : str, optional
-        Axis or column whose values form groups, e.g. ``"company_size"``. If None,
+        Axis or column whose values form groups, e.g. ``"region"``. If None,
         one group, ``"all"``.
     freq : {'Y', 'Q', 'M'}, optional
         Period of a time axis `x`: each time is replaced by the start of its year,
@@ -561,9 +561,9 @@ def prep_shares_plot(
 
     Examples
     --------
-    >>> edges = [-np.inf, -0.0025, 0.0025, np.inf]  # fall, unchanged, rise
-    >>> table = binstats.prep_shares_plot(h, "growth", edges, pivot=0.0)
-    >>> fig = binstats.charts.plot_shares(table, kind="bar")
+    >>> edges = [-np.inf, 0, 6, np.inf]  # early, on time, late
+    >>> table = binstats.prep_shares_plot(h, "delay", edges, pivot=0.0, percent=False)
+    >>> fig = binstats.charts.plot_shares(table, kind="bar", percent=False)
     """
     d = _cells(h, axis, x=x, group=group, freq=freq, weight=weight)
     s = _shares(
@@ -622,12 +622,12 @@ def prep_heatmap_plot(
     h : DataFrame
         Histogram.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     edges : sequence of float
         Bin edges along `axis`, finite and strictly increasing.
     x : str
         Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
-        category (e.g. ``"company_size"``) or an interval axis (e.g. ``"amount"``),
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
     freq : {'Y', 'Q', 'M'}, optional
@@ -662,7 +662,7 @@ def prep_heatmap_plot(
 
     Examples
     --------
-    >>> table = binstats.prep_heatmap_plot(h, "growth", np.linspace(-0.1, 0.1, 41))
+    >>> table = binstats.prep_heatmap_plot(h, "delay", np.linspace(-10, 50, 31))
     >>> fig = binstats.charts.plot_heatmap(table, levels=5)
     """
     e = np.asarray(edges, dtype=float)

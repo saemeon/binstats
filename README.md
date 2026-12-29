@@ -54,19 +54,19 @@ rng = np.random.default_rng(0)
 panel = pd.DataFrame(
     {
         "date": rng.choice(pd.date_range("2024-01-01", periods=12, freq="MS"), 50_000),
-        "group": rng.choice(["a", "b"], 50_000),
+        "line": rng.choice(["red", "blue"], 50_000),
     }
 )
-panel["growth"] = rng.normal(0.015, 0.02, len(panel))
-edges = [-np.inf, *np.round(np.arange(-0.05, 0.1001, 0.0025), 4), np.inf]
+panel["delay"] = rng.gumbel(3, 5, len(panel))
+edges = [-np.inf, *range(-10, 51, 2), np.inf]  # minutes
 
 h = binstats.histogram(
-    panel, {"date": None, "group": None, "growth": edges}, ["count", "sum_growth"]
+    panel, {"date": None, "line": None, "delay": edges}, ["count", "sum_delay"]
 )
-binstats.quantile(h, "growth", 0.5, by=["date", "group"])  # medians per month and group
-binstats.average(h, "growth", by="group")  # exact means from the sums
+binstats.quantile(h, "delay", 0.5, by=["date", "line"])  # medians per month and line
+binstats.average(h, "delay", by="line")  # exact means from the sums
 binstats.decompose_quantile(
-    h, "growth", along="date", ref=pd.Timestamp("2024-01-01"), group="group"
+    h, "delay", along="date", ref=pd.Timestamp("2024-01-01"), group="line"
 )
 ```
 
@@ -78,22 +78,23 @@ More in `examples/binstats/` (mkdocs-gallery format; run by `tests/binstats/test
 from binstats.viz import Distribution, Facet, Page, build, statistics
 
 page = Page(
-    name="growth",
+    name="delays",
     path="/",
-    title="Growth",
+    title="Delays",
     load=lambda: h,
-    unit="units",
-    facets={"group": Facet("Group", labels={"a": "A", "b": "B"})},
+    unit="trains",
+    facets={"line": Facet("Line", labels={"red": "Red", "blue": "Blue"})},
     content=Distribution(
-        axis="growth",
-        axis_label="growth",
+        axis="delay",
+        axis_label="delay in minutes",
+        format=".1f",
         bins=tuple(edges),
-        bin_width="0.25 pp",
-        display_range=(-0.05, 0.10),
-        statistics={"mean": statistics.average("growth")},
+        bin_width="2 minutes",
+        display_range=(-10, 50),
+        statistics={"mean": statistics.average("delay")},
     ),
 )
-build([page], title="Growth").run(debug=True)
+build([page], title="Train delays").run(debug=True)
 ```
 
 A demo with four synthetic pages (a map, flows, contributions, a cross-section):
@@ -105,7 +106,10 @@ uv run python examples/viz_demo/cockpit.py        # two pages in a dash-cockpit 
 
 Importing `binstats` or `binstats.viz` does not import Dash; `binstats.viz.build` does.
 The distribution views of `binstats.viz` (fan, shares, heatmap, ridges) compute their
-tables with `binstats.prep_*_plot`, so they need the `plot` extra.
+tables with `binstats.prep_*_plot`, which draw nothing themselves.
+
+The documentation is in `docs/`: [build a viewer](docs/viewer.md) explains every setting,
+[all views](docs/views.md) shows a picture of each view.
 
 ## License
 

@@ -26,6 +26,7 @@ import binstats
 from binstats.viz import (
     compute,
     data,
+    figures,
     keys,
     spec,
     state,
@@ -141,12 +142,8 @@ def test_check_finds_what_the_histogram_lacks():
 
 
 def test_decode_ignores_values_of_another_grid():
-    fine = spec.Grid(
-        (0.0, 2750.0, 5500.0, np.inf), {0.0: "low", 2750.0: "mid", 5500.0: "high"}
-    )
-    coarse = spec.Grid(
-        (0.0, 3000.0, np.inf), {0.0: "below 3000", 3000.0: "3000 and more"}
-    )
+    fine = spec.Grid((0.0, 11.0, 22.0, np.inf), {0.0: "low", 11.0: "mid", 22.0: "high"})
+    coarse = spec.Grid((0.0, 15.0, np.inf), {0.0: "below 15", 15.0: "15 and more"})
     page = dataclasses.replace(
         SPEC,
         facets={
@@ -156,10 +153,10 @@ def test_decode_ignores_values_of_another_grid():
     )
     grids = {"level": "fine"}
     checked = [
-        state.encode(2750.0),
-        state.encode(3000.0),
-    ]  # 3000 is an edge of the coarse grid only
-    assert state.decode(page, "level", grids, checked) == [2750.0]
+        state.encode(11.0),
+        state.encode(15.0),
+    ]  # 15 is an edge of the coarse grid only
+    assert state.decode(page, "level", grids, checked) == [11.0]
 
 
 # ---------------------------------------------------------------------------
@@ -219,9 +216,9 @@ def test_the_slider_quantile_and_the_standard_statistics():
 
 
 def test_several_statistics_with_their_parameters_and_marks():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, _, chosen = _selected(page)
-    params = {"huber": {"c": 0.5}, "between": {"range": (2000.0, 8000.0)}}
+    params = {"huber": {"c": 0.5}, "between": {"range": (1.0, 8.0)}}
     table, _ = compute.series(
         h,
         page,
@@ -232,7 +229,7 @@ def test_several_statistics_with_their_parameters_and_marks():
     assert set(table["series"].unique()) == {
         "Median",
         "Huber centre (c = 0.5)",
-        "Mean within [2e+03, 8e+03)",
+        "Mean within [1, 8)",
         "Gini coefficient",
     }
     assert (
@@ -249,12 +246,10 @@ def test_several_statistics_with_their_parameters_and_marks():
     )
     # the truncated mean is the mean of the bins in its range
     latest = data.in_period(h, page, data.periods(h, page)[0])
-    inside = latest.filter(
-        (pl.col("amount_lo") >= 2000) & (pl.col("amount_hi") <= 8000)
-    )
+    inside = latest.filter((pl.col("distance_lo") >= 1) & (pl.col("distance_hi") <= 8))
     between = compute.statistic(latest, page, "between", [], chosen, params["between"])
     assert between["value"][0] == pytest.approx(
-        binstats.mean(inside, "amount", tail="edge")["mean"][0]
+        binstats.mean(inside, "distance", tail="edge")["mean"][0]
     )
     marks = compute.marks(
         h,
@@ -381,7 +376,7 @@ def test_the_synthetic_regions_have_one_square_each():
 
 
 def test_regional_tables_on_the_synthetic_regions():
-    page = pages.GROWTH
+    page = pages.DELAYS
     h, grids, chosen = _selected(page)
     latest = compute.regional(h, page, Card(stats=("median",)), "2025-12-01", chosen)
     assert latest.height == len(synthetic.TILES) and latest["value"].null_count() == 0
@@ -409,17 +404,17 @@ def test_a_click_selects_toggles_and_resets_regions():
 
 
 def test_two_or_more_selected_regions_are_compared_with_all():
-    page = pages.GROWTH
+    page = pages.DELAYS
     _, grids, chosen = _defaults(page)
-    assert compute.compare_regions(page, ["size"], chosen, grids) == (["size"], False)
+    assert compute.compare_regions(page, ["trip"], chosen, grids) == (["trip"], False)
     chosen["region"] = ["A"]
     assert compute.compare_regions(page, [], chosen, grids) == (
         ["region"],
         True,
     )  # its own line and the reference
     chosen["region"] = ["A", "B"]
-    assert compute.compare_regions(page, ["size"], chosen, grids) == (
-        ["region", "size"],
+    assert compute.compare_regions(page, ["trip"], chosen, grids) == (
+        ["region", "trip"],
         True,
     )
 
@@ -434,7 +429,7 @@ def _totals(table: pl.DataFrame) -> list[float]:
 
 
 def test_contributions_by_region_add_up_to_the_total():
-    page = pages.STOCK
+    page = pages.POWER
     h, _, _ = _selected(page)
     parts, _ = compute.contributions(h, page, [], {})
     by_region, _ = compute.contributions(h, page, ["region"], {})
@@ -444,12 +439,12 @@ def test_contributions_by_region_add_up_to_the_total():
 
 
 def test_the_mean_per_unit_decomposes_into_its_growth():
-    page = pages.STOCK
+    page = pages.POWER
     h, _, _ = _selected(page)
     table = compute.mean_parts(h, page, "region")
     mean = h.group_by("date").agg(
-        growth=(pl.col("sum_total_t").sum() / pl.col("sum_n_t").sum())
-        / (pl.col("sum_total_b").sum() / pl.col("sum_n_b").sum())
+        growth=(pl.col("sum_output_t").sum() / pl.col("sum_n_t").sum())
+        / (pl.col("sum_output_b").sum() / pl.col("sum_n_b").sum())
         - 1
     )
     assert _totals(table) == pytest.approx(
@@ -458,7 +453,7 @@ def test_the_mean_per_unit_decomposes_into_its_growth():
 
 
 def test_parts_within_groups_are_limited_to_the_largest():
-    page = pages.STOCK
+    page = pages.POWER
     h, _, _ = _selected(page)
     table, _ = compute.contributions_within(h, page, ["region"], {}, max_panels=4)
     assert table["panel"].n_unique() == 4
@@ -467,9 +462,9 @@ def test_parts_within_groups_are_limited_to_the_largest():
 @pytest.mark.parametrize("shapley", [False, True], ids=["oaxaca", "shapley"])
 @pytest.mark.parametrize("stat", ["median", "mean"])
 def test_a_decomposition_adds_up_to_the_change(stat, shapley):
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, _, chosen = _selected(page)
-    parts = compute.decomposition(h, page, stat, "group", chosen, shapley=shapley)
+    parts = compute.decomposition(h, page, stat, "bike", chosen, shapley=shapley)
     series, _ = compute.time_series(h, page, stat, [], chosen, {})
     levels = dict(zip(series["date"].to_list(), series["value"].to_list(), strict=True))
     for date, total in zip(
@@ -483,15 +478,15 @@ def test_a_decomposition_adds_up_to_the_change(stat, shapley):
 
 
 def test_fixed_composition_matches_the_actual_series_in_the_first_period():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, _, chosen = _selected(page)
-    table = compute.fixed_composition(h, page, "median", "group", chosen)
+    table = compute.fixed_composition(h, page, "median", "bike", chosen)
     first = table.filter(pl.col("date") == pl.col("date").min())
     assert first["value"][0] == pytest.approx(first["value"][1])
 
 
 def test_a_cross_section_page_has_no_time_but_its_views():
-    page = pages.AMOUNTS_CROSS_SECTION
+    page = pages.RIDES_CROSS_SECTION
     h = data.load(page)
     assert data.periods(h, page) == []
     have = views.facts(page, h)
@@ -555,27 +550,27 @@ def test_pages_offer_the_views_their_descriptions_and_histograms_support():
     def offers(page: Page, slot: str) -> dict:
         return views.offered(views.VIEWS[slot], views.facts(page, data.load(page)))
 
-    assert "by_percentile" in offers(pages.GROWTH, "chart")
+    assert "by_percentile" in offers(pages.DELAYS, "chart")
     assert "lorenz" not in offers(
-        pages.GROWTH, "distribution"
+        pages.DELAYS, "distribution"
     )  # growth can be negative
-    assert {"variance", "inequality"} <= set(offers(pages.AMOUNTS, "chart"))
-    assert "variance" not in offers(pages.GROWTH, "chart")  # no stored squares
-    assert "shift" in offers(pages.STOCK, "chart")
-    assert offers(pages.STOCK, "distribution") == {}
-    assert set(offers(pages.GROWTH, "flows")) == {"matrix", "sankey"}
-    assert "arrows" in offers(pages.GROWTH, "map") and "arrows" not in offers(
-        pages.AMOUNTS, "map"
+    assert {"variance", "inequality"} <= set(offers(pages.RIDES, "chart"))
+    assert "variance" not in offers(pages.DELAYS, "chart")  # no stored squares
+    assert "shift" in offers(pages.POWER, "chart")
+    assert offers(pages.POWER, "distribution") == {}
+    assert set(offers(pages.DELAYS, "flows")) == {"matrix", "sankey"}
+    assert "arrows" in offers(pages.DELAYS, "map") and "arrows" not in offers(
+        pages.RIDES, "map"
     )
 
 
 def test_selection_after_loading_links_chips_and_clear():
-    page = pages.GROWTH
+    page = pages.DELAYS
     keys = [state.slot_key(a, g) for a, g in state.slots(page)]
     everything = state.everything(page)
     loaded = state.selection_after(page, None, False, [None] * len(keys))
     assert loaded == [everything[k] for k in keys]
-    size = state.slot_key("size", "size classes")
+    size = state.slot_key("trip", "trip classes")
     none = state.selection_after(page, {"role": "none", "key": size}, True, loaded)
     assert none[keys.index(size)] == [] and none[0] == loaded[0]
     drawn = state.selection_after(
@@ -601,7 +596,7 @@ def test_selection_after_loading_links_chips_and_clear():
 def test_an_empty_selection_or_a_failing_view_draws_a_note():
     from binstats.viz import callbacks
 
-    empty = _view(pages.GROWTH, chosen={**_defaults(pages.GROWTH)[2], "region": []})
+    empty = _view(pages.DELAYS, chosen={**_defaults(pages.DELAYS)[2], "region": []})
     figure = callbacks.draw(views.VIEWS["chart"]["lines"], empty)
     assert not figure.data and figure.layout.annotations
 
@@ -609,7 +604,7 @@ def test_an_empty_selection_or_a_failing_view_draws_a_note():
         raise ValueError("no")
 
     figure = callbacks.draw(
-        views.View("Broken", frozenset(), broken), _view(pages.GROWTH)
+        views.View("Broken", frozenset(), broken), _view(pages.DELAYS)
     )
     assert "Broken" in figure.layout.annotations[0].text
 
@@ -629,7 +624,7 @@ def _setting(page: Page, cards: int = 4):
 def test_controls_are_coerced_shown_and_routed():
     from binstats.viz import callbacks, controls
 
-    setting = _setting(pages.GROWTH)
+    setting = _setting(pages.DELAYS)
     found = controls.collect(setting, controls.GROUPS)
     found_keys = [c.key for c in found]
     slider, stat = keys.param(0, "quantile", "q"), keys.card(0, "stat")
@@ -714,7 +709,7 @@ def test_controls_are_coerced_shown_and_routed():
     ) and callbacks.concerns("distribution", ["distribution.ridges.smooth"])
     assert (
         keys.changes_histogram(keys.preset("scenario"))
-        and keys.changes_histogram(keys.grid("size"))
+        and keys.changes_histogram(keys.grid("trip"))
         and not keys.changes_histogram("by")
     )
     # a dropped group: the state takes the page's defaults
@@ -723,9 +718,9 @@ def test_controls_are_coerced_shown_and_routed():
         {k: v for k, v in controls.GROUPS.items() if k not in ("bins", "cards")},
     )
     assert not {"k", "zone", stat, slider} & {c.key for c in without}
-    prepare = data.preparer(pages.GROWTH, data.load(pages.GROWTH))
+    prepare = data.preparer(pages.DELAYS, data.load(pages.DELAYS))
     view_state = state.view_state(
-        pages.GROWTH, prepare, {}, [None] * len(state.slots(pages.GROWTH))
+        pages.DELAYS, prepare, {}, [None] * len(state.slots(pages.DELAYS))
     )
     assert view_state.stat == "median" and view_state.merge == compute.NO_MERGE
 
@@ -733,7 +728,7 @@ def test_controls_are_coerced_shown_and_routed():
 def test_cards_compose_and_inherit_the_page_settings():
     from binstats.viz import controls
 
-    page = pages.GROWTH
+    page = pages.DELAYS
     offered = steps.offered(page)
     start = controls.defaults(controls.collect(_setting(page), controls.GROUPS))
     raw = {
@@ -771,7 +766,7 @@ def test_cards_compose_and_inherit_the_page_settings():
     assert selfish[keys.card(1, "against")] == ""
     # values to cards: card 1 on with its own grouping; the page's grouping and seasonal adjustment cascade into card 0
     values = {keys.card(0, "stat"): ("median", "mean"), keys.card(1, "on"): True, keys.card(1, "stat"): ("huber",),
-              keys.card(1, "own:by"): True, keys.card(1, "by"): ("size",), keys.param(1, "huber", "c"): 0.5,
+              keys.card(1, "own:by"): True, keys.card(1, "by"): ("trip",), keys.param(1, "huber", "c"): 0.5,
               keys.card(1, "post"): ("rolling",), keys.step(1, "rolling", "window"): 6}  # fmt: skip
     cards = state.cards_of(page, values, offered, 4)
     assert (
@@ -783,17 +778,17 @@ def test_cards_compose_and_inherit_the_page_settings():
         state.cascade(page, card, {"by": ("region",), "sa": True}, offered)
         for card in cards
     ]
-    assert resolved[0].by == ("region",) and resolved[1].by == ("size",)
+    assert resolved[0].by == ("region",) and resolved[1].by == ("trip",)
     assert resolved[0].post == ("sa",) and resolved[1].post == ("sa", "rolling")
 
 
 def test_steps_before_and_after_a_statistic():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
     offered = steps.offered(page)
     order = list(offered)
     assert (
-        order.index("only:group")
+        order.index("only:bike")
         < order.index("region")
         < order.index("reweight")
         < order.index("rolling")
@@ -833,12 +828,12 @@ def test_steps_before_and_after_a_statistic():
     one = Card(
         stats=("median",),
         by=(),
-        pre=("only:group",),
-        step_params={"only:group": {"values": (next(iter(synthetic.GROUPS)),)}},
+        pre=("only:bike",),
+        step_params={"only:bike": {"values": (next(iter(synthetic.BIKES)),)}},
     )
     only, _ = compute.series(h, page, [one], chosen, grids, steps=offered)
     facet, _ = compute.time_series(
-        h.filter(pl.col("group") == next(iter(synthetic.GROUPS))),
+        h.filter(pl.col("bike") == next(iter(synthetic.BIKES))),
         page,
         "median",
         [],
@@ -980,12 +975,12 @@ def test_post_steps_follow_the_calendar_and_compare_once():
 
 
 def test_card_views_apply_post_steps_and_survive_an_empty_card():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
     offered = steps.offered(page)
     period = str(h["date"].max())
     # bars by group: the change, not the level
-    card = _compared("change", by=("group",))
+    card = _compared("change", by=("bike",))
     bars = compute.cards_by_group(h, page, [card], period, chosen, grids, steps=offered)
     over_time, _ = compute.series(h, page, [card], chosen, grids, steps=offered)
     expected = (
@@ -1001,8 +996,8 @@ def test_card_views_apply_post_steps_and_survive_an_empty_card():
     empty = Card(
         stats=("core",),
         by=(),
-        pre=("only:group",),
-        step_params={"only:group": {"values": ()}},
+        pre=("only:bike",),
+        step_params={"only:bike": {"values": ()}},
     )
     table, _ = compute.series(
         h, page, [Card(stats=("median",), by=()), empty], chosen, grids, steps=offered
@@ -1013,12 +1008,12 @@ def test_card_views_apply_post_steps_and_survive_an_empty_card():
 
 
 def test_regions_are_whole_bins_shaded_as_the_step_keeps_them():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, _grids, chosen = _selected(page)
     period = h["date"].max()
     in_period = h.filter(pl.col("date") == period)
-    edges = set(in_period["amount_lo"].to_list()) | set(
-        in_period["amount_hi"].to_list()
+    edges = set(in_period["distance_lo"].to_list()) | set(
+        in_period["distance_hi"].to_list()
     )
     for stat in ("trimmed", "huber", "core", "mad"):
         bounds = compute.region(in_period, page, stat, [], chosen)
@@ -1026,7 +1021,7 @@ def test_regions_are_whole_bins_shaded_as_the_step_keeps_them():
 
 
 def test_slots_share_one_selection_and_one_period_is_taken_first():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     prepare = data.preparer(page, data.load(page))
     every = state.everything(page)
     memo, checked = (
@@ -1046,7 +1041,7 @@ def test_slots_share_one_selection_and_one_period_is_taken_first():
     # a pre-step of one period gives the same histogram taken first; one needing history after
     h, period = one.selection, str(one.selection["date"].max())
     offered = steps.offered(page)
-    for key, params in (("region", {"of": "core"}), ("reweight", {"group": "group"})):
+    for key, params in (("region", {"of": "core"}), ("reweight", {"group": "bike"})):
         card = Card(stats=("median",), by=(), pre=(key,), step_params={key: params})
         early = compute.card_histogram(
             h, page, card, one.chosen, offered, period=period
@@ -1060,7 +1055,7 @@ def test_slots_share_one_selection_and_one_period_is_taken_first():
 def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
     from binstats.viz import comparers
 
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
     offered = steps.offered(page)
     plain = functools.partial(
@@ -1068,7 +1063,7 @@ def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
     )
 
     def values(table: pl.DataFrame) -> dict:
-        keys = [c for c in ("date", "group") if c in table.columns]
+        keys = [c for c in ("date", "bike") if c in table.columns]
         return {
             tuple(row[:-1]): row[-1] for row in table.select(*keys, "value").iter_rows()
         }
@@ -1097,10 +1092,10 @@ def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
         and "minus series 1" in gap.filter(pl.col("card") == 1)["statistic"][0]
     )
     # a group against all groups pooled, the others, one group: the same statistic on binstats.pair's reference
-    by_group, _ = plain([Card(stats=("median",), by=("group",))])
+    by_group, _ = plain([Card(stats=("median",), by=("bike",))])
     pooled, _ = plain([Card(stats=("median",), by=())])
     against = dataclasses.replace(
-        median, compare="difference", against=Reference("pooled", axis="group")
+        median, compare="difference", against=Reference("pooled", axis="bike")
     )
     vs_all, _ = plain(
         [dataclasses.replace(against, by=())]
@@ -1111,12 +1106,12 @@ def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
         for k, v in values(vs_all).items()
         if v is not None
     )
-    group = next(iter(synthetic.GROUPS))
+    group = next(iter(synthetic.BIKES))
     others, _ = plain(
-        [dataclasses.replace(against, against=Reference("others", axis="group"))]
+        [dataclasses.replace(against, against=Reference("others", axis="bike"))]
     )
     rest, _ = compute.time_series(
-        h.filter(pl.col("group") != group), page, "median", [], chosen, grids
+        h.filter(pl.col("bike") != group), page, "median", [], chosen, grids
     )
     expected = {k[0]: v for k, v in values(rest).items()}
     assert all(
@@ -1127,27 +1122,27 @@ def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
     level, _ = plain(
         [
             dataclasses.replace(
-                against, against=Reference("level", axis="group", level=group)
+                against, against=Reference("level", axis="bike", level=group)
             )
         ]
     )
     assert (
-        level.filter(pl.col("group") == group)["value"].is_null().all()
-        and level.filter(pl.col("group") != group)["value"].is_not_null().any()
+        level.filter(pl.col("bike") == group)["value"].is_null().all()
+        and level.filter(pl.col("bike") != group)["value"].is_not_null().any()
     )
     # a group comparison in the bars by group: the period's values of the series
     period = str(h["date"].max())
     bars = compute.cards_by_group(
         h,
         page,
-        [dataclasses.replace(against, by=("group",))],
+        [dataclasses.replace(against, by=("bike",))],
         period,
         chosen,
         grids,
         steps=offered,
     )
     latest = {k[1]: v for k, v in values(vs_all).items() if k[0] == h["date"].max()}
-    assert dict(zip(bars["group"], bars["value"], strict=True)) == pytest.approx(latest)
+    assert dict(zip(bars["bike"], bars["value"], strict=True)) == pytest.approx(latest)
     # the references a card offers, and their keys
     options = comparers.options(page, 3, 0)
     assert {"card:1", "card:2", "pooled", "others", "level", "base", "earlier"} <= set(
@@ -1163,20 +1158,20 @@ def test_comparers_set_a_series_against_another_series_a_group_or_a_period():
 def test_a_card_weighs_its_own_way_and_views_of_one_value_show_the_chosen_card():
     from binstats.viz import controls
 
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
     weighted, _ = compute.series(
-        h, page, [Card(stats=("median",), by=(), weight="sum_amount")], chosen, grids
+        h, page, [Card(stats=("median",), by=(), weight="sum_distance")], chosen, grids
     )
     expected = binstats.quantile(
-        h, "amount", 0.5, by=["date"], weight="sum_amount", tail="edge"
+        h, "distance", 0.5, by=["date"], weight="sum_distance", tail="edge"
     ).sort("date")
     assert weighted.sort("date")["value"].to_list() == pytest.approx(
         expected["quantile"].to_list()
         if "quantile" in expected.columns
         else expected["value"].to_list()
     )
-    assert "weighted by amount" in weighted["statistic"][0]
+    assert "weighted by distance" in weighted["statistic"][0]
     found = {c.key for c in controls.collect(_setting(page), controls.GROUPS)}
     assert {
         keys.card(0, "weight"),
@@ -1265,13 +1260,13 @@ def _year() -> Reference:
 
 
 def test_a_weight_is_claimed_only_where_it_applies_and_decompositions_say_what_they_draw():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
-    by_amount = Card(stats=("median", "mean"), by=(), weight="sum_amount")
+    by_amount = Card(stats=("median", "mean"), by=(), weight="sum_distance")
     table, _ = compute.series(h, page, [by_amount], chosen, grids)
     names = dict(zip(table["statistic"], table["value"], strict=False))
     assert (
-        any("Median, weighted by amount" in n for n in names) and "Mean" in names
+        any("Median, weighted by distance" in n for n in names) and "Mean" in names
     )  # the mean from stored sums takes no weight
     plain, _ = compute.series(h, page, [Card(stats=("mean",), by=())], chosen, grids)
     assert table.filter(pl.col("statistic") == "Mean")[
@@ -1281,29 +1276,29 @@ def test_a_weight_is_claimed_only_where_it_applies_and_decompositions_say_what_t
     card = Card(
         stats=("median",),
         by=(),
-        weight="sum_amount",
+        weight="sum_distance",
         post=("rolling",),
         compare="difference",
         against=_year(),
         number=0,
     )
-    view_state = dataclasses.replace(_view(page), cards=(card,), by=("group",))
+    view_state = dataclasses.replace(_view(page), cards=(card,), by=("bike",))
     figure = views.fixed(view_state)
     weighted, _ = compute.series(
-        h, page, [Card(stats=("median",), by=(), weight="sum_amount")], chosen, grids
+        h, page, [Card(stats=("median",), by=(), weight="sum_distance")], chosen, grids
     )
     assert list(figure.data[0].y)[-1] == pytest.approx(
         weighted.sort("date")["value"][-1]
     )
     assert (
-        "weighted by amount" in figure.layout.title.text
+        "weighted by distance" in figure.layout.title.text
         and "mean" not in figure.layout.title.text.split(":")[0]
         and "minus" not in figure.layout.title.text
     )
 
 
 def test_only_the_range_keeps_what_is_shaded_with_the_cards_own_parameters():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, _grids, chosen = _selected(page)
     offered = steps.offered(page)
     period = h["date"].max()
@@ -1321,23 +1316,23 @@ def test_only_the_range_keeps_what_is_shaded_with_the_cards_own_parameters():
         h.filter(pl.col("date") == period), page, "trimmed", [], chosen, {"trim": 0.3}
     )
     assert (
-        kept["amount_lo"].min() == shaded["lower"][0]
-        and kept["amount_hi"].max() == shaded["upper"][0]
+        kept["distance_lo"].min() == shaded["lower"][0]
+        and kept["distance_hi"].max() == shaded["upper"][0]
     )
 
 
 def test_maps_show_one_value_per_region_or_say_why_not():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     view_state = _view(page)
     along_group = Card(
         stats=("median",),
         by=(),
         compare="difference",
-        against=Reference("pooled", axis="group"),
+        against=Reference("pooled", axis="bike"),
         number=0,
     )
     note = views.colour(dataclasses.replace(view_state, cards=(along_group,)))
-    assert not note.data and "along group" in note.layout.annotations[0].text
+    assert not note.data and "along bike" in note.layout.annotations[0].text
     # along the map's facet, or the middle of several quantiles: one row per region
     along_region = dataclasses.replace(
         along_group, against=Reference("pooled", axis="region")
@@ -1366,7 +1361,7 @@ def test_maps_show_one_value_per_region_or_say_why_not():
 
 
 def test_references_that_find_nothing_say_so_and_group_references_use_the_whole_population():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
     off = Card(
         stats=("median",),
@@ -1378,13 +1373,13 @@ def test_references_that_find_nothing_say_so_and_group_references_use_the_whole_
     table, _ = compute.series(h, page, [off], chosen, grids)
     assert table["value"].is_null().all() and "series 3 is off" in table["statistic"][0]
     # one group selected: compared with all groups together, from the population before the facet
-    group = next(iter(synthetic.GROUPS))
-    selected = h.filter(pl.col("group") == group)
+    group = next(iter(synthetic.BIKES))
+    selected = h.filter(pl.col("bike") == group)
     card = Card(
         stats=("median",),
         by=(),
         compare="difference",
-        against=Reference("pooled", axis="group"),
+        against=Reference("pooled", axis="bike"),
     )
     table, _ = compute.series(
         selected, page, [card], chosen, grids, population=lambda axis: h
@@ -1402,7 +1397,7 @@ def test_references_that_find_nothing_say_so_and_group_references_use_the_whole_
         and table["value"].abs().max() > 0
     )
     # an empty card with seasonal adjustment and a grouping leaves the other cards drawn
-    regions = pages.GROWTH
+    regions = pages.DELAYS
     h, grids, chosen = _selected(regions)
     empty = Card(
         stats=("median",),
@@ -1448,24 +1443,24 @@ def test_month_end_dates_compare_and_smooth_by_month():
 
 
 def test_reweight_holds_the_shares_within_each_group_of_the_view():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, _grids, chosen = _selected(page)
     offered = steps.offered(page)
     card = Card(
         stats=("median",),
-        by=("group",),
+        by=("bike",),
         pre=("reweight",),
         step_params={"reweight": {"group": "region"}},
     )
     held = compute.card_histogram(h, page, card, chosen, offered)
     shares = (
-        held.group_by("date", "group", "region")
+        held.group_by("date", "bike", "region")
         .agg(pl.col("count").sum())
         .with_columns(
-            share=pl.col("count") / pl.col("count").sum().over("date", "group")
+            share=pl.col("count") / pl.col("count").sum().over("date", "bike")
         )
     )
-    spread = shares.group_by("group", "region").agg(
+    spread = shares.group_by("bike", "region").agg(
         pl.col("share").max() - pl.col("share").min()
     )
     assert spread["share"].max() < 1e-9
@@ -1474,23 +1469,23 @@ def test_reweight_holds_the_shares_within_each_group_of_the_view():
 def test_controls_after_the_review_nothing_sticks_the_picker_and_the_routing():
     from binstats.viz import callbacks, controls
 
-    setting = _setting(pages.AMOUNTS)
+    setting = _setting(pages.RIDES)
     found = controls.collect(setting, controls.GROUPS)
     values, _ = controls.coerce(found, {keys.card(0, "against"): ""})
     assert values[keys.card(0, "against")] == ""
     shown = controls.visible(found, {**values, keys.card(2, "on"): True})
     assert shown["show"] and not controls.visible(found, values)["show"]
     # a page's own card starts with its reference's facet and group
-    group = next(iter(synthetic.GROUPS))
+    group = next(iter(synthetic.BIKES))
     page = dataclasses.replace(
-        pages.AMOUNTS,
+        pages.RIDES,
         content=dataclasses.replace(
-            pages.AMOUNTS.content,
+            pages.RIDES.content,
             cards=(
                 Card(
                     stats=("median",),
                     compare="difference",
-                    against=Reference("level", axis="group", level=group),
+                    against=Reference("level", axis="bike", level=group),
                 ),
             ),
         ),
@@ -1500,8 +1495,8 @@ def test_controls_after_the_review_nothing_sticks_the_picker_and_the_routing():
     }
     assert (
         defaults[keys.card(0, "against")] == "level"
-        and defaults[keys.card(0, "along")] == "group"
-        and defaults[keys.level(0, "group")] == group
+        and defaults[keys.card(0, "along")] == "bike"
+        and defaults[keys.level(0, "bike")] == group
     )
     # a chart's own setting redraws that chart only
     assert callbacks.concerns(
@@ -1528,10 +1523,10 @@ CARD_VIEWS = {
 
 
 def test_every_card_view_draws_numbers_with_steps_a_comparison_and_a_weight():
-    page = pages.AMOUNTS
-    card = Card(stats=("median",), by=("group",), weight="sum_amount", pre=("region",), post=("rolling",), compare="ratio", against=_year(), number=0,
+    page = pages.RIDES
+    card = Card(stats=("median",), by=("bike",), weight="sum_distance", pre=("region",), post=("rolling",), compare="ratio", against=_year(), number=0,
                 step_params={"region": {"of": "core"}, "rolling": {"window": 3}})  # fmt: skip
-    view_state = dataclasses.replace(_view(page), cards=(card,), by=("group",))
+    view_state = dataclasses.replace(_view(page), cards=(card,), by=("bike",))
     lines = views.lines(view_state)
     table, _ = view_state.series((card,))
     drawn = sum(
@@ -1588,7 +1583,7 @@ def test_a_chart_and_a_card_set_their_own_settings():
     from binstats.viz import controls, levels
 
     # a chart's own settings: a switch and a copy each, where its views use them
-    setting = _setting(pages.AMOUNTS)
+    setting = _setting(pages.RIDES)
     found = {c.key: c for c in controls.collect(setting, controls.GROUPS)}
     assert {
         keys.plot("chart", "own:by"),
@@ -1614,45 +1609,45 @@ def test_a_chart_and_a_card_set_their_own_settings():
     ) == {"by": ("b",)}
     # the chart's own grouping: only its slot groups otherwise
     prepare, every = (
-        data.preparer(pages.AMOUNTS, data.load(pages.AMOUNTS)),
-        state.everything(pages.AMOUNTS),
+        data.preparer(pages.RIDES, data.load(pages.RIDES)),
+        state.everything(pages.RIDES),
     )
-    checked = [every[state.slot_key(a, g)] for a, g in state.slots(pages.AMOUNTS)]
+    checked = [every[state.slot_key(a, g)] for a, g in state.slots(pages.RIDES)]
     values = {
-        "by": ("group",),
+        "by": ("bike",),
         keys.plot("chart", "own:by"): True,
         keys.plot("chart", "by"): ("region",),
     }
     chart = state.view_state(
-        pages.AMOUNTS,
+        pages.RIDES,
         prepare,
         values,
         checked,
-        steps=steps.offered(pages.AMOUNTS),
+        steps=steps.offered(pages.RIDES),
         slot="chart",
     )
     other = state.view_state(
-        pages.AMOUNTS,
+        pages.RIDES,
         prepare,
         values,
         checked,
-        steps=steps.offered(pages.AMOUNTS),
+        steps=steps.offered(pages.RIDES),
         slot="distribution",
     )
     assert (
         chart.by == ("region",)
         and chart.cards[0].by == ("region",)
-        and other.by == ("group",)
+        and other.by == ("bike",)
     )
     # a card's own grouping over the chart's
     values = {**values, keys.card(0, "own:by"): True, keys.card(0, "by"): ()}
     assert (
         state.view_state(
-            pages.AMOUNTS,
+            pages.RIDES,
             prepare,
             values,
             checked,
-            steps=steps.offered(pages.AMOUNTS),
+            steps=steps.offered(pages.RIDES),
             slot="chart",
         )
         .cards[0]
@@ -1664,7 +1659,7 @@ def test_a_chart_and_a_card_set_their_own_settings():
 def test_the_state_is_data_stored_shared_and_kept_in_step():
     from binstats.viz import callbacks, controls
 
-    found = controls.collect(_setting(pages.AMOUNTS), controls.GROUPS)
+    found = controls.collect(_setting(pages.RIDES), controls.GROUPS)
     by_key = {c.key: c for c in found}
     start = controls.defaults(found)
     # the store holds coerced values; the components hold them their way
@@ -1675,30 +1670,30 @@ def test_the_state_is_data_stored_shared_and_kept_in_step():
         by_key[keys.card(1, "on")], True
     ) == [True]
     # a link carries what differs from the defaults and the facets, for its page only, coerced
-    changed = {**start, "by": ["group", "region"], keys.card(1, "on"): True}
-    search = controls.encode("amounts", changed, found, {"group|": ["north"]})
-    assert controls.decode("amounts", search, found) == (
-        {"by": ["group", "region"], keys.card(1, "on"): True},
-        {"group|": ["north"]},
+    changed = {**start, "by": ["bike", "region"], keys.card(1, "on"): True}
+    search = controls.encode("rides", changed, found, {"bike|": ["city"]})
+    assert controls.decode("rides", search, found) == (
+        {"by": ["bike", "region"], keys.card(1, "on"): True},
+        {"bike|": ["city"]},
     )
     assert controls.decode("growth", search, found) == ({}, {}) and controls.decode(
-        "amounts", "?s=nonsense", found
+        "rides", "?s=nonsense", found
     ) == ({}, {})
-    assert controls.encode("amounts", start, found) == ""
+    assert controls.encode("rides", start, found) == ""
     # a link of another version: values of the wrong kind take their defaults
     stale = controls.encode(
-        "amounts", {**start, keys.card(0, "stat"): 3, "zone": 5, "by": "group"}, found
+        "rides", {**start, keys.card(0, "stat"): 3, "zone": 5, "by": "bike"}, found
     )
-    values, _ = controls.decode("amounts", stale, found)
+    values, _ = controls.decode("rides", stale, found)
     assert values[keys.card(0, "stat")] == list(
         controls.default(by_key[keys.card(0, "stat")])
     ) and values["zone"] == list(controls.default(by_key["zone"]))
-    assert values["by"] == ["group"]
+    assert values["by"] == ["bike"]
     # the store in step: a changed control, a slider following its number of handles
     handles = callbacks.handles_of(by_key)
     count = keys.param(0, "quantile", "handles")
     stored, keys_changed, pushed = callbacks.synced(
-        start, {count: 5, "by": ["group"]}, by_key, handles
+        start, {count: 5, "by": ["bike"]}, by_key, handles
     )
     assert keys_changed == [count, keys.param(0, "quantile", "q")] and pushed == {
         keys.param(0, "quantile", "q"): state.spread_handles(5)
@@ -1720,7 +1715,7 @@ def test_the_state_is_data_stored_shared_and_kept_in_step():
 def test_the_cockpit_frames_every_chart_and_draws_a_section_when_opened():
     from binstats.viz import controls, layout
 
-    page = pages.AMOUNTS
+    page = pages.RIDES
     setting = _setting(page)
     found = controls.collect(setting, controls.GROUPS)
     tree = layout.cockpit_layout(
@@ -1751,22 +1746,24 @@ def test_the_cockpit_frames_every_chart_and_draws_a_section_when_opened():
 
 
 def test_contributions_by_group_add_up_to_the_level_and_the_change():
-    page = pages.AMOUNTS
+    page = pages.RIDES
     h, grids, chosen = _selected(page)
     for stat, of in (
         ("mean", "level"),
         ("mean", "change"),
         ("median", "change"),
-        ("low", "level"),
-        ("low", "change"),
+        ("short", "level"),
+        ("short", "change"),
     ):
         table, gap = compute.contributions_by_group(
-            h, page, stat, "group", chosen, grids, of=of
+            h, page, stat, "bike", chosen, grids, of=of
         )
-        assert gap < 1e-9 and set(table["series"]) <= set(synthetic.GROUPS), (stat, of)
+        assert gap < 1e-9 and set(table["series"]) <= {
+            b.capitalize() for b in synthetic.BIKES
+        }, (stat, of)
     # a level: the parts add up to the statistic in each period
     table, _ = compute.contributions_by_group(
-        h, page, "mean", "group", chosen, grids, of="level"
+        h, page, "mean", "bike", chosen, grids, of="level"
     )
     mean, _ = compute.time_series(h, page, "mean", [], chosen, grids)
     summed = table.group_by("date").agg(pl.col("contribution").sum()).sort("date")
@@ -1775,17 +1772,17 @@ def test_contributions_by_group_add_up_to_the_level_and_the_change():
     )
     # one part of the change: no longer the whole change
     composition, gap = compute.contributions_by_group(
-        h, page, "median", "group", chosen, grids, of="change", part="composition"
+        h, page, "median", "bike", chosen, grids, of="change", part="composition"
     )
     assert (
         gap != gap
         and composition["contribution"].abs().max() < table["contribution"].abs().max()
     )
     # the view: grouped, and a note for a statistic that does not split
-    view_state = dataclasses.replace(_view(page), by=("group",))
+    view_state = dataclasses.replace(_view(page), by=("bike",))
     assert views.contributions(view_state).data
     gini = dataclasses.replace(
-        view_state, cards=(Card(stats=("gini",), by=("group",), number=0),)
+        view_state, cards=(Card(stats=("gini",), by=("bike",), number=0),)
     )
     assert "does not split" in views.contributions(gini).layout.annotations[0].text
     assert (
@@ -1831,7 +1828,7 @@ def test_build_rejects_a_page_that_does_not_fit_its_histogram():
     # another arrangement, one card, no steps of a group: the choices at build
     assert (
         build(
-            [pages.AMOUNTS],
+            [pages.RIDES],
             "Test",
             arrangement="cockpit",
             cards=1,
@@ -1840,12 +1837,12 @@ def test_build_rejects_a_page_that_does_not_fit_its_histogram():
         is not None
     )
     assert (
-        build([pages.AMOUNTS], "Test", arrangement="cockpit") is not None
-        and build([pages.AMOUNTS], "Test", arrangement="cockpit-docked") is not None
+        build([pages.RIDES], "Test", arrangement="cockpit") is not None
+        and build([pages.RIDES], "Test", arrangement="cockpit-docked") is not None
     )
     # statistics: a registry of build too, resolved once per page
     extra = {"geomean": statistics.binned_mean(), "skewness": None}
-    page = statistics.resolved(pages.AMOUNTS, extra)
+    page = statistics.resolved(pages.RIDES, extra)
     assert (
         "geomean" in page.statistics()
         and "skewness" not in page.statistics()
@@ -1853,9 +1850,9 @@ def test_build_rejects_a_page_that_does_not_fit_its_histogram():
     )
     assert (
         page.statistics() is page.statistics()
-        and "skewness" in pages.AMOUNTS.statistics()
+        and "skewness" in pages.RIDES.statistics()
     )
-    assert build([pages.AMOUNTS], "Test", statistics=extra) is not None
+    assert build([pages.RIDES], "Test", statistics=extra) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -1902,7 +1899,7 @@ def test_importing_the_package_does_not_import_dash():
 def test_distribution_views_draw_binstats_tables():
     # the viewer draws the tables the matplotlib charts of binstats.plot are made of
     pytest.importorskip("matplotlib")
-    page = pages.GROWTH
+    page = pages.DELAYS
     view = _view(page, by=())
     h, axis, time = view.selection, page.content.axis, page.time.name
     fan = compute.fan_table(h, page)
@@ -1922,3 +1919,49 @@ def test_distribution_views_draw_binstats_tables():
     assert ridges["label"].n_unique() == len(
         binstats.rebin(h, time, freq="Q")[time].unique()
     )
+
+
+def test_boxes_of_several_groups_stand_side_by_side():
+    # without x, plotly draws every precomputed box at 0, one over the other
+    row = {"Q1": 1.0, "Q2": 2.0, "Q3": 3.0, "whislo": 0.0, "whishi": 4.0, "mean": 2.0}
+    table = pl.DataFrame([{"series": "a", **row}, {"series": "b", **row}])
+    figure = figures.boxes(table, "Title", "amount")
+    assert [list(trace.x) for trace in figure.data] == [["a"], ["b"]]
+
+
+def test_a_grid_of_whole_numbers_selects_the_histograms_bins():
+    grid = spec.Grid((0, 10, np.inf), {0: "small", 10: "large"})
+    page = spec.Page(
+        name="p", path="/", title="P", load=lambda: None, unit="units", time=None,
+        facets={"size": spec.Facet("Size", grids={"g": grid})},
+        content=spec.Distribution(axis="x", axis_label="x"),
+    )  # fmt: skip
+    h = pl.DataFrame(
+        {"size_lo": [0.0, 10.0], "size_hi": [10.0, np.inf], "count": [1, 2]}
+    )
+    kept = data.select(h, page, {"size": [next(iter(grid.labels))]})
+    assert kept["count"].to_list() == [1]
+
+
+def test_densities_reach_the_last_closed_bin_but_not_the_open_one():
+    # the drawn range ends at the last finite edge, where the open bin starts
+    page = pages.RIDES
+    h, grids, _ = _selected(page)
+    assert page.content.display_range[1] == max(
+        e for e in h["distance_hi"].unique() if e != np.inf
+    )
+    for smooth in (0.0, 0.3):
+        assert not compute.ridge_table(h, page, smooth=smooth).is_empty()
+    # both outer bins open
+    trains, _, _ = _selected(pages.DELAYS)
+    assert not compute.ridge_table(trains, pages.DELAYS).is_empty()
+    curve, _ = compute.density(h, page, "2025-12-01", [], grids)
+    last = curve.sort("x")["density"].to_list()[-3:]
+    assert last[-1] <= 2 * last[0]  # the open bin's weight is no spike at the end
+
+
+def test_share_labels_are_in_percent_only_for_a_percent_axis():
+    page = pages.DELAYS
+    h, _, _ = _selected(page)
+    names = compute.shares_table(h, page)["label"].unique().to_list()
+    assert "4 to 10" in names and not any("%" in n for n in names)

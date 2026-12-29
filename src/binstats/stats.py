@@ -42,7 +42,7 @@ def total(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -87,7 +87,7 @@ def average(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Quantity whose sums are stored, e.g. ``"growth"`` for ``sum_growth``.
+        Quantity whose sums are stored, e.g. ``"delay"`` for ``sum_delay``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -143,7 +143,7 @@ def var(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Quantity whose sums are stored, e.g. ``"growth"`` for ``sum_growth``.
+        Quantity whose sums are stored, e.g. ``"delay"`` for ``sum_delay``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -204,7 +204,7 @@ def std(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Quantity whose sums are stored, e.g. ``"growth"`` for ``sum_growth``.
+        Quantity whose sums are stored, e.g. ``"delay"`` for ``sum_delay``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -345,7 +345,7 @@ def whiskers(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -446,7 +446,7 @@ def mean(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -503,7 +503,7 @@ def boxplot(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -584,7 +584,7 @@ def mad(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -659,7 +659,7 @@ def huber(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -774,7 +774,7 @@ def mode(density: IntoFrameT, axis: str) -> IntoFrameT:
         ``density``; its other columns define the groups. Every group needs the
         same grid.
     axis : str
-        Axis of the density, e.g. ``"growth"``.
+        Axis of the density, e.g. ``"delay"``.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.
@@ -805,7 +805,7 @@ def half_width(density: IntoFrameT, axis: str, level: float = 0.5) -> IntoFrameT
         ``density``; its other columns define the groups. Every group needs the
         same grid.
     axis : str
-        Axis of the density, e.g. ``"growth"``.
+        Axis of the density, e.g. ``"delay"``.
     level : float
         Fraction of the peak density at which the width is measured, in (0, 1).
     sort : bool
@@ -870,7 +870,7 @@ def gini(
 ) -> IntoFrameT:
     """Return lower and upper bounds of the Gini coefficient of `axis` per group.
 
-    For positive values (levels such as amounts), weighted by ``count``; needs
+    For positive values (levels such as distances), weighted by ``count``; needs
     ``sum_<axis>``. There is no `weight`: the stored sums belong to ``count``. The
     histogram does not say how values spread within a bin, so the result is a range.
 
@@ -879,7 +879,7 @@ def gini(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"amount"``.
+        Axis to measure, e.g. ``"distance"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -942,7 +942,7 @@ def per_group(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     reduce : callable
         ``reduce(lo, hi, weight)``: takes one group's lower edges, upper edges and
         weights as NumPy arrays and returns one value per name.
@@ -976,7 +976,7 @@ def per_group(
     --------
     >>> def share_below(lo, hi, w):
     ...     return [w[hi <= 0].sum() / w.sum()]
-    >>> binstats.per_group(h, "growth", share_below, ["below"], by="date")
+    >>> binstats.per_group(h, "delay", share_below, ["below"], by="date")
     """
     d, keys, _, lo, hi = _bins(frame_of(h), axis, by, weight, spread, tail)
     bins = _pandas(d.to_native()).sort_values([*keys, lo, hi], ignore_index=True)
@@ -1015,7 +1015,7 @@ def lmoments(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -1089,7 +1089,7 @@ def trimmed_mean(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     trim : float
         Fraction of the weight cut off at each end, in [0, 0.5).
     by : str or sequence of str, optional
@@ -1139,7 +1139,7 @@ def theil(
     """Return the Theil index and the mean log deviation of `value` per group.
 
     Both are exact, computed from stored sums, for positive values (levels such as
-    amounts). There is no `weight`: the stored sums belong to ``count``. The cells that
+    distances). There is no `weight`: the stored sums belong to ``count``. The cells that
     count are those of :func:`average`.
 
     Parameters
@@ -1147,7 +1147,7 @@ def theil(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Quantity whose sums are stored, e.g. ``"amount"`` for ``sum_amount``.
+        Quantity whose sums are stored, e.g. ``"distance"`` for ``sum_distance``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.

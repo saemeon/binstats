@@ -2,7 +2,7 @@
 
 Needs dash-cockpit (``uv sync --group test`` installs it from ``../dash-cockpit``). Run
 ``uv run python examples/viz_demo/cockpit.py [port]`` (8050), then open
-http://127.0.0.1:8050. The amounts page has two fan charts with their own settings; a
+http://127.0.0.1:8050. The rides page has two fan charts with their own settings; a
 click on the map selects a region for every tile of the page. Each page's backend is
 lazy: its histogram is loaded on the first visit of the page.
 """
@@ -26,84 +26,84 @@ START = {
     "v": 1,
     "nodes": [
         {
-            "id": "amounts-1",
-            "backend": "amounts",
+            "id": "rides-1",
+            "backend": "rides",
             "group": GROUP,
-            "title": "Amounts",
+            "title": "Bike rides",
             "values": {},
         },
         {
-            "id": "amounts-2",
-            "backend": "amounts",
+            "id": "rides-2",
+            "backend": "rides",
             "view": "chart",
-            "parent": "amounts-1",
+            "parent": "rides-1",
             "title": "Percentiles",
             "values": {FAN: "fan"},
         },
         {
-            "id": "amounts-3",
-            "backend": "amounts",
+            "id": "rides-3",
+            "backend": "rides",
             "view": "chart",
-            "parent": "amounts-1",
+            "parent": "rides-1",
             "title": "Quartiles",
             "values": {FAN: "fan", QUANTILES: "quartiles"},
         },
         {
-            "id": "amounts-4",
-            "backend": "amounts",
+            "id": "rides-4",
+            "backend": "rides",
             "view": "map",
-            "parent": "amounts-1",
+            "parent": "rides-1",
             "values": {},
         },
         {
-            "id": "amounts-5",
-            "backend": "amounts",
+            "id": "rides-5",
+            "backend": "rides",
             "view": "chart",
-            "parent": "amounts-1",
+            "parent": "rides-1",
             "title": "Lines",
             "values": {FAN: "lines"},
         },
         {
-            "id": "amounts-6",
-            "backend": "amounts",
+            "id": "rides-6",
+            "backend": "rides",
             "view": "distribution",
-            "parent": "amounts-1",
+            "parent": "rides-1",
             "values": {},
         },
         {
-            "id": "growth-1",
-            "backend": "growth",
+            "id": "delays-1",
+            "backend": "delays",
             "group": GROUP,
-            "title": "Growth",
+            "title": "Train delays",
             "values": {},
         },
         {
-            "id": "growth-2",
-            "backend": "growth",
+            "id": "delays-2",
+            "backend": "delays",
             "view": "chart",
-            "parent": "growth-1",
+            "parent": "delays-1",
             "title": "Percentiles",
             "values": {FAN: "fan"},
         },
         {
-            "id": "growth-3",
-            "backend": "growth",
+            "id": "delays-3",
+            "backend": "delays",
             "view": "map",
-            "parent": "growth-1",
+            "parent": "delays-1",
             "values": {},
         },
         {
-            "id": "growth-4",
-            "backend": "growth",
+            "id": "delays-4",
+            "backend": "delays",
             "view": "flows",
-            "parent": "growth-1",
+            "parent": "delays-1",
             "values": {},
         },
         {
-            "id": "growth-5",
-            "backend": "growth",
+            "id": "delays-5",
+            "backend": "delays",
             "view": "distribution",
-            "parent": "growth-1",
+            "parent": "delays-1",
             "values": {},
         },
     ],
@@ -112,7 +112,7 @@ START = {
 #: The pages' backends, each made on the first visit of its page.
 BACKENDS = [
     dash_cockpit.Lazy(page.name, partial(backend, page), page.title)
-    for page in (pages.AMOUNTS, pages.GROWTH)
+    for page in (pages.RIDES, pages.DELAYS)
 ]
 
 if __name__ == "__main__":

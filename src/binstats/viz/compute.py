@@ -1057,9 +1057,22 @@ def distribution(
 
 def _curve_points(page: Page, h: pl.DataFrame) -> list[float]:
     """Return evenly spaced points across the display range, for densities and CDFs."""
-    lower, upper = display_range(page, display_edges(page, h))
-    step = (upper - lower) / (CURVE_POINTS - 1)
-    return [lower + step * n for n in range(CURVE_POINTS)]
+    edges = display_edges(page, h)
+    lower, upper = display_range(page, edges)
+    return _points(lower, upper, edges)
+
+
+def _points(lower: float, upper: float, edges: tuple[float, ...]) -> list[float]:
+    """Return evenly spaced points from ``lower`` to ``upper``, half a step inside an end that touches an open outer bin.
+
+    A density at a point covers half a step on either side (``binstats.density``): at
+    the edge of an open bin it would reach into it.
+    """
+    half = 0.5 + 1e-6  # a rounding error must not reach into the bin either
+    first = half if edges[0] == -math.inf and lower == edges[1] else 0.0
+    last = half if edges[-1] == math.inf and upper == edges[-2] else 0.0
+    step = (upper - lower) / (CURVE_POINTS - 1 + first + last)
+    return [lower + step * (first + n) for n in range(CURVE_POINTS)]
 
 
 def marks(
@@ -1370,6 +1383,7 @@ def shares_table(
         weight=page.weight,
         pivot=pivot,
         normalize=normalize,
+        percent=distribution_of(page).format.endswith("%"),
         interpolate=True,
     )
     return _chart_table(table)
@@ -1414,9 +1428,7 @@ def ridge_table(
     finite = [e for e in edges if abs(e) != math.inf]
     # the grid stays out of the open outer bins
     lower, upper = max(lower, finite[0]), min(upper, finite[-1])
-    grid = [
-        lower + (upper - lower) * i / (CURVE_POINTS - 1) for i in range(CURVE_POINTS)
-    ]
+    grid = _points(lower, upper, edges)
     table = binstats.prep_ridge_plot(
         h,
         distribution_of(page).axis,

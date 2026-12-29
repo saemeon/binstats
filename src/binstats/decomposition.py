@@ -122,10 +122,10 @@ def decompose_growth(
 
     Examples
     --------
-    >>> yoy = pd.DateOffset(months=12)
-    >>> binstats.decompose_growth(h, "count", along="date", ref=yoy, group="amount")
+    >>> year = pd.DateOffset(months=12)
+    >>> binstats.decompose_growth(h, "count", along="date", ref=year, group="distance")
     >>> binstats.decompose_growth(
-    ...     h, "count", along="date", ref=yoy, group="amount", since="2019-01-01"
+    ...     h, "count", along="date", ref=year, group="distance", since="2019-01-01"
     ... )
     """
     columns = frame_of(h).collect_schema().names()
@@ -170,7 +170,7 @@ def decompose_mean(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Variable whose mean is split, e.g. ``"growth"``; needs ``count`` and
+        Variable whose mean is split, e.g. ``"delay"``; needs ``count`` and
         ``sum_<value>``.
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
@@ -222,8 +222,8 @@ def decompose_mean(
 
     Examples
     --------
-    >>> yoy = pd.DateOffset(months=12)
-    >>> binstats.decompose_mean(h, "growth", along="date", ref=yoy, group="amount")
+    >>> year = pd.DateOffset(months=12)
+    >>> binstats.decompose_mean(h, "delay", along="date", ref=year, group="distance")
     """
     columns = frame_of(h).collect_schema().names()
     by_keys, group_keys = keys_of(columns, by), keys_of(columns, group)
@@ -279,7 +279,7 @@ def decompose_quantile(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     q : float or sequence of float
         Quantile level or levels, in (0, 1]. Several levels (e.g. 0.1, 0.5, 0.9)
         add the column ``q``.
@@ -345,10 +345,10 @@ def decompose_quantile(
 
     Examples
     --------
-    >>> yoy = pd.DateOffset(months=12)
-    >>> binstats.decompose_quantile(h, "growth", along="date", ref=yoy, group="amount")
+    >>> year = pd.DateOffset(months=12)
+    >>> binstats.decompose_quantile(h, "delay", along="date", ref=year, group="distance")
     >>> binstats.decompose_quantile(
-    ...     h, "growth", [0.1, 0.5, 0.9], along="date", ref=yoy, group="amount"
+    ...     h, "delay", [0.1, 0.5, 0.9], along="date", ref=year, group="distance"
     ... )
     """
     along_axes = [along] if isinstance(along, str) else list(along)
@@ -489,7 +489,7 @@ def decompose_variance(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Variable whose variance is split, e.g. ``"growth"``; needs ``count``,
+        Variable whose variance is split, e.g. ``"delay"``; needs ``count``,
         ``sum_<value>`` and ``sum_<value>_sq``.
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
@@ -701,14 +701,14 @@ def decompose_mean_shapley(
     of the second within the first, and so on, and the cell means. The difference
     between a level of `along` and its reference is split into one part per factor.
     The parts add up to the difference of the means. The order of `groups` matters:
-    region, then sector within region, differs from the reverse.
+    region, then line within region, differs from the reverse.
 
     Parameters
     ----------
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     value : str
-        Variable whose mean is split, e.g. ``"growth"``; needs ``count`` and
+        Variable whose mean is split, e.g. ``"delay"``; needs ``count`` and
         ``sum_<value>``.
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
@@ -718,7 +718,7 @@ def decompose_mean_shapley(
         ``"others"`` (all other levels). With several axes in `along`, a dict from
         each axis to its reference.
     groups : sequence of str
-        Groupings, outermost first, e.g. ``["region", "sector"]``.
+        Groupings, outermost first, e.g. ``["region", "line"]``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"group"``; the other axes are
         added up. If None, all cells form one group.
@@ -798,7 +798,7 @@ def decompose_quantile_shapley(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     q : float
         Quantile level, in (0, 1].
     along : str or sequence of str
@@ -809,7 +809,7 @@ def decompose_quantile_shapley(
         ``"others"`` (all other levels). With several axes in `along`, a dict from
         each axis to its reference.
     groups : sequence of str
-        Groupings, outermost first, e.g. ``["region", "sector"]``.
+        Groupings, outermost first, e.g. ``["region", "line"]``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"group"``; the other axes are
         added up. If None, all cells form one group.

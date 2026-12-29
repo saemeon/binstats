@@ -882,11 +882,12 @@ def boxes(
     for row in table.iter_rows(named=True):
         figure.add_trace(
             go.Box(
-                name=row["series"], q1=[row["Q1"]], median=[row["Q2"]], q3=[row["Q3"]],
+                x=[row["series"]], name=row["series"], q1=[row["Q1"]], median=[row["Q2"]], q3=[row["Q3"]],
                 lowerfence=[row["whislo"]], upperfence=[row["whishi"]], mean=[row["mean"]], boxmean=True,
                 marker_color="#2a78d6",
             )
         )  # fmt: skip
+    figure.update_xaxes(type="category")  # a group named by a number is no position
     figure.update_yaxes(title=axis_label, tickformat=fmt)
     figure.update_layout(title=title, showlegend=False, margin={"t": 60})
     return figure

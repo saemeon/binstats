@@ -413,8 +413,8 @@ def plot_shares(
     --------
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
-    >>> edges = np.array([-1.0, -0.01, 0.01, 0.03, 1.0])
-    >>> counts = [np.histogram(rng.normal(0.02, 0.02, 1000), edges)[0] for _ in weeks]
+    >>> edges = np.array([-60, 0, 6, 15, 60])
+    >>> counts = [np.histogram(rng.normal(6, 8, 1000), edges)[0] for _ in weeks]
     >>> shares = np.array(counts) / 1000  # one row per week
     >>> fig = charts.plot_shares({w: (edges, s) for w, s in zip(weeks, shares)})
 

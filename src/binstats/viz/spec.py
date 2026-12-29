@@ -31,6 +31,12 @@ class Grid:
     edges: tuple[float, ...]
     labels: Mapping[float, str]
 
+    def __post_init__(self) -> None:
+        """Hold whole-number edges as floats: a rebinned histogram's edges are floats, and Polars matches one type only."""
+        object.__setattr__(self, "edges", tuple(float(e) for e in self.edges))
+        labels = {float(lo): label for lo, label in self.labels.items()}
+        object.__setattr__(self, "labels", labels)
+
 
 @dataclass(frozen=True)
 class Facet:
@@ -322,12 +328,12 @@ class Distribution:
       same key; ``bands``: key -> ``Band``, each also a statistic (its share);
     - ``stat``: the statistic shown first; ``cards``: the cards the page starts with
       (none: one card with ``stat``); ``min_count``: points with a smaller weight
-      are not drawn; ``level``: an interval facet that is a level (e.g. the amount), for
+      are not drawn; ``level``: an interval facet that is a level (e.g. the distance), for
       the statistic by its percentile;
     - ``tail``, ``spread``: binstats' treatment of the open outer bins and of the weight
       within a bin (``"edge"``: a quantile in an open bin is its finite edge);
     - ``weights``: measures a card may weigh its statistics by instead of the page's
-      weight (measure -> label, e.g. the amount: an amount-weighted median); none: no choice;
+      weight (measure -> label, e.g. the distance: a distance-weighted median); none: no choice;
     - ``share_edges``: the bins of the stacked and diverging shares over time (None:
       the edges of the ``bands``).
     """
@@ -355,7 +361,7 @@ class Distribution:
 class Measures:
     """The units and a total at both ends of a change (``t``, ``b``): sum measures, for the mean per unit and its decomposition.
 
-    ``label``: the total's name per unit (e.g. "amount").
+    ``label``: the total's name per unit (e.g. "output").
     """
 
     units_t: str

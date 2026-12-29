@@ -33,8 +33,8 @@ from binstats.viz import build, controls, data, keys, state, steps, views
 from binstats.viz.backend import GROUP, backend, facet_key
 from binstats.viz.layout import cid
 
-PAGE = pages.AMOUNTS
-GROUP_ID, TILE = "amounts-1", "amounts-2"
+PAGE = pages.RIDES
+GROUP_ID, TILE = "rides-1", "rides-2"
 
 
 @pytest.fixture(scope="module")
@@ -250,7 +250,7 @@ def test_two_tiles_of_one_slot_diverge(backends):
     state_ = _state("chart", {}, {keys.view("chart"): "fan"})
     state_["nodes"].append(
         {
-            "id": "amounts-3",
+            "id": "rides-3",
             "backend": PAGE.name,
             "view": "chart",
             "parent": GROUP_ID,
@@ -260,7 +260,7 @@ def test_two_tiles_of_one_slot_diverge(backends):
             },
         }
     )
-    many, quartiles = _figure(backends, state_), _figure(backends, state_, "amounts-3")
+    many, quartiles = _figure(backends, state_), _figure(backends, state_, "rides-3")
     assert len(many["data"]) > len(quartiles["data"])
 
 
@@ -268,17 +268,17 @@ def test_a_tile_that_owns_a_setting_sets_it_for_itself(backends):
     state_ = _state("chart", {"by": []}, {keys.view("chart"): "lines"})
     state_["nodes"].append(
         {
-            "id": "amounts-3",
+            "id": "rides-3",
             "backend": PAGE.name,
             "view": "chart",
             "parent": GROUP_ID,
             "values": {keys.view("chart"): "lines"},
         }
     )
-    owned = set_values(state_, "amounts-3", {"by": ["group"]})
+    owned = set_values(state_, "rides-3", {"by": ["bike"]})
     assert len(_figure(backends, owned)["data"]) == 1
-    assert len(_figure(backends, owned, "amounts-3")["data"]) == len(
-        pages.synthetic.GROUPS
+    assert len(_figure(backends, owned, "rides-3")["data"]) == len(
+        pages.synthetic.BIKES
     )
 
 
@@ -369,7 +369,7 @@ def test_a_link_reproduces_every_tile(backends):
     )
     state_["nodes"].append(
         {
-            "id": "amounts-3",
+            "id": "rides-3",
             "backend": PAGE.name,
             "view": "map",
             "parent": GROUP_ID,
@@ -381,7 +381,7 @@ def test_a_link_reproduces_every_tile(backends):
             encode_link(state_, backends, page=GROUP_ID, follow_defaults=follow)
         )
         assert notes == [] and page == GROUP_ID
-        for node in (TILE, "amounts-3"):
+        for node in (TILE, "rides-3"):
             assert (
                 resolve(back, node, backends)[0] == resolve(state_, node, backends)[0]
             )

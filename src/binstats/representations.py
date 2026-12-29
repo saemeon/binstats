@@ -128,7 +128,7 @@ def bins(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -311,7 +311,7 @@ def quantile(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     q : float or sequence of float
         Quantile level or levels, in (0, 1]. A sequence adds the column ``q``.
     by : str or sequence of str, optional
@@ -330,7 +330,7 @@ def quantile(
         group's outermost finite bin edge. If 'minmax', the bin is closed at the
         smallest or largest value (needs ``min_<axis>`` or ``max_<axis>``). If
         'pareto', an open upper bin with a positive lower edge and a known mean is
-        given a Pareto tail (for positive variables such as amounts, not for growth
+        given a Pareto tail (for positive variables such as distances, not for
         rates); a quantile in any other open bin stays null. If None, the quantile
         is null.
     sort : bool
@@ -365,9 +365,9 @@ def quantile(
 
     Examples
     --------
-    >>> binstats.quantile(h, "growth", by="date")
-    >>> binstats.quantile(h, "growth", [0.1, 0.5, 0.9], by="date")
-    >>> binstats.quantile(h, "amount", 0.9, by="date", tail="pareto")
+    >>> binstats.quantile(h, "delay", by="date")
+    >>> binstats.quantile(h, "delay", [0.1, 0.5, 0.9], by="date")
+    >>> binstats.quantile(h, "distance", 0.9, by="date", tail="pareto")
     """
     # @native passes h as a Narwhals frame and converts the result back
     frame = cast("Frame", h)
@@ -417,7 +417,7 @@ def cdf(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     at : float, sequence of float, or DataFrame
         Points along `axis`, the same for every group. Or a frame of the same
         engine with the column `axis` (the points) and some of the `by` columns, to
@@ -459,9 +459,9 @@ def cdf(
 
     Examples
     --------
-    >>> binstats.cdf(h, "growth", 0.0, by="date")
-    >>> med = binstats.quantile(h, "growth", by="date", name="growth")
-    >>> binstats.cdf(h, "growth", med, by=["date", "amount"])
+    >>> binstats.cdf(h, "delay", 0.0, by="date")
+    >>> med = binstats.quantile(h, "delay", by="date", name="delay")
+    >>> binstats.cdf(h, "delay", med, by=["date", "distance"])
     """
     # @native passes h as a Narwhals frame and converts the result back
     frame = cast("Frame", h)
@@ -643,7 +643,7 @@ def unresolved(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     edges : sequence of float
         Edges to check, without NaN; ``-inf`` and ``inf`` are always exact.
     by : str or sequence of str, optional
@@ -654,7 +654,7 @@ def unresolved(
 
     Examples
     --------
-    >>> binstats.unresolved(h, "growth", [-0.05, 0.0, 0.05], by="date")
+    >>> binstats.unresolved(h, "delay", [-5, 0, 5], by="date")
     """
     cuts = [float(t) for t in edges]
     if np.isnan(cuts).any():
@@ -688,7 +688,7 @@ def mass(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     edges : sequence of float
         Bin edges, strictly increasing; ``-inf`` and ``inf`` give open outer
         bins.
@@ -845,7 +845,7 @@ def density(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     grid : array_like
         Points along `axis` at which the density is measured, strictly increasing,
         at least two.
@@ -892,9 +892,9 @@ def density(
 
     Examples
     --------
-    >>> grid = np.arange(-0.1, 0.1001, 0.005)
-    >>> binstats.density(h, "growth", grid, by="date")
-    >>> binstats.density(h, "growth", grid, by="date", smooth=0.01)
+    >>> grid = np.arange(-10, 50.1, 0.5)
+    >>> binstats.density(h, "delay", grid, by="date")
+    >>> binstats.density(h, "delay", grid, by="date", smooth=1.0)
     """
     # @native passes h as a Narwhals frame and converts the result back
     frame = cast("Frame", h)

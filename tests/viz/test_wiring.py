@@ -30,7 +30,7 @@ from binstats.viz import (
 )
 from binstats.viz.layout import cid
 
-PAGE = pages.AMOUNTS
+PAGE = pages.RIDES
 
 
 def _pid(id_: object) -> str:
@@ -177,7 +177,7 @@ def test_a_switch_own_starts_from_the_page_value(cockpit):
         cid(PAGE.name, "control", keys.plot("chart", "by")),
     )
     response = _sync(
-        app, [(switch, [True]), (copy, ["group"])], stored, [_prop(switch, "value")]
+        app, [(switch, [True]), (copy, ["bike"])], stored, [_prop(switch, "value")]
     )
     assert response[_pid(cid(PAGE.name, "values"))]["data"]["values"][
         keys.plot("chart", "by")
@@ -294,7 +294,7 @@ def test_the_panel_opens_closes_and_follows_the_store(cockpit):
 
 def test_a_chart_skips_changes_of_another_charts_own_settings():
     app = build([PAGE], "Test")
-    key = _key(app, '{"key":"chart","page":"amounts","role":"graph"}.figure')
+    key = _key(app, '{"key":"chart","page":"rides","role":"graph"}.figure')
     found = controls.collect(
         controls.Setting(
             PAGE,
@@ -341,7 +341,7 @@ def test_a_chart_skips_changes_of_another_charts_own_settings():
         {keys.card(1, "on"): "yes"},
         {keys.card(0, "stat"): 3},
         {"zone": 5},
-        {"by": "group"},
+        {"by": "bike"},
     ],
 )
 def test_a_link_of_another_version_still_draws_the_page(values):
@@ -442,7 +442,7 @@ def test_a_card_compared_with_another_follows_that_card():
 
 
 def test_a_group_comparison_groups_every_view_alike():
-    page = pages.GROWTH
+    page = pages.DELAYS
     axis = next(iter(comparers.comparable(page)))
     values = {
         "by": [],

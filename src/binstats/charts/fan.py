@@ -252,7 +252,7 @@ def plot_fan(
     --------
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
-    >>> samples = rng.normal(0.02, 0.01, (12, 1000))  # one row per week
+    >>> samples = rng.normal(0.4, 0.1, (12, 1000))  # one row per week
     >>> q = [0.1, 0.25, 0.5, 0.75, 0.9]
     >>> values = np.quantile(samples, q, axis=1).T
     >>> fig = charts.plot_fan({w: (q, v) for w, v in zip(weeks, values)})

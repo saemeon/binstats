@@ -11,7 +11,7 @@ records ─► panel ─► histogram ─► statistics, comparisons, charts, ta
            Spark    Spark → Parquet       any engine
 ```
 
-- The **panel** (unit × month, ...) is retained: growth, moves, entry and exit require
+- The **panel** (unit × month, ...) is retained: changes per unit require
   individual records, as does pairing the same units at two dates.
 - The **histogram** is the panel binned along named axes, with additive measures per cell;
   it is built once (in Spark, for large data), saved, and read by every output.
@@ -24,9 +24,9 @@ an axis for every filter, the sums its statistics need, and exact edges.
 
 A sparse long table, one row per non-empty cell:
 
-| date | company_size | amount_lo | amount_hi | yoy_lo | yoy_hi | count | sum_yoy | sum_amount |
+| date | region | distance_lo | distance_hi | delay_lo | delay_hi | count | sum_delay | sum_distance |
 |---|---|---|---|---|---|---|---|---|
-| 2025-05-01 | Large | 6000 | 9000 | 0.01 | 0.02 | 1240 | 18.4 | 9.1e6 |
+| 2025-05-01 | North | 25 | 80 | 4 | 6 | 1240 | 6170 | 58300 |
 
 A histogram is a plain data frame (pandas, Polars, PySpark), and columns are
 identified by name; `binstats.schema(h)` returns its axes and measures as a frozen
@@ -48,12 +48,12 @@ readable without the grid definitions; category order and labels are the caller'
 
 Only measures that combine exactly are stored, so projection, rebinning and pooling are
 exact and every result is again a histogram. Shares, medians and quantiles are computed,
-not stored. Squares and products are not separate kinds: the column (`yoy_sq`) is added
-to the panel and summed (`sum_yoy_sq`). Distinct counts (of units) do not combine by sum
+not stored. Squares and products are not separate kinds: the column (`delay_sq`) is added
+to the panel and summed (`sum_delay_sq`). Distinct counts (of units) do not combine by sum
 and are kept outside the histogram.
 
 **Missing values.** A row without a value gets null edges and is kept (`count` includes
-it). Exact means therefore use only cells with a bin on the axis of the value (`sum_yoy`
+it). Exact means therefore use only cells with a bin on the axis of the value (`sum_delay`
 excludes those rows).
 
 ## 3. Persistence
@@ -110,8 +110,8 @@ from (the mode from the density is one); arithmetic on existing measures (a quan
 ratio, a skewness from quantiles) is an index. Established indices are in `indices`;
 one-off arithmetic belongs to the analysis that uses it. `by` works as in pandas
 `groupby`, dplyr `.by`, Polars and SQL: the axes not in `by` are summed out first;
-`by=None` forms a single group; `by` accepts axis names (`"amount"`) or single columns
-(`"amount_lo"`).
+`by=None` forms a single group; `by` accepts axis names (`"distance"`) or single columns
+(`"distance_lo"`).
 
 Operations (return a histogram):
 
@@ -163,7 +163,7 @@ measures, a uniform spread and midpoints are used.
 | `density(h, axis, grid, by=, smooth=)` | weight per unit around grid points; smoothing (ridges) with numpy after collecting |
 | `average(h, value, by=)` | exact mean `sum_<value> / count` (`count_<value>` if stored: missing values ignored); column `average` |
 | `var`, `std(h, value, by=, ddof=)` | exact from `count`, `sum_<value>`, `sum_<value>_sq`; population (`ddof=0`) by default |
-| `gini(h, axis, by=)` | for positive values (amount levels): exact between the bins, as bounds for the spread within (`gini_lower`, `gini_upper`) |
+| `gini(h, axis, by=)` | for positive values (e.g. distances): exact between the bins, as bounds for the spread within (`gini_lower`, `gini_upper`) |
 | `mean`, `whiskers`, `boxplot` | from bin representatives (the bin's mean if `sum_<axis>` is stored, else the midpoint); an open bin with weight and no known mean makes them null unless `tail` closes it, except an open bin wholly beyond a fence; the Tukey boxplot for `Axes.bxp` |
 | `mad(h, axis, by=)` | median absolute deviation, exact on even bins (`1.4826 * mad` is a Gaussian's sd); NumPy per group, no joins |
 | `huber(h, axis, by=, c=)` | Huber M-estimator of location on the bin representatives (null with weight in an open bin of unknown mean unless `tail` closes it), MAD as scale |
@@ -214,8 +214,8 @@ A comparison relates the levels of one or more axes, `along`, to their reference
   over all levels: each group vs. all) or `"others"` (each group vs. the rest). A string
   other than these two is always a level. A level without a reference in the data gets no
   result; a fixed reference missing from the data raises.
-- Several axes at once are configured like a join: `along=["date", "company_size"]`,
-  `ref={"date": pd.DateOffset(months=12), "company_size": "Small"}`; the result keeps
+- Several axes at once are configured like a join: `along=["date", "region"]`,
+  `ref={"date": pd.DateOffset(months=12), "region": "North"}`; the result keeps
   both keys (`date`, `date_ref`, ...); `how` (`"outer"`, `"inner"`, `"left"`) sets which
   cells are kept.
 - **Whether a comparison is paired depends on how the data is built**: two months are two
@@ -232,9 +232,9 @@ A comparison relates the levels of one or more axes, `along`, to their reference
   Daly, Hobijn & Wiles's entry and exit terms). The bins of an interval axis must not
   partly overlap between the sides; otherwise both must be rebinned onto common edges.
 - **External targets (post-stratification)**: `reweight` also takes a target table as
-  `ref`, to correct the representation of the groups in the data, e.g. wage bands against
-  an earnings survey. The table has the key columns of the `group` axes (`wage_lo`,
-  `wage_hi`; edges equal to the bins), optionally the `along` column (a target per level;
+  `ref`, to correct the representation of the groups in the data, e.g. age groups against
+  a census. The table has the key columns of the `group` axes (`age_lo`,
+  `age_hi`; edges equal to the bins), optionally the `along` column (a target per level;
   then every level must be in it), and `share`; a dict `{level: share}` does for one
   category axis. Each cell's summed measures are multiplied by target share / observed
   share, and each level of `along` keeps its total (`along=None`: one level).
@@ -249,7 +249,7 @@ A comparison relates the levels of one or more axes, `along`, to their reference
   axes is collected once (histogram-sized). The result is a plain histogram and does
   not record the reweighting. The conditions: the axis means the same in the data and in
   the target, the data are missing at random within its cells, and the factors stay
-  fixed or move slowly, else they move growth rates.
+  fixed or move slowly, else they move the changes over time.
 
 The decompositions:
 
@@ -260,7 +260,7 @@ The decompositions:
 | `decompose_quantile(h, axis, q, ...)` | why a quantile differs (also several `q`, for the tails) | same | Daly, Hobijn & Wiles (2012): shifts of the groups' distribution functions at both quantiles, in units by the secant density; exact on bins, no counterfactual, no ordering |
 | `decompose_variance(h, value, ...)` | why the dispersion differs | `within_composition`, `within_structure`, `between`, `difference` | law of total variance (needs `sum_<value>_sq`) |
 | `decompose_mean_shapley(h, value, ..., groups=[...])` | composition split over several groupings | `composition_<grouping>`, `structure`, `difference` | Shapley / Das Gupta over the nested shares and the cell means; depends on the order of `groups` |
-| `decompose_quantile_shapley(h, axis, q, ..., groups=[...])` | the same for a quantile (the median over size and amount at once) | same | Shapley over counterfactual distributions: the cells reweighted (DiNardo, Fortin & Lemieux), the cells' own distributions as `structure`; `tail` None or `"edge"` (a counterfactual mixes both sides' cells) |
+| `decompose_quantile_shapley(h, axis, q, ..., groups=[...])` | the same for a quantile (the median over region and distance at once) | same | Shapley over counterfactual distributions: the cells reweighted (DiNardo, Fortin & Lemieux), the cells' own distributions as `structure`; `tail` None or `"edge"` (a counterfactual mixes both sides' cells) |
 | `decompose_inequality(h, value, group=, by=)` | how much inequality lies within and between groups (a level, not a difference) | `theil_within`, `theil_between`, `mld_within`, `mld_between` | the additive decomposition of the generalized entropy indices (Shorrocks 1980) |
 
 Comparison measures, per level of `along` against `ref` (and group of `by`):
@@ -297,8 +297,8 @@ without matplotlib.
 
 The coords a `prep_<kind>_plot` returns are the interface to the external tool
 (saved with `to_csv`): the layers must not change them. `x` may be a time, a category or an interval
-axis (its lower edge is the row): one ridge per amount group is
-`binstats.prep_ridge_plot(h, "yoy", grid, x="amount", x_labels=labels)`. Rows that are
+axis (its lower edge is the row): one ridge per distance class is
+`binstats.prep_ridge_plot(h, "delay", grid, x="distance", x_labels=labels)`. Rows that are
 not times are drawn at positions 0, 1, 2, ... in the order of `x_labels` and labelled
 from it (coords column `row`). Every chart saves its coordinates for the external tool.
 
@@ -326,7 +326,7 @@ PySpark and PyArrow are imported only where used, so the package runs without th
 and lazy) and PySpark against pandas.
 
 Benchmarks: `benchmarks/operations.py` times every operation on a synthetic histogram
-(statistics on the `date × yoy` and `date × amount × yoy` projections), per engine.
+(statistics on the `date × delay` and `date × trip × delay` projections), per engine.
 
 Known pitfalls, to be observed when adding code:
 
@@ -402,5 +402,5 @@ the points of each group.
 
 Judged not worth building: maximum-likelihood fits of the GB2 family, Esteban-Ray
 polarization, moment skewness and kurtosis, Sheppard's correction by default, entropy;
-out of scope: Theil on growth rates, regression-based detail splits (micro data),
+out of scope: Theil on values below zero, regression-based detail splits (micro data),
 moving averages and seasonal adjustment (data-frame work).

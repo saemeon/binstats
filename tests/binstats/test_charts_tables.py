@@ -337,7 +337,7 @@ def test_stacked_rejects_colliding_labels_and_short_colours(binned):
 def by_amount():
     """Return a histogram over a amount axis and growth, no time axis."""
     rng = np.random.default_rng(1)
-    amount = [-np.inf, 3000.0, 6000.0, np.inf]
+    amount = [-np.inf, 10.0, 20.0, np.inf]
     growth = np.round(np.linspace(-0.1, 0.1, 41), 6)
     rows = [
         {"amount_lo": lo, "amount_hi": hi, "x_lo": a, "x_hi": b, "count": int(c)}
@@ -350,7 +350,7 @@ def by_amount():
 
 
 def test_ridge_over_an_interval_axis(by_amount):
-    names = {-np.inf: "low", 3000.0: "middle", 6000.0: "high"}
+    names = {-np.inf: "low", 10.0: "middle", 20.0: "high"}
     grid = np.round(np.linspace(-0.09, 0.09, 37), 6)
     c = prep_ridge_plot(
         by_amount, "x", grid, x="amount", x_labels=names, order="oldest_first"
@@ -426,13 +426,13 @@ def test_prep_plots_take_any_engine_and_interval_groups():
     panel = pd.DataFrame(
         {
             "date": rng.choice(pd.date_range("2024-01-01", periods=3, freq="MS"), 3000),
-            "amount": rng.choice([1000, 4000, 7000], 3000),
+            "amount": rng.choice([5, 15, 25], 3000),
             "growth": rng.normal(0.02, 0.02, 3000),
         }
     )
     edges = [-np.inf, *np.round(np.linspace(-0.3, 0.3, 61), 6), np.inf]
     h = binstats.histogram(
-        panel, {"date": None, "amount": [-np.inf, 3000, 6000, np.inf], "growth": edges}
+        panel, {"date": None, "amount": [-np.inf, 10, 20, np.inf], "growth": edges}
     )
     lazy = pl.from_pandas(h).lazy()
     assert len(prep_fan_plot(lazy, "growth", quantiles="quartiles")) > 0

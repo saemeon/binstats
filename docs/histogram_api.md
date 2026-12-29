@@ -1,8 +1,8 @@
 # Histogram API: functions, objects, proxies, accessors
 
 Design note on whether `binstats` should offer a method-based API
-(`h.quantile("yoy", by="date")`) next to, or in place of, the function API
-(`binstats.quantile(h, "yoy", by="date")`). The package and its conventions are
+(`h.quantile("delay", by="date")`) next to, or in place of, the function API
+(`binstats.quantile(h, "delay", by="date")`). The package and its conventions are
 described in [histogram.md](histogram.md).
 
 Versions checked (`.venv`): pandas 2.3.3, Polars 2.0.0, Narwhals 2.26.0, PySpark 4.2.0,
@@ -36,7 +36,7 @@ Why plain frames:
 Chaining is already available without new code through each engine's `pipe`:
 
 ```python
-h.pipe(binstats.project, "date", "yoy").pipe(binstats.quantile, "yoy", by="date")
+h.pipe(binstats.project, "date", "delay").pipe(binstats.quantile, "delay", by="date")
 ```
 
 `pipe` exists on pandas and Polars (eager and lazy) frames and on Narwhals frames; PySpark
@@ -101,7 +101,7 @@ class Histogram(wrapt.BaseObjectProxy):  # ObjectProxy in wrapt < 2.0
 
 
 h = Histogram(pl.scan_parquet(path))
-h.hquantile("yoy", by="date")  # histogram method
+h.hquantile("delay", by="date")  # histogram method
 h.collect_schema()  # forwarded to the LazyFrame
 ```
 
@@ -161,7 +161,7 @@ Name collisions are a correctness risk, not only a usability one. A proxy method
 like a frame method (`quantile`, `mean`, `std`, `mode`, `count`, `sum`, `describe`,
 `select`, `filter`, `hist`) shadows the frame method while the proxy is held, and the
 frame method silently takes over once the proxy is lost. Observed:
-`h.head(2).quantile("yoy")` raises a `UFuncTypeError` on pandas, a
+`h.head(2).quantile("delay")` raises a `UFuncTypeError` on pandas, a
 `ColumnNotFoundError` on Polars, and on a `LazyFrame` returns a new `LazyFrame` from
 Polars' own `LazyFrame.quantile`, with no error until it is collected. Proxy methods
 would therefore need non-colliding names (`hquantile`), which removes most of the
@@ -262,7 +262,7 @@ pd.api.extensions.register_dataframe_accessor("histo")(HistogramNamespace)
 pl.api.register_dataframe_namespace("histo")(HistogramNamespace)
 pl.api.register_lazyframe_namespace("histo")(HistogramNamespace)
 
-h.histo.project("date", "yoy").histo.quantile("yoy", by="date")
+h.histo.project("date", "delay").histo.quantile("delay", by="date")
 ```
 
 | Engine | Registration API | Notes (observed) |

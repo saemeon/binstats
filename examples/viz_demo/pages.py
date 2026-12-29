@@ -55,118 +55,119 @@ def seasonal_adjustment(
     return adjusted
 
 
-#: Shares below, in and above the zero band.
-ZERO_BANDS = {
-    "down": Band("Share falling", -INF, -synthetic.ZERO_TOL),
-    "zero": Band("Share unchanged", -synthetic.ZERO_TOL, synthetic.ZERO_TOL),
-    "up": Band("Share rising", synthetic.ZERO_TOL, INF),
+#: Shares of trains that arrive early, on time and late.
+PUNCTUALITY = {
+    "early": Band("Share early", -INF, 0.0),
+    "on_time": Band("Share on time (under 6 minutes)", 0.0, 6.0),
+    "late": Band("Share late", 6.0, INF),
 }
-SIZE_CLASSES = grid(synthetic.SIZE_CLASSES)
+TRIP_CLASSES = grid(synthetic.TRIP_CLASSES)
 
-GROWTH = Page(
-    name="growth",
+DELAYS = Page(
+    name="delays",
     path="/",
-    title="Growth by region",
-    about="Synthetic data: yearly growth by region, region of origin and size class.",
-    load=synthetic.growth_histogram,
-    unit="units",
+    title="Train delays",
+    about="Synthetic data: arrival delays of trains by region, region of departure and length of the trip.",
+    load=synthetic.delay_histogram,
+    unit="trains",
     seasonal_adjustment=seasonal_adjustment,
     facets={
         "region": Facet("Region", labels=synthetic.names(), closed=True),
-        "origin": Facet("Region of origin", labels=synthetic.names(), closed=True),
-        "size": Facet("Size class", grids={"size classes": SIZE_CLASSES}),
+        "origin": Facet("Region of departure", labels=synthetic.names(), closed=True),
+        "trip": Facet("Trip in km", grids={"trip classes": TRIP_CLASSES}),
     },
     map=MapSpec(axis="region", geography=synthetic.geography()),
     flows=Flows(origin="origin", destination="region"),
     content=Distribution(
-        axis="growth",
-        axis_label="yearly growth",
-        bins=tuple(synthetic.GROWTH_EDGES),
-        bin_width="0.5 pp",
-        display_range=(-0.05, 0.10),
-        statistics={"mean": statistics.average("growth", "Mean")},
-        bands=ZERO_BANDS,
-        share_edges=synthetic.GROWTH_BANDS,
-        level="size",
+        axis="delay",
+        axis_label="delay in minutes",
+        format=".1f",
+        bins=tuple(synthetic.DELAY_EDGES),
+        bin_width="2 minutes",
+        display_range=(-10.0, 50.0),
+        statistics={"mean": statistics.average("delay", "Mean")},
+        bands=PUNCTUALITY,
+        share_edges=synthetic.DELAY_BANDS,
+        level="trip",
     ),
 )
 
-STOCK = Page(
-    name="stock",
-    path="/stock",
-    title="Contributions by region",
-    about="Synthetic data: the yearly change of a total, split into its parts, by region.",
-    load=synthetic.stock_histogram,
-    unit="units",
+POWER = Page(
+    name="power",
+    path="/power",
+    title="Power output by source",
+    about="Synthetic data: the yearly change of the power output, split into its sources, by region.",
+    load=synthetic.power_histogram,
+    unit="power plants",
     seasonal_adjustment=seasonal_adjustment,
-    keep=("class",),
+    keep=("source",),
     facets={"region": Facet("Region", labels=synthetic.names(), closed=True)},
     by=("region",),
     views={"chart": "groups"},
     content=Contributions(
         func=synthetic.contributions,
         parts=synthetic.PARTS,
-        title="Growth of the total",
+        title="Growth of the power output",
         measures=Measures(
-            "sum_n_t", "sum_n_b", "sum_total_t", "sum_total_b", label="total"
+            "sum_n_t", "sum_n_b", "sum_output_t", "sum_output_b", label="output"
         ),
     ),
 )
 
 
-def _amount_page(
+def _ride_page(
     name: str, path: str, title: str, load: callable, *, time: object
 ) -> Page:
-    """Return a page of positive amounts (over time, or a cross-section without ``time``)."""
+    """Return a page of ride distances (over time, or a cross-section without ``time``)."""
     page = Page(
         name=name,
         path=path,
         title=title,
-        about="Synthetic data: positive amounts with stored sums, squares and logs.",
+        about="Synthetic data: distances of bike rides with stored sums, squares and logs.",
         load=load,
-        unit="units",
+        unit="rides",
         time=time,
         facets={
             "region": Facet("Region", labels=synthetic.names(), closed=True),
-            "group": Facet("Group", labels={g: g for g in synthetic.GROUPS}),
+            "bike": Facet("Bike", labels={b: b.capitalize() for b in synthetic.BIKES}),
         },
-        by=("group",),
+        by=("bike",),
         map=MapSpec(axis="region", geography=synthetic.geography()),
         content=Distribution(
-            axis="amount",
-            axis_label="amount",
-            format=",.0f",
-            bin_width="500",
-            display_range=(0.0, 15000.0),
+            axis="distance",
+            axis_label="distance in km",
+            format=".2f",
+            bin_width="250 m",
+            display_range=(0.0, 12.0),
             statistics={
-                "mean": statistics.average("amount", "Mean"),
-                "std": statistics.std("amount"),
+                "mean": statistics.average("distance", "Mean"),
+                "std": statistics.std("distance"),
                 "gini": statistics.gini(),
-                "theil": statistics.theil("amount"),
+                "theil": statistics.theil("distance"),
                 "p90_p10": statistics.quantile_ratio(0.9, 0.1),
                 "lskew": statistics.l_skewness(),
             },
-            # weighted by the amount: where the amount is, not where the units are
-            weights={"sum_amount": "amount"},
+            # weighted by the distance: where the kilometres are, not where the rides are
+            weights={"sum_distance": "distance"},
             bands={
-                "low": Band("Share below 4'000", 0.0, 4000.0),
-                "middle": Band("Share 4'000 to 8'000", 4000.0, 8000.0),
-                "high": Band("Share above 8'000", 8000.0, INF),
+                "short": Band("Share under 1 km", 0.0, 1.0),
+                "middle": Band("Share 1 to 5 km", 1.0, 5.0),
+                "long": Band("Share 5 km and more", 5.0, INF),
             },
         ),
     )
     return page
 
 
-AMOUNTS = _amount_page(
-    "amounts", "/amounts", "Amounts", synthetic.amount_histogram, time=TimeAxis()
+RIDES = _ride_page(
+    "rides", "/rides", "Bike rides", synthetic.ride_histogram, time=TimeAxis()
 )
-AMOUNTS_CROSS_SECTION = _amount_page(
-    "amounts_cross_section",
-    "/amounts/cross-section",
-    "Amounts, one month",
-    synthetic.amount_cross_section,
+RIDES_CROSS_SECTION = _ride_page(
+    "rides_cross_section",
+    "/rides/cross-section",
+    "Bike rides, one month",
+    synthetic.ride_cross_section,
     time=None,
 )
 
-PAGES = [GROWTH, STOCK, AMOUNTS, AMOUNTS_CROSS_SECTION]
+PAGES = [DELAYS, POWER, RIDES, RIDES_CROSS_SECTION]

@@ -235,7 +235,7 @@ def pair(
         ``"others"`` (all other levels). With several axes in `along`, a dict from
         each axis to its reference.
     keys : str or sequence of str, optional
-        Axes or columns that define the cells compared, e.g. ``["group", "growth"]``;
+        Axes or columns that define the cells compared, e.g. ``["group", "delay"]``;
         the other axes are added up. If None, each level is one cell.
     measures : sequence of str
         Measures to carry on both sides.
@@ -260,8 +260,8 @@ def pair(
 
     Examples
     --------
-    >>> binstats.pair(h, along="date", ref=pd.DateOffset(years=1), keys="growth")
-    >>> binstats.pair(h, along="date", ref="pooled", measures=["count", "sum_growth"])
+    >>> binstats.pair(h, along="date", ref=pd.DateOffset(years=1), keys="delay")
+    >>> binstats.pair(h, along="date", ref="pooled", measures=["count", "sum_delay"])
     """
     columns = keys_of(frame_of(h).collect_schema().names(), keys)
     out = _sides(h, along, ref, columns, list(measures), how)
@@ -341,7 +341,7 @@ def distance(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
     ref : object
@@ -450,7 +450,7 @@ def divergence(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
     ref : object
@@ -548,7 +548,7 @@ def polarization(
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
-        Axis to measure, e.g. ``"growth"``.
+        Axis to measure, e.g. ``"delay"``.
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
     ref : object

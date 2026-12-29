@@ -187,7 +187,7 @@ def keys(
     columns : sequence of str
         Column names of a histogram.
     by : str or sequence of str, optional
-        Axes, or single columns such as ``"amount_lo"``. If None, no columns are
+        Axes, or single columns such as ``"distance_lo"``. If None, no columns are
         returned.
     axis : str, optional
         Axis that a statistic measures; it must not be in `by`. If None, no axis is
@@ -268,7 +268,7 @@ def interval(columns: Iterable[str], axis: str) -> tuple[str, str]:
     columns : iterable of str
         Column names of a histogram.
     axis : str
-        Name of the interval axis, e.g. ``"growth"``.
+        Name of the interval axis, e.g. ``"delay"``.
     """
     lo, hi = f"{axis}_lo", f"{axis}_hi"
     if {lo, hi} - set(columns):
@@ -402,7 +402,7 @@ def quantile_edges(
 ) -> tuple[float, ...]:
     """Return the edges of `n` groups of equal mass, e.g. quintiles, from banded data.
 
-    Use it to turn a published distribution in bands (e.g. amounts by band) into
+    Use it to turn a published distribution in bands (e.g. distances by band) into
     group limits. The outer edges are ``-inf`` and ``inf``; the cut points are
     rounded to 0.01.
 

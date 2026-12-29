@@ -14,41 +14,41 @@ from binstats import charts
 
 rng = np.random.default_rng(5)
 
-# a histogram of yoy growth per month, with a spike at zero
+# a histogram of temperatures per month, in bins of 1 °C
 n = 80_000
-panel = pd.DataFrame(
+readings = pd.DataFrame(
     {"date": rng.choice(pd.date_range("2022-01-01", periods=36, freq="MS"), n)}
 )
-panel["yoy"] = rng.normal(0.015, 0.015, n)
-panel.loc[rng.random(n) < 0.2, "yoy"] = 0.0
-edges = [-np.inf, -0.0025, 0.0025, *np.round(np.arange(0.005, 0.1001, 0.0025), 4)]
-edges = sorted({*np.round(np.arange(-0.05, 0.0, 0.0025), 4), *edges, np.inf})
-h = binstats.histogram(panel, {"date": None, "yoy": edges})
+month, year = readings["date"].dt.month, readings["date"].dt.year
+season = 10 - 11 * np.cos(2 * np.pi * (month - 1) / 12)
+readings["temperature"] = rng.normal(season + (year - 2022), 4)
+edges = [-np.inf, *range(-20, 41), np.inf]
+h = binstats.histogram(readings, {"date": None, "temperature": edges})
 
 # %%
 # ## Fan
-table = binstats.prep_fan_plot(h, "yoy", quantiles="deciles")
-fig = charts.plot_fan(table)
-fig.axes[0].set_title("Growth: percentile bands")
-# saved for another tool: table.to_csv("growth_fan.csv", index=False)
+table = binstats.prep_fan_plot(h, "temperature", quantiles="deciles")
+fig = charts.plot_fan(table, percent=False)
+fig.axes[0].set_title("Temperature in °C: percentile bands")
+# saved for another tool: table.to_csv("temperature_fan.csv", index=False)
 
 # %%
-# ## Ridges by year, the zero bin left out of the curves
-grid = np.round(np.arange(-0.04875, 0.1, 0.0025), 5)  # bin midpoints, no open bin
-table = binstats.prep_ridge_plot(h, "yoy", grid, freq="Y", drop=[(-0.0025, 0.0025)])
-fig = charts.plot_ridge(table)
-fig.axes[0].set_title("Growth by year")
+# ## Ridges by quarter
+grid = np.arange(-19.5, 40, 1.0)  # bin midpoints, no open bin
+table = binstats.prep_ridge_plot(h, "temperature", grid, freq="Q")
+fig = charts.plot_ridge(table, percent=False)
+fig.axes[0].set_title("Temperature in °C by quarter")
 
 # %%
-# ## Falls, no change and rises
-bands = [-np.inf, -0.02, -0.0025, 0.0025, 0.02, 0.05, np.inf]
-table = binstats.prep_shares_plot(h, "yoy", bands, pivot=0.0)
-fig = charts.plot_shares(table, kind="bar")
-fig.axes[0].set_title("Falls, no change and rises")
+# ## Frost, cool and warm
+bands = [-np.inf, -5, 0, 10, 20, np.inf]
+table = binstats.prep_shares_plot(h, "temperature", bands, pivot=0.0, percent=False)
+fig = charts.plot_shares(table, kind="bar", percent=False)
+fig.axes[0].set_title("Below and above freezing, °C")
 
 # %%
 # ## Density over time, in classes
-cells = np.round(np.arange(-0.0475, 0.1, 0.01), 4)  # 1 pp, on the histogram's grid
-table = binstats.prep_heatmap_plot(h, "yoy", cells, levels=5)
-fig = charts.plot_heatmap(table, legend=True)
-fig.axes[0].set_title("Density of growth")
+cells = np.arange(-19, 40, 3)  # 3 °C, on the histogram's grid
+table = binstats.prep_heatmap_plot(h, "temperature", cells, levels=5, percent=False)
+fig = charts.plot_heatmap(table, legend=True, percent=False)
+fig.axes[0].set_title("Density of the temperature")

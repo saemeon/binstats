@@ -5,14 +5,23 @@ site_url: https://saemeon.github.io/binstats/
 
 repo_url: https://github.com/saemeon/binstats
 repo_name: saemeon/binstats
+edit_uri: edit/main/docs/
 
 copyright: "Copyright &copy; Simon Niederberger"
 
 nav:
-  - The histogram: "histogram.md"
-  - API design note: "histogram_api.md"
-  - Viewer (binstats.viz): "viz_composition.md"
+  - Home: "index.md"
+  - Viewer:
+      - Build a viewer: "viewer.md"
+      - All views: "views.md"
   - Examples: "generated/gallery"
+  - Functions:
+      - binstats: "reference/binstats.md"
+      - binstats.charts: "reference/charts.md"
+  - Design:
+      - The histogram: "histogram.md"
+      - The API: "histogram_api.md"
+      - How the viewer composes series: "viz_composition.md"
 
 theme:
   name: material
@@ -81,6 +90,8 @@ markdown_extensions:
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.arithmatex
+hooks:
+  - mkdocs_hooks.py
 plugins:
   - search
   - mkdocstrings:
@@ -90,6 +101,9 @@ plugins:
           paths: [src]
           options:
             docstring_style: numpy
+            docstring_options:
+              # a decorator adds `sort`, which the static signature does not show
+              warn_unknown_params: false
             docstring_section_style: spacy
             show_if_no_docstring: False
             show_root_toc_entry: False

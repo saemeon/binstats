@@ -261,8 +261,8 @@ def plot_heatmap(
     --------
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
-    >>> edges = np.linspace(-0.04, 0.08, 25)
-    >>> counts = [np.histogram(rng.normal(0.02, 0.015, 1000), edges)[0] for _ in weeks]
+    >>> edges = np.linspace(0, 0.8, 21)
+    >>> counts = [np.histogram(rng.normal(0.4, 0.1, 1000), edges)[0] for _ in weeks]
     >>> shares = np.array(counts) / 1000  # one row per week
     >>> fig = charts.plot_heatmap({w: (edges, s) for w, s in zip(weeks, shares)})
 
