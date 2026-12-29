@@ -550,7 +550,10 @@ Its `kind` is `"select"`, `"multiselect"`, `"radio"`, `"checklist"`, `"switch"`,
 ### Figures as files
 
 "Save" gives the data of each chart. To offer figure files too, pass `Renderers`: per
-kind of table, a function that draws it and returns the bytes of the file.
+kind of table, a function that draws it and returns the bytes of the file. It receives
+the table, the settings of the save panel and the file format. Among the settings,
+`axisformat` is the number format of the distribution's axis: use it to choose between
+percent and plain numbers.
 `examples/viz_demo/saving.py` does this with matplotlib and `binstats.charts`.
 
 ### In a dash-cockpit

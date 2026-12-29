@@ -87,7 +87,9 @@ def _distribution(
         _figure, ax = plt.subplots(
             figsize=SIZES.get(frame.get("figsize", ""), SIZES["publication_full"])
         )
-        return _framed(plot(table, ax=ax), frame)
+        # the axis in percent only where the page shows it so
+        percent = frame.get("axisformat", "%").endswith("%")
+        return _framed(plot(table, ax=ax, percent=percent), frame)
 
     return draw
 

@@ -28,6 +28,7 @@ from binstats.viz import (
     steps,
     views,
 )
+from binstats.viz.export import Renderers
 from binstats.viz.layout import cid
 
 PAGE = pages.RIDES
@@ -546,3 +547,18 @@ def test_a_chart_saves_its_data_and_its_figure(saving_app, view):
     file = response[download]["data"]
     assert file["filename"] == f"{PAGE.name}_{view}.png" and file["base64"]
     assert base64.b64decode(file["content"])[:4] == b"\x89PNG"
+
+
+@pytest.mark.parametrize("view", ["fan", "band_shares", "ridges_over_time", "lines"])
+def test_a_renderer_learns_the_format_of_the_distributions_axis(saving_app, view):
+    frames = []
+
+    def render(table, frame, fmt):
+        frames.append(frame)
+        return b"file"
+
+    kinds = dict.fromkeys(("fan", "shares", "ridge", "lines"), render)
+    app = build([PAGE], "Test", renderers=Renderers(kinds=kinds, sizes=("s",)))
+    _save(app, saving_app[1], "figure", view)
+    # a view's own table comes without a figure, so its unit is said here
+    assert [f.get("axisformat") for f in frames] == [PAGE.content.format]

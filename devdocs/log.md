@@ -126,3 +126,6 @@ Boxplot: the boxes of several groups lay at the same place, so one was visible (
 
 ## [2026-12-29] finding | Two more viewer faults, hidden by percent data
 Ridges over time: failed when the drawn range ended at the edge of an open outer bin, which is the default range (`compute._points` now keeps half a step away). Share charts: bins were named in percent on every axis (`compute.shares_table` now reads the page's format). Both have a regression test, seen failing before the fix.
+
+## [2026-12-29] done | Saved figures know the unit of the distribution's axis
+Renderers get the distribution's number format as `axisformat` (`export.FRAME`, set in `callbacks.py`), next to `yformat`. Before, a fan, shares, heatmap or ridge figure of an axis not in percent was drawn in percent. A renderer that passes its settings on unchanged must drop or read the new key. A cockpit's own download does not carry it.

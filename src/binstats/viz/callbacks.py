@@ -23,7 +23,7 @@ from . import controls as controls_
 from . import data, figures, keys, layout, state
 from . import export as export_
 from .layout import cid
-from .spec import Control, Page, Step, grids_of
+from .spec import Control, Distribution, Page, Step, grids_of
 from .state import ViewState, slot_key, slots
 from .views import View
 
@@ -404,6 +404,9 @@ def register(
                     "sources": sources,
                     "figsize": size,
                     "yformat": yformat,
+                    "axisformat": page.content.format
+                    if isinstance(page.content, Distribution)
+                    else None,
                 }
             )
             try:

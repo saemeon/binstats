@@ -16,8 +16,10 @@ import plotly.graph_objects as go
 import polars as pl
 
 #: The settings of a saved figure: those the dashboard asks for, and the number format of
-#: the y axis (``yformat``, d3's, e.g. ``.1%``) where the view's figure states one.
-FRAME = ("title", "subtitle", "sources", "figsize", "yformat")
+#: the y axis (``yformat``, d3's, e.g. ``.1%``) where the view's figure states one, and
+#: that of the distribution's axis (``axisformat``) on a distribution page: the unit of
+#: the bins and quantiles of a fan, shares, heatmap or ridge table.
+FRAME = ("title", "subtitle", "sources", "figsize", "yformat", "axisformat")
 #: The file formats offered.
 FORMATS = {"png": "PNG", "svg": "SVG", "pdf": "PDF"}
 

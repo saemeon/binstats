@@ -17,6 +17,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The viewer's "Ridges over time" works when the drawn range ends at an open outer bin, as it does by default; it failed. The density of a period no longer rises at that end.
 - The viewer's share charts name their bins in the axis's own unit; they printed percent on every axis (4 minutes as "400%").
 
+- A saved figure can show the unit of the distribution's axis: a renderer receives its number format as `axisformat`. Fan, shares, heatmap and ridge figures were drawn in percent on every axis.
+
 ### Changed
 
 - The demo, the examples and the documentation use train delays, bike rides, power output and temperatures.
