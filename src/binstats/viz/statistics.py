@@ -662,7 +662,7 @@ def core(
         Standard deviation of the Gaussian smoothing of the density, in units of the
         axis. If None, four times the median width of the finite bins.
     above : float, optional
-        The bump is found on the bins from this value on (e.g. raises only, so a spike
+        The bump is found on the bins from this value on (e.g. from 0.5, so a spike
         at zero does not move it); the core's statistic covers every bin in it.
     floor : float, optional
         Lowest lower edge of the core. If None, it may reach below ``above``.

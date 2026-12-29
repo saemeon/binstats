@@ -500,11 +500,6 @@ class Page:
         )
 
     @property
-    def time_name(self) -> str | None:
-        """Return the time axis's column, None without one."""
-        return self.time.name if self.time is not None else None
-
-    @property
     def groupable(self) -> list[str]:
         """Return the facets offered as groupings (all but those always grouped)."""
         return [a for a in self.facets if a not in self.always_by]

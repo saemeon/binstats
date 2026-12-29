@@ -1,7 +1,7 @@
 """Statistics on histograms: binned measures over named axes, one row per cell.
 
-Functions take a pandas, Polars or PySpark frame; overview in
-``docs/histogram.md``.
+Functions take a pandas, Polars or PySpark frame. Documentation:
+https://saemeon.github.io/binstats/.
 """
 
 from importlib import metadata as _metadata

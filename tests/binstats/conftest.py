@@ -1,7 +1,8 @@
 """Shared fixtures: small synthetic distributions with a spike at 0; a local Spark session.
 
 The session is built with ``pyspark`` directly (``local[1]``), never through a cluster
-helper; tests that need Spark are skipped when it cannot start (e.g. no Java).
+helper; tests that need Spark are skipped when it cannot start (e.g. no Java), except in
+CI, where they fail.
 """
 
 import os
@@ -73,6 +74,8 @@ def binned(samples: pd.DataFrame, edges: np.ndarray) -> pd.DataFrame:
 @pytest.fixture(scope="session")
 def spark():
     """Start a local Spark session, shared by all tests of the run."""
+    if sys.version_info >= (3, 14):
+        pytest.skip("pyspark 3.5.4 does not support Python 3.14")
     pyspark_sql = pytest.importorskip("pyspark.sql")
     os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
     os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
@@ -88,6 +91,8 @@ def spark():
             .getOrCreate()
         )
     except Exception as exc:
+        if os.environ.get("CI"):  # a skip there would hide every Spark test
+            raise
         pytest.skip(f"no local Spark: {exc}")
     yield session
     session.stop()

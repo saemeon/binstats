@@ -4,46 +4,35 @@
 
 # binstats
 
-Statistics and interactive views of binned distributions. Two packages:
+Statistics and charts from histograms, for pandas, Polars and PySpark.
 
-- **`binstats`**: a histogram is a plain long table, one row per filled cell of its
-  axes (`<x>_lo` / `<x>_hi` interval axes, time and category axes) with additive
-  measures (`count`, `sum_<x>`, ...). The package builds histograms, reshapes them
-  (`project`, `rebin`, `filter`, `concat`) and computes statistics (quantiles, means,
-  shares, Gini, Theil, L-moments, ...), comparisons along an axis (`distance`,
-  `divergence`, `pair`) and exact decompositions (`decompose_mean`,
-  `decompose_quantile`, Shapley splits, ...) on pandas, Polars (eager or lazy) and
-  PySpark frames; every result comes back in the input's library. The design:
-  [docs/histogram.md](docs/histogram.md).
-- **`binstats.viz`**: a Dash app of views of any binstats histogram. Describe each page
-  (`Page`: the histogram, facets, presets, a `Distribution` or `Contributions`, optionally
-  a map) and call `build(pages, title)`. The design:
-  [docs/viz_composition.md](docs/viz_composition.md). A page is also a
-  backend of a dash-cockpit (`binstats.viz.backend.backend(page)`, plain mappings):
-  [devdocs/cockpit_fit.md](devdocs/cockpit_fit.md).
+A histogram here is a plain table: one row per filled bin, with the bin's edges, its group
+and its count. Records are often too many to hold in memory, or too sensitive to pass on;
+a histogram is small and still answers most questions about a distribution.
+
+- **`binstats`** builds histograms and computes from them: quantiles, means, spread and
+  inequality per group; how a distribution differs from another period or group; which
+  groups explain a change. Each result comes back in the library of the input.
+- **`binstats.charts`** draws a distribution over time as a fan, shares, a heatmap or
+  ridges, with matplotlib or plotly.
+- **`binstats.viz`** is an interactive viewer in the browser: describe a page, and it
+  chooses the controls and the views.
+
+**Documentation: https://saemeon.github.io/binstats/**
 
 ## Installation
 
 ```bash
-pip install binstats               # numpy, pandas, polars, narwhals
-pip install "binstats[viz]"        # + dash, plotly, matplotlib, pyarrow: binstats.viz
-pip install "binstats[spark]"      # + pyspark 3.5.4
-pip install "binstats[charts]"     # + matplotlib: binstats.charts, binstats.prep_*_plot
-pip install "binstats[plotly]"     # + matplotlib, plotly: binstats.charts.plotly_*
+pip install binstats               # statistics on pandas and Polars
+pip install "binstats[charts]"     # and the charts with matplotlib
+pip install "binstats[plotly]"     # and the charts with matplotlib and plotly
+pip install "binstats[viz]"        # and the viewer
+pip install "binstats[spark]"      # and PySpark 3.5.4 (Python 3.13 or earlier)
 ```
 
-For development (Python 3.13, all extras and the dev tools):
+binstats needs Python 3.11 or later. It is an alpha release: names can still change.
 
-```bash
-uv sync --all-extras --group dev
-uv run pytest
-uv run ruff check .
-```
-
-Spark tests need Java and are skipped without it; run them with
-`PYSPARK_PYTHON=.venv/bin/python`.
-
-## Quick start: binstats
+## Example
 
 ```python
 import numpy as np
@@ -52,65 +41,52 @@ import pandas as pd
 import binstats
 
 rng = np.random.default_rng(0)
-panel = pd.DataFrame(
+trains = pd.DataFrame(
     {
-        "date": rng.choice(pd.date_range("2024-01-01", periods=12, freq="MS"), 50_000),
+        "date": rng.choice(pd.date_range("2024-01-01", periods=24, freq="MS"), 50_000),
         "line": rng.choice(["red", "blue"], 50_000),
+        "delay": rng.gumbel(3, 5, 50_000),
     }
 )
-panel["delay"] = rng.gumbel(3, 5, len(panel))
-edges = [-np.inf, *range(-10, 51, 2), np.inf]  # minutes
-
+edges = [-np.inf, *range(-10, 51), np.inf]  # minutes
 h = binstats.histogram(
-    panel, {"date": None, "line": None, "delay": edges}, ["count", "sum_delay"]
+    trains, {"date": None, "line": None, "delay": edges}, ["count", "sum_delay"]
 )
-binstats.quantile(h, "delay", 0.5, by=["date", "line"])  # medians per month and line
-binstats.average(h, "delay", by="line")  # exact means from the sums
-binstats.decompose_quantile(
-    h, "delay", along="date", ref=pd.Timestamp("2024-01-01"), group="line"
-)
+
+# medians per month and line
+binstats.quantile(h, "delay", 0.5, by=["date", "line"])
+
+# which line explains the change of the median since a year before
+year = pd.DateOffset(years=1)
+binstats.decompose_quantile(h, "delay", along="date", ref=year, group="line")
 ```
 
-More in `examples/binstats/` (mkdocs-gallery format; run by `tests/binstats/test_examples.py`).
-
-## Quick start: binstats.viz
+The same histogram in the viewer:
 
 ```python
-from binstats.viz import Distribution, Facet, Page, build, statistics
+from binstats.viz import Distribution, Facet, Page, build
 
 page = Page(
     name="delays",
     path="/",
-    title="Delays",
+    title="Train delays",
     load=lambda: h,
     unit="trains",
-    facets={"line": Facet("Line", labels={"red": "Red", "blue": "Blue"})},
-    content=Distribution(
-        axis="delay",
-        axis_label="delay in minutes",
-        format=".1f",
-        bins=tuple(edges),
-        bin_width="2 minutes",
-        display_range=(-10, 50),
-        statistics={"mean": statistics.average("delay")},
-    ),
+    facets={"line": Facet("Line", labels={"red": "Red line", "blue": "Blue line"})},
+    content=Distribution(axis="delay", axis_label="delay in minutes", format=".1f"),
 )
-build([page], title="Train delays").run(debug=True)
+app = build([page], title="Train delays")  # app.run() starts it
 ```
 
-A demo with four synthetic pages (a map, flows, contributions, a cross-section):
+## Development
 
 ```bash
-uv run python examples/viz_demo/app.py            # http://127.0.0.1:8050
-uv run python examples/viz_demo/cockpit.py        # two pages in a dash-cockpit (test group)
+uv sync
+uv run pytest
+uv run prek run --all-files
 ```
 
-Importing `binstats` or `binstats.viz` does not import Dash; `binstats.viz.build` does.
-The distribution views of `binstats.viz` (fan, shares, heatmap, ridges) compute their
-tables with `binstats.prep_*_plot`, which draw nothing themselves.
-
-The documentation is in `docs/`: [build a viewer](docs/viewer.md) explains every setting,
-[all views](docs/views.md) shows a picture of each view.
+The Spark tests need Java 17. The viewer's demo: `uv run python examples/viz_demo/app.py`.
 
 ## License
 

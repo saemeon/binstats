@@ -40,3 +40,7 @@ The matplotlib charts have more options for the look. For plotly, change the fig
 return, or choose colours and labels when you make the table.
 
 ::: binstats.charts
+    options:
+      show_root_heading: false
+      show_root_toc_entry: false
+      show_docstring_description: true

@@ -143,7 +143,7 @@ def mark_statistics(
     ).iter_rows()
     for i, (name, value, low, high, fmt, location) in enumerate(rows):
         colour = MARKS[i % len(MARKS)]
-        text = f"{name}: {format(value, fmt)}" if value is not None else name
+        words = f"{name}: {text(value, fmt)}" if value is not None else name
         if low is not None and high is not None and high > lower and low < upper:
             left, right = max(low, lower), min(high, upper)
             top = 1.0 - 0.025 * i
@@ -164,7 +164,7 @@ def mark_statistics(
                 yref="paper",
                 line={"color": colour, "width": 3},
             )
-            text += f" — range [{format(low, fmt)}, {format(high, fmt)})"
+            words += f" — range [{text(low, fmt)}, {text(high, fmt)})"
         if location and value is not None and lower <= value <= upper:
             figure.add_shape(
                 type="line",
@@ -176,7 +176,7 @@ def mark_statistics(
                 line={"color": colour, "dash": "dash", "width": 1.5},
             )
         figure.add_annotation(
-            x=0.01, y=0.93 - 0.065 * i, xref="paper", yref="paper", text=text, showarrow=False, xanchor="left",
+            x=0.01, y=0.93 - 0.065 * i, xref="paper", yref="paper", text=words, showarrow=False, xanchor="left",
             font={"color": colour, "size": 11}, bgcolor="rgba(255,255,255,0.8)",
         )  # fmt: skip
     return figure
@@ -245,6 +245,14 @@ def counts(table: pl.DataFrame, unit: str, *, time: str = "date") -> go.Figure:
     return figure
 
 
+def text(value: float, fmt: str) -> str:
+    """Return a number in a d3 format; one Python does not know (e.g. ``"~s"``, ``"$,.0f"``) falls back to four digits."""
+    try:
+        return format(value, fmt)
+    except ValueError:
+        return f"{value:,.4g}"
+
+
 def finer(fmt: str) -> str:
     """Return a number format with one more decimal (``".1%"`` -> ``".2%"``), for changes, which are small; a format without a precision is kept."""
     match = re.search(r"\.(\d+)", fmt)
@@ -265,7 +273,7 @@ def thousands(n: int, separator: str = ",") -> str:
 
 
 # ---------------------------------------------------------------------------
-# Maps: one function per version (``views.MAPS`` registers them), on a ``spec.Geography``
+# Maps: one function per version (``views.VIEWS`` registers them), on a ``spec.Geography``
 # ---------------------------------------------------------------------------
 
 #: Line colour of the selected regions' outline.
@@ -374,9 +382,8 @@ def map_circles(
         lon=[centres[k][0] for k in keys],
         lat=[centres[k][1] for k in keys],
         customdata=keys,
-        # d3 and Python agree on the common formats (".1%", ",.0f")
         text=[
-            f"{k}: {format(v, fmt)}, {c:,} counts" if v is not None else f"{k}: too few"
+            f"{k}: {text(v, fmt)}, {c:,} counts" if v is not None else f"{k}: too few"
             for k, v, c in table.select(axis, "value", "count").iter_rows()
         ],
         hoverinfo="text",
@@ -758,7 +765,7 @@ def scatter(
 def waterfall(
     parts: pl.DataFrame, labels: Mapping, title: str, *, fmt: str = ".1%"
 ) -> go.Figure:
-    """Return one month's parts (``compute.parts_in_month``) as steps from zero to their total."""
+    """Return one period's parts as steps from zero to their total."""
     if parts.is_empty():
         return message(EMPTY)
     names = [labels.get(p, p) for p in parts["part"].to_list()]

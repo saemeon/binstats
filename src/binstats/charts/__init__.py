@@ -8,6 +8,10 @@ matplotlib, ``plotly_<kind>`` with plotly.
 ``import binstats`` does not import this package.
 """
 
+from .._extras import require
+
+require("charts", "matplotlib")
+
 from ._plotly import plotly_fan, plotly_heatmap, plotly_ridge, plotly_shares
 from .fan import fan_table, plot_fan
 from .heatmap import heatmap_table, plot_heatmap

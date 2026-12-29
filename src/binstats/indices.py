@@ -228,9 +228,11 @@ def share_between(
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
         Axis to measure, e.g. ``"delay"``.
-    lower, upper : float
-        Ends of the interval; ``-inf`` or ``inf`` for an open end (not both). Exact
-        at bin edges, otherwise interpolated within the bin.
+    lower : float
+        Lower end of the interval, included; ``-inf`` for an open end. Exact at a bin
+        edge, otherwise interpolated within the bin.
+    upper : float
+        Upper end of the interval, not included; ``inf`` for an open end (not both).
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -256,6 +258,9 @@ def share_between(
         - the `by` columns;
         - ``share_between``: the share of the weight in the interval.
     """
+    if lower >= upper:
+        msg = f"lower must lie below upper, got {lower} and {upper}"
+        raise ValueError(msg)
     if not (np.isfinite(lower) or np.isfinite(upper)):
         msg = "share_between needs a finite lower or upper end"
         raise ValueError(msg)
@@ -330,7 +335,7 @@ def lorenz(
     axis : str
         Axis to measure, e.g. ``"value"``.
     q : float or sequence of float
-        Population shares, in (0, 1].
+        Population shares, in [0, 1].
     by : str or sequence of str, optional
         Axes or columns that define the groups, e.g. ``"date"``; the other axes are
         added up. If None, all cells form one group.
@@ -362,6 +367,9 @@ def lorenz(
         msg = f"the Lorenz curve of {axis!r} needs the measure 'sum_{axis}'"
         raise KeyError(msg)
     levels = np.atleast_1d(np.asarray(q, dtype=float))
+    if not ((levels >= 0) & (levels <= 1)).all():
+        msg = f"q must lie in [0, 1], got {q}"
+        raise ValueError(msg)
     d, keys, _, lo, hi = _bins(frame_of(h), axis, by, "count", tail=tail)
     bins = _pandas(d.to_native())
     dz = _dense.dense(bins, keys, lo, hi, ["_n", "_sx"])

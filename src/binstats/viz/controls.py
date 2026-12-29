@@ -556,8 +556,8 @@ def presets(setting: Setting) -> list[Control]:
 
 
 #: The control groups, in sidebar order: each a function of the ``Setting`` that returns
-#: its controls. ``app.build(controls=...)`` adds groups, replaces them, or drops them
-#: (``None``); a dropped control's value is its default (the state's fallback).
+#: its controls. A project changes the mapping itself; the value of a control that is not
+#: there is its default (the state's fallback).
 GROUPS: Mapping[str, Callable[[Setting], list[Control]]] = {
     "cards": cards,
     "grouping": grouping,

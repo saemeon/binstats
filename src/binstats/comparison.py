@@ -52,6 +52,14 @@ def _check_bins(w: pd.DataFrame, keys: list[str], level: list[str]) -> None:
             raise ValueError(msg)
 
 
+def _check_along(columns: Sequence[str], along: Sequence[str]) -> None:
+    """Raise if an axis of ``along`` is an interval axis: its levels are bins, not values."""
+    for a in along:
+        if f"{a}_lo" in columns and f"{a}_hi" in columns:
+            msg = f"along takes time or category axes, not the interval axis {a!r}"
+            raise ValueError(msg)
+
+
 def _references(along: list[str], ref: Ref) -> dict[str, Any]:
     """Return the reference of each axis of ``along``: ``ref``, or its entry."""
     if isinstance(ref, Mapping):
@@ -114,7 +122,7 @@ def _pooled_levels(
             own_code = -2 - cast("int", i)
             others.append(o[(o[summed] != 0).any(axis=1)].assign(**{a: own_code}))
         added = pd.concat([p, *others])
-        labels = {-2 - i: f"others {level}" for i, level in enumerate(levels)}
+        labels = {-2 - i: OTHERS for i, _ in enumerate(levels)}
         # the others of a level; a pooled level has no reference itself
         new_refs = {a: lambda level: -2 - level if level >= 0 else None}
 
@@ -167,10 +175,7 @@ def _sides(
     along = [along] if isinstance(along, str) else list(along)
     refs = _references(along, ref)
     found = axes_of(nw.from_native(h).collect_schema().names())
-    for a in along:
-        if a in found and len(found[a]) > 1:
-            msg = f"along takes time or category axes, not the interval axis {a!r}"
-            raise ValueError(msg)
+    _check_along(list(found) + [c for cols in found.values() for c in cols], along)
     owners = {c: a for a, cols in found.items() for c in cols}
     kept = dict.fromkeys([*along, *(owners[c] for c in keys)])
     p = _pandas(project(h, *kept))
@@ -183,7 +188,12 @@ def _sides(
     for a in along:
         if _pooled(refs[a]):
             rest = [c for c in [*along, *keys] if c != a]
-            side = side.groupby(rest, as_index=False, dropna=False).agg(combine)
+            if rest:
+                side = side.groupby(rest, as_index=False, dropna=False).agg(combine)
+            else:
+                side = pd.DataFrame(
+                    {m: [side[m].agg(how)] for m, how in combine.items()}
+                )
             side[a] = refs[a]
     current = p.merge(pairs, on=along)
     reference = side.rename(columns=dict(zip(along, targets, strict=True))).merge(
@@ -296,6 +306,8 @@ def _chunks(n: int, width: int) -> list[slice]:
 
 def _finite_edges(dz: _dense.Dense, rows: np.ndarray) -> np.ndarray:
     """Return the edges of the groups ``rows``, one row each; NaN where not finite."""
+    shared = dz.lo.shape[0] == 1  # one row for every group
+    rows = np.zeros_like(rows) if shared else rows
     edges = np.concatenate([dz.lo[rows], dz.hi[rows]], axis=1)
     return np.where(np.isfinite(edges), edges, np.nan)
 
@@ -389,6 +401,7 @@ def distance(
     along_axes = [along] if isinstance(along, str) else list(along)
     refs = _references(along_axes, ref)
     columns = frame_of(h).collect_schema().names()
+    _check_along(columns, along_axes)
     by_keys = keys_of(columns, by)
     owners = {c: a for a, cols in axes_of(columns).items() for c in cols}
     kept = dict.fromkeys([*along_axes, *(owners[c] for c in by_keys), axis])
@@ -591,12 +604,13 @@ def polarization(
     Handcock and Morris (1998): the distribution at the level is shifted so that its
     median equals that of the reference. Its values are then expressed as quantile
     ranks of the reference distribution (the relative distribution). The result is
-    exact at the bin edges of the reference; between them, the relative density is
-    taken as constant.
+    exact for the binned distributions; the bins of the two sides may differ. A value
+    outside the reference's range has rank 0 or 1.
     """
     along_axes = [along] if isinstance(along, str) else list(along)
     refs = _references(along_axes, ref)
     columns = frame_of(h).collect_schema().names()
+    _check_along(columns, along_axes)
     by_keys = keys_of(columns, by)
     owners = {c: a for a, cols in axes_of(columns).items() for c in cols}
     p = _pandas(
@@ -612,15 +626,14 @@ def polarization(
     m, _ = _dense.median_mad(dz, w)
     both, i, j = _pair_rows(dz, pairs, along_axes, by_keys)
     parts = []
-    for c in _chunks(len(i), 2 * dz.lo.shape[1]):
-        if dz.lo.shape[0] == 1:  # one grid: its finite edges
-            grid = np.unique(np.concatenate([dz.lo, dz.hi]))
-            grid = grid[np.isfinite(grid)]
-            edges = np.broadcast_to(grid, (len(i[c]), len(grid)))
-        else:  # the reference's own finite edges
-            edges = _padded(np.sort(_finite_edges(dz, j[c]), axis=1))
+    for c in _chunks(len(i), 4 * dz.lo.shape[1]):
+        shift = (m[i[c]] - m[j[c]])[:, None]  # to the reference's median
+        # the finite edges of both sides, the level's moved with its median
+        own = _finite_edges(dz, i[c]) - shift
+        edges = np.concatenate([_finite_edges(dz, j[c]), own], axis=1)
+        edges = _padded(np.sort(edges, axis=1))
         q = _dense.cdfs(_dense.take(dz, j[c]), w[j[c]], edges)
-        shifted = edges + (m[i[c]] - m[j[c]])[:, None]  # to the reference's median
+        shifted = edges + shift
         r = _dense.cdfs(_dense.take(dz, i[c]), w[i[c]], shifted)
         ends = np.zeros((len(i[c]), 1))
         q = np.concatenate([ends, q, ends + 1], axis=1)

@@ -1,6 +1,6 @@
 """Two of the demo's pages in a compute cockpit (dash-cockpit), each page a group of tiles.
 
-Needs dash-cockpit (``uv sync --group test`` installs it from ``../dash-cockpit``). Run
+Needs dash-cockpit (in the group ``test``, which ``uv sync`` installs). Run
 ``uv run python examples/viz_demo/cockpit.py [port]`` (8050), then open
 http://127.0.0.1:8050. The rides page has two fan charts with their own settings; a
 click on the map selects a region for every tile of the page. Each page's backend is

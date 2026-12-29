@@ -135,9 +135,15 @@ def output(*, sort: bool) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """
 
     def decorate(func: Callable[..., Any]) -> Callable[..., Any]:
+        first = next(iter(inspect.signature(func).parameters.values()))
+        # a positional-only frame leaves its name free for an axis (``filter``)
+        frame_name = None if first.kind is first.POSITIONAL_ONLY else first.name
+
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             ordered = kwargs.pop("sort", sort)
+            if not args and frame_name in kwargs:
+                args = (kwargs.pop(frame_name),)
             if args:
                 args = (_widened(args[0]), *args[1:])
             source = _source(args, kwargs)

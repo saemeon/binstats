@@ -19,7 +19,7 @@ from ._axes import edges as valid_edges
 from ._axes import interval, measure_kind, snap, validated
 from ._axes import keys as _keys_of
 from ._native import native, output
-from .ops import _collect, _pandas
+from .ops import _collect, _join, _pandas
 
 if TYPE_CHECKING:
     from narwhals.typing import Frame, IntoFrame, IntoFrameT
@@ -497,7 +497,7 @@ def _cdf(
         # the points are in the library of `d`: both eager or both lazy
         bins: Any = d
         d = (
-            bins.join(points, on=on, how="inner")
+            _join(bins, points, on=on, how="inner")
             if on
             else bins.join(points, how="cross")
         )

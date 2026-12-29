@@ -1,6 +1,6 @@
 # Architecture
 
-The user-facing design is `docs/histogram.md` (§1–7 the object and API, §8 decisions) and `docs/viz_composition.md`. This page lists the layers and rules for working on the code. The dash-cockpit fit: `devdocs/cockpit_fit.md`.
+The design is `devdocs/design/histogram.md` (§1–7 the object and API, §8 decisions) and `devdocs/design/viewer.md`. This page lists the layers and rules for working on the code. The dash-cockpit fit: `devdocs/cockpit_fit.md`.
 
 ## binstats layers
 Each layer builds only on those before it.

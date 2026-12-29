@@ -105,6 +105,7 @@ def test_every_function_with_tail_has_a_call():
         n
         for n in functions
         if "tail" in inspect.signature(getattr(binstats, n)).parameters
+        and not n.startswith("prep_")  # chart tables: always pandas
     }
     assert with_tail == set(CALLS)
 

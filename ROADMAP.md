@@ -6,7 +6,7 @@ Statistics on binned distributions on any engine, and their Dash viewer.
 - [ ] [Docs site online](#docs-site-online) (owner)
 ## Review
 ## Ideas
-- Uncertainty of binned statistics (`docs/histogram.md` §9, not built yet); after the first release
+- Uncertainty of binned statistics (`devdocs/design/histogram.md` §9, not built yet); after the first release
 - Viewer: `compute._date(period)` runs with an empty period when a page has a time axis but no period is chosen (`pd.Timestamp("")` is NaT); found while typing, behaviour not changed
 - Viewer: `spec.validate` does not check that a `Reference` has the field its kind needs (`axis`, `card`, `offset`); found while typing
 - Viewer: `state.selection_after` can return None for a checklist; found while typing

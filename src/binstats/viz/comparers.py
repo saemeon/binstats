@@ -4,7 +4,7 @@ The reference is another card's series (one method against another), a group alo
 facet (all groups pooled, the other groups, one group: ``binstats.pair`` gives its
 histogram, the same statistic and steps are computed on it) or a period (earlier, the
 first). A comparer is an operation on the two aligned values (``COMPARERS``: a
-difference, a ratio, a log ratio, an index); ``app.build(comparers=...)`` adds, replaces
+difference, a ratio, a log ratio, an index); a project adds its own there.
 Pure functions, no Dash; ``compute`` composes them into the cards' series.
 """
 
@@ -177,33 +177,22 @@ def reference_histogram(h: pl.DataFrame, ref: Reference) -> pl.DataFrame:
     return found.filter(pl.any_horizontal(pl.col(names).fill_null(0) != 0))
 
 
-def months(offset: pd.DateOffset) -> int | None:
-    """Return an offset in whole months (None: it has days, hours, …)."""
-    kwds = dict(offset.kwds)
-    if not kwds or set(kwds) - {"months", "years"}:
-        return None
-    return int(kwds.get("months", 0)) + 12 * int(kwds.get("years", 0))
-
-
 def lagged(
     table: pl.DataFrame, time: str, keys: list[str], offset: pd.DateOffset
 ) -> pl.DataFrame:
-    """Return each series' value ``offset`` earlier as ``ref``, by ``keys`` and the time axis; an offset in months by month, whatever the day (month-end dates too)."""
-    n = months(offset)
-    if n is not None:
-        month = pl.col(time).dt.year().cast(pl.Int64) * 12 + pl.col(
-            time
-        ).dt.month().cast(pl.Int64)
-        own = table.select(*keys, time, _month=month)
-        earlier = table.select(*keys, _month=month + n, ref=pl.col("value"))
-        return own.join(
-            earlier, on=[*keys, "_month"], how="inner", nulls_equal=True
-        ).drop("_month")
-    later = pd.to_datetime(table[time].to_pandas()) + offset
-    shifted = table.select(*keys, ref=pl.col("value")).with_columns(
-        pl.Series(time, later.dt.date).cast(table.schema[time])
+    """Return each series' value ``offset`` earlier as ``ref``, by ``keys`` and the time axis; periods without an earlier one are left out (matched as the comparisons of binstats: monthly data by month, whatever the day)."""
+    found = binstats.references(table[time].unique().to_list(), offset)
+    periods = pl.DataFrame(
+        {time: list(found), "_ref": list(found.values())},
+        schema={time: table.schema[time], "_ref": table.schema[time]},
     )
-    return shifted
+    earlier = table.select(*keys, _ref=pl.col(time), ref=pl.col("value"))
+    return (
+        table.select(*keys, time)
+        .join(periods, on=time)
+        .join(earlier, on=[*keys, "_ref"], how="inner", nulls_equal=True)
+        .drop("_ref")
+    )
 
 
 def based(table: pl.DataFrame, time: str, keys: list[str]) -> pl.DataFrame:

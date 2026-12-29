@@ -132,3 +132,18 @@ Renderers get the distribution's number format as `axisformat` (`export.FRAME`, 
 
 ## [2026-12-29] decision | The plotly charts belong to `binstats.charts`
 The plotly versions of the fan, shares, heatmap and ridges moved from `viz/figures.py` to `binstats.charts` as `plotly_<kind>`, next to `plot_<kind>` (matplotlib); both take the same mapping or table. `binstats.viz` is the Dash viewer and draws with them; the drawings only the viewer needs (maps, flows, waterfalls, lines) stay in `viz/figures.py` (owner). Rejected: `charts.plotly.plot_<kind>` (says plot twice, a module named like the library), `backend="plotly"` (other return type and options), a package of its own (another release to keep in step; the split is mostly a move later). Promise: same table, same meaning; not the same options or look. Revisit if someone needs the charts without histograms, or when they are merged with a house-style copy.
+
+## [2026-12-29] done | Faults found by the review of the package
+Four review agents and an own check. Core and viewer faults fixed, each with a regression test in `tests/binstats/test_review_faults.py` and `tests/viz/test_review_faults.py`, seen failing on the old code; the list is in `CHANGELOG.md` (0.0.2). References in months match by month where each month has one date, one rule for core and viewer (`_axes.references`); weekly data match by day. `polarization` evaluates both sides' edges and counts weight where the reference has none.
+
+## [2026-12-29] decision | One structure for the documentation
+Home, get started, concepts, how-to, viewer, reference (owner). Each page has one purpose; the design notes moved to `devdocs/design/`; train delays are the one dataset, except for the contributions page of the viewer guide (power output) and the pictures of the views (the demo). The code of every page runs in the tests. Rejected: keeping the design notes in the user docs (they explain why, not how).
+
+## [2026-12-29] decision | dash-reportbuilder is no dependency group any more
+Its path source broke `uv sync` in a fresh clone. The Word report of the demo needs it installed by hand (`examples/viz_demo/report.py`). Revisit when it is on PyPI.
+
+## [2026-12-29] decision | A Spark session that does not start fails in CI
+CI skipped 299 tests per job without a sign. CI installs Java 17 and the fixture raises when `CI` is set; on Python 3.14 the Spark tests skip, since pyspark 3.5.4 does not support it.
+
+## [2026-12-29] decision | No viewer statistic moves to the core
+Considered: a truncated mean (`mean_between`), the distribution core, a group split (`contributions`). None moves (owner). The truncated mean is a chain, `h.pipe(filter, x=slice(a, b)).pipe(mean, "x")`; the core is a method of its own with several choices (smoothing, width, floor); the split of a change is `decompose_growth` and `decompose_mean`. No `truncate` either: it would be `filter`, and Polars uses the name for dates. Of the planned step on the viewer, only the split of `compute.py` remains; general one-period charts in `binstats.charts` and maps as an optional module wait for a need. Revisit if per-group limits are needed: `filter` could take a table of limits, as `cdf` takes its points.

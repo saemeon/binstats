@@ -60,11 +60,6 @@ def level(i: int, axis: str) -> str:
     return card(i, f"level:{axis}")
 
 
-def is_switch(key: str) -> bool:
-    """Return whether a key is a card's switch (on or off)."""
-    return is_card(key) and key.endswith(":on")
-
-
 def under(values: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     """Return the values whose key starts with ``prefix``, by the rest of their key."""
     return {

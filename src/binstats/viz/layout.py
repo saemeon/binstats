@@ -4,7 +4,7 @@ Every component id is ``{"page", "role", "key"}`` (``cid``), so callbacks can ma
 page's controls, facets, links and chips with ``ALL``. Each kind of control is drawn by
 a function in ``COMPONENTS``; the sections of controls (the view, the cards, the
 filters, each chart's own) are placed by an arrangement (``ARRANGEMENTS``: ``sidebar``, ``cockpit``).
-``app.build(components=..., arrangement=...)`` replaces either.
+A project adds a kind to ``COMPONENTS``; ``app.build(arrangement=...)`` takes an arrangement of its own.
 """
 
 import functools

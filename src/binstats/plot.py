@@ -77,6 +77,7 @@ def _cells(
     group: str | None = None,
     freq: str | None = None,
     weight: str = "count",
+    moments: bool = False,
 ) -> pd.DataFrame:
     """Return the weight per value of `x`, group and bin of `axis`.
 
@@ -97,11 +98,14 @@ def _cells(
     group : str, optional
         Axis or column whose values form groups, e.g. ``"region"``. If None,
         one group, ``"all"``.
-    freq : {'Y', 'Q', 'M'}, optional
+    freq : {None, 'Y', 'Q', 'M'}
         Period of a time axis `x`: each time is replaced by the start of its year,
         quarter or month. If None, the times as they are.
     weight : str
         Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    moments : bool
+        If True, the weight is ``sum_weight``; ``count`` and ``sum_x``, ``min_x``,
+        ``max_x`` hold the histogram's own, where it has them.
     """
     found = axes_of(nw.from_native(h).collect_schema().names())
 
@@ -132,6 +136,10 @@ def _cells(
             "count": p[weight].astype(float),
         }
     )
+    if moments:
+        out = out.rename(columns={"count": "sum_weight"})
+        stored = {"count": "count", **{f"{m}_{axis}": f"{m}_x" for m in ("sum", "min", "max")}}  # fmt: skip
+        out = out.assign(**{new: p[old] for old, new in stored.items() if old in p})
     return out.sort_values(["row", "group", "x_lo", "x_hi"], ignore_index=True)
 
 
@@ -205,6 +213,8 @@ def prep_fan_plot(
     x: str = "date",
     freq: str | None = None,
     weight: str = "count",
+    spread: str = "uniform",
+    tail: str | None = None,
     x_labels: Mapping[Any, str] | None = None,
     median: bool = True,
     color: ColorType = "#4d4d4d",  # charts.COLORS['dark_gray']
@@ -232,11 +242,19 @@ def prep_fan_plot(
         category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
-    freq : {'Y', 'Q', 'M'}, optional
+    freq : {None, 'Y', 'Q', 'M'}
         Period of a time axis `x`: each time is replaced by the start of its year,
         quarter or month. If None, the times as they are.
     weight : str
         Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    spread : {'uniform', 'mean_split'}
+        How the weight is spread within a bin. If 'uniform', evenly. If 'mean_split',
+        split at the bin's mean into two even parts that keep the bin's mean; needs
+        ``count`` and ``sum_<axis>``.
+    tail : {None, 'edge', 'minmax'}
+        How an open outer bin is handled. If 'edge', its weight is put on its finite
+        edge. If 'minmax', it is closed at the smallest or largest value
+        (``min_<axis>``, ``max_<axis>``). If None, it stays open.
     x_labels : mapping, optional
         Tick labels of the values of `x` that are strings, keyed by the value; also
         their order.
@@ -260,13 +278,16 @@ def prep_fan_plot(
         *sorted((v for v in quantiles if v > 0.5), reverse=True),
         0.5,
     ]
-    d = _cells(h, axis, x=x, freq=freq, weight=weight)
+    d = _cells(h, axis, x=x, freq=freq, weight=weight, moments=True)
     by = ["row", "group"]
+    options: Any = {"by": by, "weight": "sum_weight", "spread": spread}
     # every group, also one without weight (NaN)
-    groups = total(d, "x", by=by)
-    plain = export(quantile(d, "x", levels, by=by), "q", by=by, groups=groups)
+    groups = total(d, "x", by=by, weight="sum_weight")
+    plain = export(
+        quantile(d, "x", levels, **options, tail=tail), "q", by=by, groups=groups
+    )
     edge = export(
-        quantile(d, "x", levels, by=by, tail="edge"), "q", by=by, groups=groups
+        quantile(d, "x", levels, **options, tail="edge"), "q", by=by, groups=groups
     )
     # a quantile in an open tail is capped at the outermost finite edge (the
     # median is not)
@@ -364,7 +385,7 @@ def prep_ridge_plot(
     group : str, optional
         Axis or column whose values form groups, e.g. ``"region"``. If None,
         one group, ``"all"``.
-    freq : {'Y', 'Q', 'M'}, optional
+    freq : {None, 'Y', 'Q', 'M'}
         Period of a time axis `x`: each time is replaced by the start of its year,
         quarter or month. If None, the times as they are.
     weight : str
@@ -516,7 +537,7 @@ def prep_shares_plot(
     group : str, optional
         Axis or column whose values form groups, e.g. ``"region"``. If None,
         one group, ``"all"``.
-    freq : {'Y', 'Q', 'M'}, optional
+    freq : {None, 'Y', 'Q', 'M'}
         Period of a time axis `x`: each time is replaced by the start of its year,
         quarter or month. If None, the times as they are.
     weight : str
@@ -630,7 +651,7 @@ def prep_heatmap_plot(
         category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
         each value at the lower edge of its bin; an open bin's edge, ``-inf``,
         cannot be placed.
-    freq : {'Y', 'Q', 'M'}, optional
+    freq : {None, 'Y', 'Q', 'M'}
         Period of a time axis `x`: each time is replaced by the start of its year,
         quarter or month. If None, the times as they are.
     weight : str

@@ -77,6 +77,11 @@ def dense(
     else:
         groups = pd.DataFrame(index=[0])
     n_groups = len(groups)
+    if not len(bins):  # an empty histogram: one bin without weight
+        empty = np.full((1, 1), np.inf)
+        return Dense(
+            groups, empty, empty, {c: np.zeros((n_groups, 1)) for c in columns}
+        )
     if grid is not None:
         edges_lo, edges_hi = grid
         index = pd.MultiIndex.from_arrays([edges_lo, edges_hi])
@@ -88,7 +93,7 @@ def dense(
         # where its group starts (rows sorted by group, then edges)
         starts = np.r_[0, np.flatnonzero(np.diff(gid)) + 1]
         col = np.arange(len(gid)) - starts[gid]
-        n_bins = int(col.max()) + 1 if len(col) else 0
+        n_bins = int(col.max()) + 1
         edges_lo = np.full((n_groups, n_bins), np.inf)
         edges_hi = np.full((n_groups, n_bins), np.inf)
         edges_lo[gid, col] = lows
@@ -428,6 +433,10 @@ def relative_polarization(q: np.ndarray, r: np.ndarray) -> tuple[np.ndarray, ...
     low = np.where(valid & (b > a), g * (b - a) * (0.5 - (a + b) / 2), 0.0)
     a, b = np.maximum(u0, 0.5), u1
     up = np.where(valid & (b > a), g * (b - a) * ((a + b) / 2 - 0.5), 0.0)
+    # weight between two points of the same rank (no reference weight there) has it
+    held = np.where(valid, 0.0, r1 - r0)
+    low = low + held * np.maximum(0.5 - u0, 0.0)
+    up = up + held * np.maximum(u0 - 0.5, 0.0)
     lower, upper = low.sum(axis=1), up.sum(axis=1)
     return 4 * (lower + upper) - 1, 8 * lower - 1, 8 * upper - 1
 

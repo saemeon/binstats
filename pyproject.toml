@@ -40,9 +40,6 @@ Changelog = "https://github.com/saemeon/binstats/blob/main/CHANGELOG.md"
 [dependency-groups]
 # dash-cockpit: the conformance check of the cockpit backend (binstats.viz.backend)
 test = ["pytest", "pytest-cov", "scipy", "pyarrow", "dash-cockpit>=0.0.1", "binstats[viz,spark,charts]"]
-# the demo's Word report (examples/viz_demo/report.py). dash-reportbuilder is not on
-# PyPI: CI does not install this group, and the report test skips there.
-cockpit = ["dash-cockpit[report]>=0.0.1", "dash-reportbuilder"]
 doc = [
     "mkdocs",
     "mkdocs-material",
@@ -50,18 +47,14 @@ doc = [
     "mike",
     "mkdocs-gallery",
     # the gallery runs the examples, which draw with binstats.charts
-    "binstats[charts]",
+    "binstats[plotly]",
 ]
 lint = ["ruff", "prek", "ty"]
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
-    { include-group = "cockpit" },
     { include-group = "doc" },
 ]
-
-[tool.uv.sources]
-dash-reportbuilder = { path = "../dash-reportbuilder", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0", "setuptools-scm>=8.0"]
@@ -129,6 +122,7 @@ ignore = [
 "__init__.py" = [
     "F403", # allow *-imports in __init__.py files
     "F401", # ignore unused imports in __init__.py files
+    "E402", # the check of the extra comes before the imports that need it
 ]
 # tests, examples and benchmarks hold no re-usable code: no type hints enforced
 "tests/**/*.py" = ["ANN", "D103"]

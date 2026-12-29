@@ -1,6 +1,6 @@
 # Repo notes and development files; not part of the sdist.
 exclude CLAUDE.md ROADMAP.md .python-version
-exclude .copier-answers.yml .pre-commit-config.yaml .gitattributes .gitignore uv.lock mkdocs_hooks.py
+exclude .copier-answers.yml .pre-commit-config.yaml .gitattributes .gitignore uv.lock
 prune devdocs
 prune .claude
 prune .vscode

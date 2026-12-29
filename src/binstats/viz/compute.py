@@ -1354,15 +1354,17 @@ def _band_edges(page: Page) -> list[float]:
 def fan_table(h: pl.DataFrame, page: Page, *, quantiles: str = "many") -> pl.DataFrame:
     """Return the fan chart table of the page's axis over time, the selection as one population (``binstats.prep_fan_plot``)."""
     with warnings.catch_warnings():
-        warnings.simplefilter(
-            "ignore"
-        )  # quantiles in an open tail are capped at its edge
+        # quantiles in an open tail are capped at its edge
+        warnings.simplefilter("ignore")
+        content = distribution_of(page)
         fan = binstats.prep_fan_plot(
             h,
-            distribution_of(page).axis,
+            content.axis,
             quantiles=quantiles,
             x=time_of(page).name,
             weight=page.weight,
+            spread=content.spread,
+            tail=content.tail,
         )
     return _chart_table(fan)
 
@@ -1712,6 +1714,22 @@ def contributions_by_group(
                 {"contribution": "value"}
             )
             keys = key_columns(levels, [group])
+            # a group that is there in one of the two periods only has a part of 0 in the other
+            every = (
+                levels.select(time)
+                .unique()
+                .join(levels.select(keys).unique(), how="cross")
+            )
+            levels = (
+                every.join(
+                    levels.with_columns(_there=True),
+                    on=[time, *keys],
+                    how="left",
+                    nulls_equal=True,
+                )
+                .with_columns(value=pl.when("_there").then("value").otherwise(0.0))
+                .drop("_there")
+            )
             then = comparers_.lagged(levels, time, keys, time_of(page).ref)
             table = levels.join(
                 then, on=[time, *keys], how="left", nulls_equal=True

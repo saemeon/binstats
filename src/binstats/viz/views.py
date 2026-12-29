@@ -16,6 +16,7 @@ a new slot key adds a slot.
 
 import dataclasses
 import itertools
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, cast
@@ -39,6 +40,8 @@ from .spec import (
     time_of,
 )
 from .state import ViewState
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -73,7 +76,7 @@ def facts(page: Page, h: pl.DataFrame | pl.LazyFrame) -> frozenset[str]:
     grouped), ``bands``, ``level``, ``measures``, ``map``, ``flows``, ``map_flows``
     (flows ending on the map's regions), ``interval_facet``. The histogram:
     ``measure:<name>`` for each measure; ``positive`` (the distribution axis has no
-    negative values); ``variance`` and ``theil`` (the stored sums they need for the
+    negative values), ``around_zero`` (it has values on both sides of zero); ``variance`` and ``theil`` (the stored sums they need for the
     distribution axis).
     """
     schema = binstats.schema(h)
@@ -102,8 +105,12 @@ def facts(page: Page, h: pl.DataFrame | pl.LazyFrame) -> frozenset[str]:
             if present
         }
         axis = content.axis
-        if axis in schema.axes and stored_edges(h, axis)[0] >= 0:
-            found.add("positive")
+        if axis in schema.axes:
+            stored = stored_edges(h, axis)
+            if stored[0] >= 0:
+                found.add("positive")
+            if stored[0] < 0 < stored[-1]:
+                found.add("around_zero")
         if {f"sum_{axis}", f"sum_{axis}_sq"} <= set(schema.measures):
             found.add("variance")
         if {f"sum_{axis}", f"sum_{axis}_log", f"sum_{axis}_xlog"} <= set(
@@ -113,6 +120,18 @@ def facts(page: Page, h: pl.DataFrame | pl.LazyFrame) -> frozenset[str]:
     elif content.measures is not None:
         found.add("measures")
     return frozenset(found)
+
+
+def drawn(view: "View", view_state: ViewState) -> tuple[go.Figure, bool]:
+    """Return the view's figure and whether the view failed: then a note with the error (the page keeps working); a note too if the selection leaves nothing to compute on."""
+    if view_state.selection.is_empty():
+        return figures.message(figures.EMPTY), False
+    try:
+        return view.draw(view_state), False
+    except Exception as error:
+        logger.exception("view %r on page %r failed", view.label, view_state.page.name)
+        words = f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"
+        return figures.message(words[:300]), True
 
 
 def offered(registry: Mapping[str, View], have: frozenset[str]) -> dict[str, str]:
@@ -425,7 +444,7 @@ def diverging_shares(state: ViewState) -> go.Figure:
     of = (
         "the period's total"
         if state.option("normalize", "self") == "self"
-        else "January's total of the same year"
+        else "the first period's total of the same year"
     )
     title = f"Shares of {_content(state).axis_label}, below and above zero (of {of})"
     return _over_time(*_diverging_table(state), title)
@@ -587,7 +606,9 @@ def contributions(state: ViewState) -> go.Figure:
         else False
     )
     note = (
-        f" (the parts approximate it: up to {gap:{fmt}} apart)" if approximate else ""
+        f" (the parts approximate it: up to {figures.text(gap, fmt)} apart)"
+        if approximate
+        else ""
     )
     title = f"{state.statistics_label((card,))}: each {group}'s contribution to {what}{note}"
     return figures.contributions(
@@ -909,7 +930,7 @@ def histogram(state: ViewState) -> go.Figure:
 
 
 def lorenz(state: ViewState) -> go.Figure:
-    """Draw the Lorenz curve in the period: the share of the axis's total held by the lowest share of the weight."""
+    """Draw the Lorenz curve in the period: the share of the axis's total held by the lowest share of the counts (``binstats.lorenz`` weighs by the count)."""
     content = _content(state)
     curve, ratios = compute.lorenz(
         state.selection, state.page, state.period, _compared(state), state.grids
@@ -922,7 +943,7 @@ def lorenz(state: ViewState) -> go.Figure:
         "q",
         "lorenz",
         f"Lorenz curve of {content.axis_label}{state.when}{note}",
-        x_label="share of the weight, lowest first",
+        x_label="share of the counts, lowest first",
         x_format=".0%",
         y_format=".0%",
         diagonal=True,
@@ -1281,7 +1302,7 @@ VIEWS: Mapping[str, Mapping[str, View]] = {
         ),
         "diverging": View(
             "Shares in the bins around zero",
-            _needs(*_DT, "shares"),
+            _needs(*_DT, "shares", "around_zero"),
             diverging_shares,
             (
                 Control(
@@ -1289,7 +1310,10 @@ VIEWS: Mapping[str, Mapping[str, View]] = {
                     "Shares of",
                     "radio",
                     "self",
-                    {"self": "Each period's total", "base": "January of the same year"},
+                    {
+                        "self": "Each period's total",
+                        "base": "First period of the same year",
+                    },
                 ),
             ),
             export=_diverging_table,

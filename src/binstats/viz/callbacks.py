@@ -20,29 +20,19 @@ import polars as pl
 from dash import ALL, Dash, Input, Output, State, ctx, dcc, no_update
 
 from . import controls as controls_
-from . import data, figures, keys, layout, state
+from . import data, keys, layout, state
 from . import export as export_
 from .layout import cid
 from .spec import Control, Distribution, Page, Step, grids_of
 from .state import ViewState, slot_key, slots
-from .views import View
+from .views import View, drawn
 
 logger = logging.getLogger(__name__)
 
 
 def draw(view: View, view_state: ViewState) -> go.Figure:
-    """Return the view's figure; a note if the selection leaves nothing to compute on, or if the view fails (the page keeps working)."""
-    if view_state.selection.is_empty():
-        return figures.message(figures.EMPTY)
-    try:
-        return view.draw(view_state)
-    except Exception as error:
-        logger.exception("view %r on page %r failed", view.label, view_state.page.name)
-        return figures.message(
-            f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"[
-                :300
-            ]
-        )
+    """Return the view's figure, or a note (``views.drawn``)."""
+    return drawn(view, view_state)[0]
 
 
 def table_of(

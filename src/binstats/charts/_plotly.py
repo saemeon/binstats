@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .._extras import require
 from ._common import Curves, as_coords, is_time, row_ticks
 from .fan import fan_table
 from .heatmap import heatmap_table
@@ -12,6 +13,8 @@ from .shares import shares_table
 
 if TYPE_CHECKING:
     import pandas as pd
+
+    require("plotly", "plotly")
     import plotly.graph_objects as go
 
 __all__ = ["plotly_fan", "plotly_heatmap", "plotly_ridge", "plotly_shares"]
@@ -94,6 +97,7 @@ def plotly_fan(
     >>> values = np.quantile(samples, q, axis=1).T
     >>> fig = charts.plotly_fan({w: (q, v) for w, v in zip(weeks, values)})
     """
+    require("plotly", "plotly")
     import plotly.graph_objects as go
 
     coords = as_coords(data, fan_table)
@@ -127,6 +131,7 @@ def _bars(
     coords: pd.DataFrame, names: pd.Series, title: str | None, fmt: str | None
 ) -> go.Figure:
     """Return segments from ``floor`` to ``value`` over ``[x, x + width)``, one trace per name."""
+    require("plotly", "plotly")
     import plotly.graph_objects as go
 
     unit = DAY_MS if is_time(coords["x"]) else 1
@@ -296,6 +301,7 @@ def plotly_ridge(
     ... }
     >>> fig = charts.plotly_ridge(curves)
     """
+    require("plotly", "plotly")
     import plotly.graph_objects as go
 
     coords = as_coords(data, ridge_table)

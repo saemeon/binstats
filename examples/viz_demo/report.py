@@ -1,6 +1,8 @@
 """A Word report of the demo cockpit's two pages, written from a script: no app runs.
 
-Needs dash-cockpit with its extra ``report`` (``uv sync --group test`` installs it). Run
+Needs dash-cockpit with its extra ``report``, whose package dash-reportbuilder is not on
+PyPI; with a checkout of it next to this one:
+``uv pip install -e ../dash-reportbuilder "dash-cockpit[report]"``. Run
 ``uv run python examples/viz_demo/report.py [out.docx]`` (default: ``viz_demo_report.docx``
 in the current folder). Each tile of the cockpit's start state is run for export, in
 reading order; kaleido draws the figures.

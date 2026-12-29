@@ -496,7 +496,8 @@ def boxplot(
 ) -> IntoFrameT:
     """Return the boxplot statistics of `axis` per group.
 
-    The columns are those that ``matplotlib.axes.Axes.bxp`` accepts.
+    ``matplotlib.axes.Axes.bxp`` draws the result once its quartile columns have
+    matplotlib's names: ``box.rename(columns={"Q1": "q1", "Q2": "med", "Q3": "q3"})``.
 
     Parameters
     ----------
@@ -756,8 +757,8 @@ def _curves(
 
 
 def _peak(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Return the position of each row's maximum and whether the row has one."""
-    has = np.isfinite(y).any(axis=1)
+    """Return the position of each row's maximum and whether the row has a peak (some weight)."""
+    has = (np.isfinite(y) & (y > 0)).any(axis=1)
     return np.argmax(np.where(np.isfinite(y), y, -np.inf), axis=1), has
 
 
@@ -833,6 +834,9 @@ def half_width(density: IntoFrameT, axis: str, level: float = 0.5) -> IntoFrameT
     the width at ``exp(-2)`` over the width at 0.5 the tails (1.70 for a normal
     distribution).
     """
+    if not 0 < level < 1:
+        msg = f"level must lie in (0, 1), got {level}"
+        raise ValueError(msg)
     groups, x, y = _curves(density, axis)
     top, has = _peak(y)
     rows = np.arange(len(y))
@@ -1180,7 +1184,15 @@ def theil(
     mean = s / n
     t = xlog / s - mean.log()
     mld = mean.log() - log / n
-    return cast("IntoFrameT", sums.select(*keys, t.alias("theil"), mld.alias("mld")))
+    held = (n != 0) & (s != 0)  # a group without units or value has no index
+    return cast(
+        "IntoFrameT",
+        sums.select(
+            *keys,
+            nw.when(held).then(t).alias("theil"),
+            nw.when(held).then(mld).alias("mld"),
+        ),
+    )
 
 
 def _inequality_sums(h: Frame, value: str, by: str | Sequence[str] | None) -> Frame:

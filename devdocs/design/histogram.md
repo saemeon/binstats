@@ -97,12 +97,12 @@ it:
 
 | Layer | Module | What | Rule |
 |---|---|---|---|
-| object and operations | `axes`, `schema`, `build`, `ops` | the conventions; build, reshape, filter, stack | return a histogram |
+| object and operations | `_axes`, `schema`, `build`, `ops` | the conventions; build, reshape, filter, stack | return a histogram |
 | representations | `representations` | `cdf`, `quantile`, `mass`, `density` | the only code that spreads weight within a bin and treats open bins |
 | measures | `stats` | statistics of a distribution | computed from the sums or the representations only |
-| comparisons | `comparison` | each level of `along` next to its reference `ref` | shared by the decompositions (and later the distances) |
+| comparisons | `comparison` | each level of `along` next to its reference `ref` | shared by the decompositions and the distances |
 | decompositions | `decomposition` | contributions, the mean / quantile / variance splits, Shapley, inequality into groups | parts that add up to a difference (or a level) |
-| indices | `indices` | quantile shape and ratios, shares, rigidity, Lorenz shares, fixed-composition quantiles, quantile curves | arithmetic on measures and representations, no new statistic |
+| indices | `indices` | quantile shape and ratios, shares, Lorenz shares, fixed-composition quantiles, quantile curves | arithmetic on measures and representations, no new statistic |
 | export | `export` | `export(result, along, by=)` | a format step, no statistic: any long result (of `quantile`, `density`, `cdf`, ...) split into an `(along, values)` pair of numpy arrays per group, keyed by the group (numpy scalars); collected: the one layer that leaves the histogram world |
 
 A measure is a new statistic of the distribution, whichever representation it is computed
@@ -168,7 +168,7 @@ measures, a uniform spread and midpoints are used.
 | `mad(h, axis, by=)` | median absolute deviation, exact on even bins (`1.4826 * mad` is a Gaussian's sd); NumPy per group, no joins |
 | `huber(h, axis, by=, c=)` | Huber M-estimator of location on the bin representatives (null with weight in an open bin of unknown mean unless `tail` closes it), MAD as scale |
 | `mode(dens, axis)`, `half_width(dens, axis, level)` | from a `density(h, axis, grid, by=, smooth=)` result: the mode; the distance from it to where the density falls to `level` of its peak, left and right (asymmetry, tail heaviness as their ratios) |
-| `lmoments(h, axis, by=)` | L-moments from the binned quantile function (Hosking 1990): `l1` (mean), `l2` (half Gini's mean difference), `t3` (L-skewness), `t4` (L-kurtosis); NaN with an open bin unless `tail` closes it |
+| `lmoments(h, axis, by=)` | L-moments from the binned quantile function (Hosking 1990): `l1` (mean), `l2` (half Gini's mean difference), `t3` (L-skewness), `t4` (L-kurtosis); null with an open bin unless `tail` closes it |
 | `trimmed_mean(h, axis, trim, by=)` | mean between the quantiles `trim` and `1 - trim`, exact for the binned distribution; open tails in the trimmed part do not matter |
 | `theil(h, value, by=)` | Theil T and mean log deviation, exact from `count`, `sum_<value>`, `sum_<value>_xlog`, `sum_<value>_log` (the panel adds `x log x` and `log x`) |
 | `quantile_edges` | cut points of equal-mass groups (e.g. quintiles of a reference distribution) |

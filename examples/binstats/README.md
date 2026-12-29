@@ -1,8 +1,7 @@
-# Examples
+# How-to examples
 
-Statistics of binned data with **binstats**: build a histogram, compute statistics from
-it, and turn it into a chart's table with `binstats.prep_*_plot`, which
-`binstats.charts` draws with matplotlib (the charts also take plain numpy inputs).
-
-Each example runs on its own, from this repository with the `charts` extra installed:
+Each example solves one task on synthetic train delays. It runs on its own: download it,
+or run it from the repository with the extra `plotly` installed:
 `uv run python examples/binstats/<folder>/<file>.py`.
+
+[Which function?](../../howto/which_function.md) lists the functions by question.

@@ -160,7 +160,7 @@ def check(h: IntoFrame, *, level: str = "rows") -> None:
     ----------
     h : DataFrame
         Histogram: a pandas, Polars or PySpark frame.
-    level : {'schema', 'rows', 'full'}
+    level : {'rows', 'schema', 'full'}
         How deep to check; each level adds to the one before and costs more. If
         'schema', the column names and types, no data (every function checks these).
         If 'rows', also, in one pass over the rows: both edges of a bin or neither,

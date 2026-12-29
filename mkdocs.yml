@@ -11,17 +11,27 @@ copyright: "Copyright &copy; Simon Niederberger"
 
 nav:
   - Home: "index.md"
+  - Get started:
+      - A first histogram: "start/histogram.md"
+      - A first viewer page: "start/viewer.md"
+  - Concepts:
+      - The histogram: "concepts/histogram.md"
+      - Open bins and spread: "concepts/bins.md"
+      - Comparing with a reference: "concepts/comparing.md"
+  - How-to:
+      - Which function?: "howto/which_function.md"
+      - Examples: "generated/gallery"
   - Viewer:
-      - Build a viewer: "viewer.md"
-      - All views: "views.md"
-  - Examples: "generated/gallery"
-  - Functions:
+      - Describe a page: "viewer/describe.md"
+      - Use a page: "viewer/use.md"
+      - Extend the viewer: "viewer/extend.md"
+      - All settings: "viewer/settings.md"
+      - All views: "viewer/views.md"
+  - Reference:
       - binstats: "reference/binstats.md"
       - binstats.charts: "reference/charts.md"
-  - Design:
-      - The histogram: "histogram.md"
-      - The API: "histogram_api.md"
-      - How the viewer composes series: "viz_composition.md"
+      - binstats.viz: "reference/viz.md"
+      - Changelog: "reference/changelog.md"
 
 theme:
   name: material
@@ -80,7 +90,8 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.highlight
   - pymdownx.inlinehilite
-  - pymdownx.snippets
+  - pymdownx.snippets:
+      check_paths: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -106,7 +117,9 @@ plugins:
               warn_unknown_params: false
             docstring_section_style: spacy
             show_if_no_docstring: False
-            show_root_toc_entry: False
+            show_root_heading: True
+            show_root_toc_entry: True
+            show_root_full_path: False
             show_source: False
             heading_level: 3
             # show if an element is an attribute/class or function in the headers, but not in the ToC on the right

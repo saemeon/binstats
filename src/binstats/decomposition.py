@@ -444,13 +444,17 @@ def decompose_quantile(
 
     # into units of the axis: the secant density between w0 and w1, exact on bins
     pair = [*along_axes, *targets, *by_keys]
-    total = (structure + composition).groupby(level=pair).transform("sum")
+    total = (structure + composition).groupby(level=pair, dropna=False).transform("sum")
     density = (j * (t["F_ref_hi"] - t["F_ref_lo"]) + g * (t["F_hi"] - t["F_lo"])) / (
         2 * eps
     )
-    step = t.join(w.set_index(pair)[["w0", "w1"]], on=pair)
+    # a merge, not a join on the index: it matches null keys
+    step = t.index.to_frame(index=False).merge(
+        w[[*pair, "w0", "w1"]], on=pair, how="left"
+    )
+    step.index = t.index
     scale = ((step["w1"] - step["w0"]) / total).where(
-        total.abs() > 0, 1 / density.groupby(level=pair).transform("sum")
+        total.abs() > 0, 1 / density.groupby(level=pair, dropna=False).transform("sum")
     )
     out = pd.DataFrame(
         {
@@ -692,7 +696,7 @@ def decompose_mean_shapley(
     *,
     along: str | Sequence[str],
     ref: Ref,
-    groups: Sequence[str],
+    groups: str | Sequence[str],
     by: str | Sequence[str] | None = None,
 ) -> IntoFrameT:
     """Split the difference of a mean over several groupings at once.
@@ -749,6 +753,7 @@ def decompose_mean_shapley(
     exactly. With a single grouping, the parts equal the totals of
     :func:`decompose_mean`.
     """
+    groups = [groups] if isinstance(groups, str) else list(groups)
     columns = frame_of(h).collect_schema().names()
     by_keys = keys_of(columns, by)
     nested = [keys_of(columns, g) for g in groups]
@@ -778,11 +783,11 @@ def decompose_mean_shapley(
 def decompose_quantile_shapley(
     h: IntoFrameT,
     axis: str,
-    q: float = 0.5,
+    q: float | Sequence[float] = 0.5,
     *,
     along: str | Sequence[str],
     ref: Ref,
-    groups: Sequence[str],
+    groups: str | Sequence[str],
     by: str | Sequence[str] | None = None,
     weight: str = "count",
     tail: str | None = None,
@@ -799,8 +804,8 @@ def decompose_quantile_shapley(
         Histogram: a pandas, Polars or PySpark frame.
     axis : str
         Axis to measure, e.g. ``"delay"``.
-    q : float
-        Quantile level, in (0, 1].
+    q : float or sequence of float
+        Quantile levels, in (0, 1].
     along : str or sequence of str
         Axis or axes whose levels are compared, e.g. ``"date"``.
     ref : object
@@ -830,6 +835,7 @@ def decompose_quantile_shapley(
     DataFrame
         In the library of `h`. One row per level and group of `by`:
 
+        - ``q``: the quantile level, with several levels;
         - the `along` columns and ``<along>_ref``: the level and its reference;
         - the `by` columns;
         - ``composition_<grouping>``: the part of the mix of that grouping, given the
@@ -847,6 +853,20 @@ def decompose_quantile_shapley(
     if tail not in (None, "edge"):
         msg = "tail must be None or 'edge'"
         raise ValueError(msg)
+    if np.ndim(q) > 0:
+        kw: Any = {"along": along, "ref": ref, "groups": groups, "by": by}
+        split = [
+            _pandas(
+                decompose_quantile_shapley(
+                    h, axis, float(p), **kw, weight=weight, tail=tail
+                )
+            ).assign(q=float(p))
+            for p in cast("Sequence[float]", q)
+        ]
+        out = pd.concat(split, ignore_index=True)
+        found = out[["q", *(c for c in out.columns if c != "q")]]
+        return cast("IntoFrameT", found)
+    groups = [groups] if isinstance(groups, str) else list(groups)
     columns = frame_of(h).collect_schema().names()
     lo, hi = interval(columns, axis)
     by_keys = keys_of(columns, by)

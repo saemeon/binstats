@@ -1,6 +1,6 @@
 """The pictures of the documentation's page "Views": every view of the viewer, drawn on the demo's pages.
 
-Needs kaleido (the group ``cockpit``) and Chrome. Run
+Needs kaleido (``uv pip install kaleido``) and Chrome. Run
 ``uv run python examples/viz_demo/gallery.py [folder]`` (default: ``docs/images/views``)
 after a change to a view or to the demo's data; it writes ``<slot>-<view>.webp``.
 """

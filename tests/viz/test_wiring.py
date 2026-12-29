@@ -535,7 +535,7 @@ def _save(app: object, found: list, which: str, view: str, fmt: str = "png") -> 
 
 @pytest.mark.parametrize(
     "view",
-    ["lines", "fan", "band_shares", "diverging", "ridges_over_time", "time_by_bins"],
+    ["lines", "fan", "band_shares", "ridges_over_time", "time_by_bins"],
 )
 def test_a_chart_saves_its_data_and_its_figure(saving_app, view):
     app, found = saving_app

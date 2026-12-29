@@ -69,6 +69,9 @@ def project(h: IntoFrameT, *keep: str) -> IntoFrameT:
 
 def _project(frame: Frame, keep: Sequence[str]) -> Frame:
     """Keep the axes ``keep`` of a Narwhals frame and combine the measures."""
+    if any(not isinstance(a, str) for a in keep):
+        msg = "project takes the axes one by one: project(h, 'date', 'region')"
+        raise TypeError(msg)
     found = axes_of(validated(frame).collect_schema().names())
     missing = [a for a in keep if a not in found]
     if missing:
@@ -167,7 +170,7 @@ def rebin(
         (a one-float bin ``[b, nextafter(b))``), a ``ValueError`` is raised. Rows
         without a bin are kept. A label column ``<axis>``, if present, gets the new labels. If None, `freq` is
         used.
-    freq : {'Y', 'Q', 'M'}, optional
+    freq : {None, 'Y', 'Q', 'M'}
         Period of a time axis: year, quarter or month. Each time is replaced by the
         start of its period. If None, `edges` is used.
     sort : bool
@@ -184,6 +187,9 @@ def rebin(
         raise ValueError(msg)
     # @native passes h as a Narwhals frame and converts the result back
     source = cast("Frame", h)
+    if freq is not None and freq not in _PERIODS:
+        msg = f"freq must be one of {list(_PERIODS)}, got {freq!r}"
+        raise ValueError(msg)
     if freq is not None:
         period = nw.col(axis).dt.truncate(_PERIODS[freq])
         zone = getattr(source.collect_schema()[axis], "time_zone", None)
@@ -337,7 +343,12 @@ def normalize(
         out = _join(
             out, totals.rename({along: "_ref"}), on=[*others, "_ref"], how="left"
         ).drop("_ref")
-    out = out.with_columns((nw.col(weight) / nw.col("_total")).alias(name))
+    out = out.with_columns(
+        # a group without weight has no shares
+        nw.when(nw.col("_total") != 0)
+        .then(nw.col(weight) / nw.col("_total"))
+        .alias(name)
+    )
     return cast("IntoFrameT", out.drop("_all", "_total"))
 
 
@@ -417,7 +428,7 @@ def reweight(
         level.
     weight : str
         Measure whose shares are set: ``count``, a ``sum_<x>`` or ``share``.
-    observed : {"level", "pooled"}
+    observed : {'level', 'pooled'}
         With a target table, the observed shares that the factors correct. If
         ``"level"``, the shares at each level of `along`, so that each level
         matches the target. If ``"pooled"``, the shares over all levels, so that
@@ -803,10 +814,24 @@ def _rake(
     return out
 
 
+def _level(value: Any, dtype: Any) -> Any:
+    """Return a constraint's value as the time axis holds it, a date given as text too."""
+    if not isinstance(value, (str, np.datetime64, pd.Timestamp)):
+        return value
+    time = pd.Timestamp(value)
+    if dtype == nw.Date:
+        return time.date()
+    if dtype.time_zone and time.tzinfo is None:
+        time = time.tz_localize(dtype.time_zone)
+    return time.to_pydatetime()
+
+
 def _condition(
-    columns: Sequence[str], axis: str, value: slice | Hashable | Collection[Hashable]
+    h: Frame, axis: str, value: slice | Hashable | Collection[Hashable]
 ) -> nw.Expr:
     """Return the filter expression for ``value`` on ``axis`` (see :func:`filter`)."""
+    schema = h.collect_schema()
+    columns = schema.names()
     if f"{axis}_lo" in columns and f"{axis}_hi" in columns:
         if not isinstance(value, slice):
             msg = f"{axis!r} is an interval axis: filter by a range, slice(lo, hi)"
@@ -821,6 +846,16 @@ def _condition(
     if axis not in columns:
         msg = f"no axis {axis!r}"
         raise KeyError(msg)
+    if isinstance(value, np.ndarray | pd.Series | pd.Index):
+        value = list(pd.Index(value))
+    # Spark compares a time with a text itself, in the session's time zone
+    if schema[axis].is_temporal() and not h.implementation.is_pyspark():
+        if isinstance(value, slice):
+            value = slice(*(_level(v, schema[axis]) for v in (value.start, value.stop)))
+        elif isinstance(value, list | tuple | set | frozenset):
+            value = [_level(v, schema[axis]) for v in value]
+        else:
+            value = _level(value, schema[axis])
     col = nw.col(axis)
     if isinstance(value, slice):
         expr = nw.lit(value=True)
@@ -920,10 +955,9 @@ def remove(h: IntoFrameT, /, *, strict: bool = True, **constraints: Any) -> Into
 
 def _matches(h: Frame, constraints: Mapping[str, Any]) -> nw.Expr:
     """Return whether a row matches all ``constraints`` (false where a value is missing)."""
-    columns = h.collect_schema().names()
     expr = nw.lit(value=True)
     for axis, value in constraints.items():
-        expr = expr & _condition(columns, axis, value).fill_null(value=False)
+        expr = expr & _condition(h, axis, value).fill_null(value=False)
     return expr
 
 

@@ -1,7 +1,7 @@
 # binstats
 
-Every public function, by task. [The histogram](../histogram.md) explains the table they
-work on.
+Every public function, by task. [Which function?](../howto/which_function.md) starts from
+a question; [the histogram](../concepts/histogram.md) explains the table they work on.
 
 Most functions also take the keyword `sort`, which the signatures below do not show.
 Statistics sort their result by default. Functions that return a histogram do not.
@@ -10,175 +10,176 @@ Statistics sort their result by default. Functions that return a histogram do no
 
 Make a histogram, or its bins.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - histogram
-        - bin
-        - quantile_edges
-        - min_weight_edges
+::: binstats.histogram
+
+::: binstats.bin
+
+::: binstats.quantile_edges
+
+::: binstats.min_weight_edges
 
 ## Read
 
 What a histogram holds.
 
 ::: binstats.schema.schema
-    options:
-      show_root_heading: true
-      show_root_toc_entry: true
-      show_root_full_path: false
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - describe
-        - check
-        - axes
-        - measures
-        - edges
-        - labels
-        - with_labels
-        - is_coarsening
-        - Axis
-        - Schema
+::: binstats.describe
+
+::: binstats.check
+
+::: binstats.axes
+
+::: binstats.measures
+
+::: binstats.edges
+
+::: binstats.labels
+
+::: binstats.with_labels
+
+::: binstats.is_coarsening
+
+::: binstats.Axis
+
+::: binstats.Schema
 
 ## Select and reshape
 
 Each function returns a histogram.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - filter
-        - remove
-        - project
-        - rebin
-        - concat
-        - normalize
-        - reweight
+::: binstats.filter
+
+::: binstats.remove
+
+::: binstats.project
+
+::: binstats.rebin
+
+::: binstats.concat
+
+::: binstats.normalize
+
+::: binstats.reweight
 
 ## Location and spread
 
 One value or a few per group.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - quantile
-        - mean
-        - average
-        - trimmed_mean
-        - huber
-        - mode
-        - std
-        - var
-        - mad
-        - half_width
-        - whiskers
-        - boxplot
-        - lmoments
-        - quantile_shape
-        - total
-        - per_group
+::: binstats.quantile
+
+::: binstats.mean
+
+::: binstats.average
+
+::: binstats.trimmed_mean
+
+::: binstats.huber
+
+::: binstats.mode
+
+::: binstats.std
+
+::: binstats.var
+
+::: binstats.mad
+
+::: binstats.half_width
+
+::: binstats.whiskers
+
+::: binstats.boxplot
+
+::: binstats.lmoments
+
+::: binstats.quantile_shape
+
+::: binstats.total
+
+::: binstats.per_group
 
 ## Shares and inequality
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - share_between
-        - share_above
-        - share_ratios
-        - quantile_ratios
-        - gini
-        - lorenz
-        - theil
+::: binstats.share_between
+
+::: binstats.share_above
+
+::: binstats.share_ratios
+
+::: binstats.quantile_ratios
+
+::: binstats.gini
+
+::: binstats.lorenz
+
+::: binstats.theil
 
 ## The distribution
 
 The distribution as a table.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - bins
-        - mass
-        - density
-        - cdf
-        - unresolved
+::: binstats.bins
+
+::: binstats.mass
+
+::: binstats.density
+
+::: binstats.cdf
+
+::: binstats.unresolved
 
 ## Compare
 
 A level against a reference: another period, another group or all groups.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - pair
-        - distance
-        - divergence
-        - polarization
-        - quantile_curves
-        - fixed_composition_quantile
-        - first_of_year
+::: binstats.pair
+
+::: binstats.distance
+
+::: binstats.divergence
+
+::: binstats.polarization
+
+::: binstats.quantile_curves
+
+::: binstats.fixed_composition_quantile
+
+::: binstats.first_of_year
 
 ## Decompose
 
 A change split into parts.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - decompose_growth
-        - decompose_mean
-        - decompose_mean_shapley
-        - decompose_quantile
-        - decompose_quantile_shapley
-        - decompose_variance
-        - decompose_inequality
+::: binstats.decompose_growth
+
+::: binstats.decompose_mean
+
+::: binstats.decompose_mean_shapley
+
+::: binstats.decompose_quantile
+
+::: binstats.decompose_quantile_shapley
+
+::: binstats.decompose_variance
+
+::: binstats.decompose_inequality
 
 ## Chart tables and export
 
 The tables that `binstats.charts` and the viewer draw.
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - prep_fan_plot
-        - prep_heatmap_plot
-        - prep_ridge_plot
-        - prep_shares_plot
+::: binstats.prep_fan_plot
+
+::: binstats.prep_heatmap_plot
+
+::: binstats.prep_ridge_plot
+
+::: binstats.prep_shares_plot
 
 ::: binstats.export.export
-    options:
-      show_root_heading: true
-      show_root_toc_entry: true
-      show_root_full_path: false
 
 ## Constants
 
-::: binstats
-    options:
-      show_root_heading: false
-      show_docstring_description: false
-      members:
-        - QUANTILE_SHAPE_LEVELS
-        - SHARE_RATIO_LEVELS
+::: binstats.QUANTILE_SHAPE_LEVELS
+
+::: binstats.SHARE_RATIO_LEVELS

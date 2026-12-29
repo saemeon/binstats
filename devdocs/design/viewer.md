@@ -20,7 +20,7 @@ then the statistic's table transformed, then compared with a reference:
   view of one period shows.
 - A **statistic** reduces each group's distribution to a value (`Statistic`), with its
   parameters as controls, weighed by the page's weight or the card's (`Card.weight`,
-  offered from `Distribution.weights`: e.g. an distance-weighted median).
+  offered from `Distribution.weights`: e.g. a distance-weighted median).
 - **Post-steps** transform the statistic's table: seasonal adjustment, a moving mean
   over the calendar (a missing period leaves its windows empty).
   `Step(stage="post")`: `apply(table, context) -> table`; a step may change the unit
@@ -150,7 +150,7 @@ one change, one selection, one set of series; every view takes the cards through
   filters) next to the dashboard's filters: the card's population step next to the
   facets; table calculations ("difference from", "percent of total"): comparers.
 - Vega-Lite: an ordered list of transforms before an encoding: the steps.
-- The owner's Dash projects (`dash-cockpit`, `dash-fn-form`, `dash-reportbuilder`):
+- Dash projects (`dash-cockpit`, `dash-fn-form`, `dash-reportbuilder`):
   controls as data with a kind-to-component table, values keyed by id, coercion as a
   pure function. None has a pipeline of steps or a cascade. `dash-cockpit` keeps its
   cards as a list in a `dcc.Store` and redraws its pane from it, and opens a card's

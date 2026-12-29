@@ -1,34 +1,19 @@
 # binstats
 
-binstats works with binned distributions. A histogram is a plain table: one row per
-filled cell of its axes, with additive measures such as a count or a sum. From this
-table you compute statistics, comparisons and charts, without going back to the records.
+binstats computes statistics from histograms. A histogram here is a plain table: one row
+per filled bin, with the bin's edges, its group and its count.
 
-It has three parts:
+**Why work with bins?** Records are often too many to hold in memory, or too sensitive to
+pass on. A histogram is small, can be shared, and still answers most questions about a
+distribution. You read the records once, and ask everything else of the histogram:
 
-| Part | What it does | Start here |
-|---|---|---|
-| `binstats` | Builds histograms from pandas, Polars or PySpark frames. Computes quantiles, means, inequality measures, comparisons and decompositions. | [Example](generated/gallery/1_binstats/plot_1_histogram_and_statistics.md), [functions](reference/binstats.md) |
-| `binstats.charts` | Draws a distribution over time as a fan, shares, heatmap or ridges: `plot_fan` and the others with matplotlib, `plotly_fan` and the others with plotly. | [Example](generated/gallery/1_binstats/plot_1_charts_from_a_histogram.md), [functions](reference/charts.md) |
-| `binstats.viz` | An interactive viewer in the browser, for any binstats histogram. | [Build a viewer](viewer.md), [all views](views.md) |
+- medians, quantiles, means, spread and inequality, per group and period;
+- how a distribution differs from another period or group, and which groups explain it;
+- charts of a distribution over time;
+- an interactive viewer in the browser.
 
-![A fan chart in the viewer](images/views/chart-fan.webp)
-
-## Install
-
-```bash
-pip install binstats               # statistics on pandas and Polars
-pip install "binstats[viz]"        # and the viewer
-pip install "binstats[charts]"     # and the charts with matplotlib
-pip install "binstats[plotly]"     # and the charts with plotly too
-pip install "binstats[spark]"      # and PySpark 3.5.4
-```
-
-binstats needs Python 3.11 or later. It is an alpha release: names can still change.
-
-## First steps
-
-Build a histogram of train delays in minutes, then ask it questions:
+It takes pandas, Polars and PySpark frames, and gives each result back in the same
+library.
 
 ```python
 import numpy as np
@@ -38,46 +23,36 @@ import binstats
 
 rng = np.random.default_rng(0)
 trains = pd.DataFrame(
-    {
-        "date": rng.choice(pd.date_range("2024-01-01", periods=24, freq="MS"), 50_000),
-        "line": rng.choice(["red", "blue"], 50_000),
-        "delay": rng.gumbel(3, 5, 50_000),
-    }
+    {"line": ["red", "blue"] * 25_000, "delay": rng.gumbel(3, 5, 50_000)}
 )
-edges = [-np.inf, *range(-10, 51, 2), np.inf]
-h = binstats.histogram(
-    trains, {"date": None, "line": None, "delay": edges}, ["count", "sum_delay"]
-)
+edges = [-np.inf, *range(-10, 51), np.inf]  # minutes
+h = binstats.histogram(trains, {"line": None, "delay": edges})
 
-medians = binstats.quantile(h, "delay", 0.5, by=["date", "line"])
-means = binstats.average(h, "delay", by="line")
+binstats.quantile(h, "delay", [0.5, 0.9], by="line")
 ```
 
-`{"date": None, "delay": edges}` names the axes: `None` keeps the values as they are,
-a list of edges bins them.
+![A fan chart of the viewer](images/views/chart-fan.webp)
 
-Then open the same histogram in the viewer:
+## Install
 
-```python
-from binstats.viz import Distribution, Facet, Page, build
-
-page = Page(
-    name="delays",
-    path="/",
-    title="Train delays",
-    load=lambda: h,
-    unit="trains",
-    facets={"line": Facet("Line", labels={"red": "Red line", "blue": "Blue line"})},
-    content=Distribution(axis="delay", axis_label="delay in minutes", format=".1f"),
-)
-app = build([page], title="Train delays")
+```bash
+pip install binstats               # statistics on pandas and Polars
+pip install "binstats[charts]"     # and the charts with matplotlib
+pip install "binstats[plotly]"     # and the charts with matplotlib and plotly
+pip install "binstats[viz]"        # and the viewer
+pip install "binstats[spark]"      # and PySpark 3.5.4
 ```
 
-Start it with `app.run()` and open http://127.0.0.1:8050. [Build a viewer](viewer.md)
-explains every setting.
+binstats needs Python 3.11 or later; the extra `spark` needs Python 3.13 or earlier. It
+is an alpha release: names can still change. The [changelog](reference/changelog.md)
+lists what did.
 
-## Design notes
+## Where to go
 
-These pages explain why binstats is built as it is. You do not need them to use it:
-[the histogram](histogram.md), [the API](histogram_api.md),
-[how the viewer composes series](viz_composition.md).
+| You want to | Read |
+|---|---|
+| Try it | [A first histogram](start/histogram.md), then [a first viewer page](start/viewer.md) |
+| Understand the table and the options | [The histogram](concepts/histogram.md), [open bins and spread](concepts/bins.md), [comparing with a reference](concepts/comparing.md) |
+| Solve one task | [Which function?](howto/which_function.md) and the [how-to examples](generated/gallery/index.md) |
+| Build an app | [Describe a page](viewer/describe.md), [all views](viewer/views.md) |
+| Look up a name | [binstats](reference/binstats.md), [binstats.charts](reference/charts.md), [binstats.viz](reference/viz.md) |

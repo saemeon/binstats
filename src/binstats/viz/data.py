@@ -69,6 +69,8 @@ def periods(h: pl.DataFrame | pl.LazyFrame, page: Page) -> list[str]:
     if page.time is None:
         return []
     frame = h.lazy() if isinstance(h, pl.DataFrame) else h
+    if page.time.name not in frame.collect_schema().names():
+        return []  # a problem of the page, which ``spec.check`` reports
     dates = (
         frame.select(pl.col(page.time.name).cast(pl.Date).unique())
         .collect()

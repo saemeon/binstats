@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import pandas as pd
 
 from .ops import _pandas
 
@@ -88,7 +89,10 @@ def export(
     present = tuples(long)
     wanted = present if groups is None else tuples(_pandas(groups))
     out: dict[tuple[Any, ...], tuple[np.ndarray, np.ndarray]] = {}
-    for key in sorted(set(wanted)):
+    # a missing key last
+    for key in sorted(
+        set(wanted), key=lambda k: [(pd.isna(v), "" if pd.isna(v) else v) for v in k]
+    ):
         out[key] = (points.copy(), np.full(len(points), np.nan))
     position = {v: i for i, v in enumerate(distinct)}
     for key, point, v in zip(present, at, long[value], strict=True):

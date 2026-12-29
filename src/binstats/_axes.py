@@ -212,6 +212,24 @@ def keys(
     return out
 
 
+def _months(ref: Any) -> int | None:
+    """Return a ``pd.DateOffset`` in whole months; None for any other reference."""
+    if not isinstance(ref, pd.DateOffset):
+        return None
+    kwds = dict(ref.kwds)
+    if not kwds or set(kwds) - {"months", "years"}:
+        return None
+    return ref.n * (int(kwds.get("months", 0)) + 12 * int(kwds.get("years", 0)))
+
+
+def _month(level: Any) -> int:
+    """Return the month of a time, counted from year 0."""
+    time = cast(
+        "pd.Timestamp", pd.Timestamp(level)
+    )  # a level of a time axis: never NaT
+    return time.year * 12 + time.month
+
+
 def references(levels: Iterable[Any], ref: AxisRef) -> dict[Any, Any]:
     """Return each level mapped to its reference level.
 
@@ -223,11 +241,19 @@ def references(levels: Iterable[Any], ref: AxisRef) -> dict[Any, Any]:
         Levels of an axis.
     ref : object
         Reference for each level: a ``pd.DateOffset`` subtracted from the level (a
-        ``datetime.date`` level stays a date), a function of the level, or one level
+        ``datetime.date`` level stays a date; an offset in months or years goes by
+        month where every month has at most one level, so month ends match), a function of the level, or one level
         for all levels. A string is always a level.
     """
     levels = list(levels)
     present = set(levels)
+    n = _months(ref)
+    if n is not None:
+        months = {level: _month(level) for level in levels if not pd.isna(level)}
+        by_month = {month: level for level, month in months.items()}
+        if len(by_month) == len(months):  # one level per month: whatever its day
+            found = {level: by_month.get(m - n) for level, m in months.items()}
+            return {level: r for level, r in found.items() if r is not None}
 
     def target(level: Hashable) -> Hashable:
         if isinstance(ref, pd.DateOffset):
@@ -379,7 +405,8 @@ def is_coarsening(coarse: Sequence[float], fine: Sequence[float]) -> bool:
     """Return whether every edge of `coarse` is also an edge of `fine`.
 
     Edges are compared rounded to 9 decimals. If True, the bins of `fine` can be
-    merged into those of `coarse`.
+    merged into those of `coarse`; :func:`rebin` also needs the outer edges to be the
+    same.
 
     Parameters
     ----------

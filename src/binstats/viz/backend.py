@@ -9,7 +9,6 @@ view's figure is the one binstats.viz's own app draws for the same values.
 """
 
 import json
-import logging
 import math
 import threading
 from collections.abc import Callable, Mapping
@@ -18,14 +17,12 @@ import plotly.graph_objects as go
 import polars as pl
 
 from . import controls as controls_
-from . import data, figures, keys, state
+from . import data, keys, state
 from . import export as export_
 from . import statistics as statistics_
 from . import steps as steps_
 from .spec import Control, Page, Statistic, check, map_of, validate
-from .views import SLOTS, View, facts, merged, offered
-
-logger = logging.getLogger(__name__)
+from .views import SLOTS, View, drawn, facts, merged, offered
 
 #: The key of the page's group.
 GROUP = "page"
@@ -101,18 +98,8 @@ def figure_element(slot: str, figure: go.Figure) -> dict:
 
 
 def draw(view: View, view_state: state.ViewState) -> tuple[go.Figure, bool]:
-    """Return the view's figure as the own app draws it (``callbacks.draw``), and whether the view failed: then a note with the error's type and message."""
-    if view_state.selection.is_empty():
-        return figures.message(figures.EMPTY), False
-    try:
-        return view.draw(view_state), False
-    except Exception as error:
-        logger.exception("view %r on page %r failed", view.label, view_state.page.name)
-        return figures.message(
-            f"{view.label}: cannot be drawn for this selection ({type(error).__name__}: {error})"[
-                :300
-            ]
-        ), True
+    """Return the view's figure as the own app draws it, and whether the view failed (``views.drawn``)."""
+    return drawn(view, view_state)
 
 
 def _card_on(control: Control) -> tuple:

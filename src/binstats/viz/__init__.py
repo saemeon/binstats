@@ -28,6 +28,10 @@ the cards), ``views``, ``controls`` (the controls as data), then ``layout``,
 does.
 """
 
+from .._extras import require
+
+require("viz", "plotly", "matplotlib")
+
 from . import comparers, controls, keys, levels, statistics, steps
 from .controls import GROUPS, Setting
 from .spec import (
@@ -104,6 +108,7 @@ __all__ = [
 def __getattr__(name: str) -> object:
     """Import the Dash app only when it is asked for (``build``, ``PageError``)."""
     if name in ("build", "PageError"):
+        require("viz", "dash")
         from . import app
 
         return getattr(app, name)

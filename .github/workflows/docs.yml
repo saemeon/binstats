@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# a push to main and a tag both write the documentation branch: one after the other
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest

@@ -2,7 +2,7 @@
 
 The viewer has 45 views in six places on the page. A page offers a view as soon as its
 description and its histogram have what the view needs; you do not switch views on.
-"Needs" below lists this. [Build a viewer](viewer.md) explains the settings it names.
+"Needs" below lists this. [Describe a page](describe.md) explains the settings it names.
 
 A place with several views has a menu in the sidebar. `Page.views` sets the view shown
 first, by the key given with each view: `views={"chart": "fan", "map": "tiles"}`.
@@ -21,7 +21,7 @@ The main chart: mostly developments over time. Its key in `Page.views` is `chart
 
 The statistic over time, one line per group. With several series, every series is drawn.
 
-![Lines over time](images/views/chart-lines.webp)
+![Lines over time](../images/views/chart-lines.webp)
 
 ### One chart per group
 
@@ -29,7 +29,7 @@ The statistic over time, one line per group. With several series, every series i
 
 The same lines, with one small chart per group.
 
-![One chart per group](images/views/chart-panels.webp)
+![One chart per group](../images/views/chart-panels.webp)
 
 ### Heatmap: time by group
 
@@ -37,7 +37,7 @@ The same lines, with one small chart per group.
 
 The statistic as colour: one row per group, one column per period. Good for many groups.
 
-![Heatmap: time by group](images/views/chart-time_by_group.webp)
+![Heatmap: time by group](../images/views/chart-time_by_group.webp)
 
 ### Fan: percentiles over time
 
@@ -45,7 +45,7 @@ The statistic as colour: one row per group, one column per period. Good for many
 
 The percentiles of the distribution over time as shaded bands, with the median. The control "Percentiles" chooses many bands, a narrow fan or the quartiles.
 
-![Fan: percentiles over time](images/views/chart-fan.webp)
+![Fan: percentiles over time](../images/views/chart-fan.webp)
 
 ### Heatmap: distribution over time
 
@@ -53,7 +53,7 @@ The percentiles of the distribution over time as shaded bands, with the median. 
 
 The whole distribution over time as colour: one column per period, one row per bin.
 
-![Heatmap: distribution over time](images/views/chart-time_by_bins.webp)
+![Heatmap: distribution over time](../images/views/chart-time_by_bins.webp)
 
 ### Shares in the bins over time
 
@@ -61,15 +61,15 @@ The whole distribution over time as colour: one column per period, one row per b
 
 The share of the weight in each band over time, stacked to 100%.
 
-![Shares in the bins over time](images/views/chart-band_shares.webp)
+![Shares in the bins over time](../images/views/chart-band_shares.webp)
 
 ### Shares in the bins around zero
 
-`diverging` · Needs a distribution page with a time axis, and `bands` or `share_edges`.
+`diverging` · Needs a distribution page with a time axis, `bands` or `share_edges`, and values on both sides of zero.
 
-The same shares, stacked up and down from zero, so that falls and rises separate. "Shares of" sets the base: each period's total, or January of the same year.
+The same shares, stacked up and down from zero, so that falls and rises separate. "Shares of" sets the base: each period's total, or the total of the first period of the same year.
 
-![Shares in the bins around zero](images/views/chart-diverging.webp)
+![Shares in the bins around zero](../images/views/chart-diverging.webp)
 
 ### Ridges over time
 
@@ -77,7 +77,7 @@ The same shares, stacked up and down from zero, so that falls and rises separate
 
 The density of each year, quarter or month, one below the other. "Smoothing" evens out the curves.
 
-![Ridges over time](images/views/chart-ridges_over_time.webp)
+![Ridges over time](../images/views/chart-ridges_over_time.webp)
 
 ### Groups: level and change
 
@@ -85,7 +85,7 @@ The density of each year, quarter or month, one below the other. "Smoothing" eve
 
 One dot per group: its level in the period against its change since the reference period. The size is the weight.
 
-![Groups: level and change](images/views/chart-scatter.webp)
+![Groups: level and change](../images/views/chart-scatter.webp)
 
 ### Bars by group (in the period)
 
@@ -93,7 +93,7 @@ One dot per group: its level in the period against its change since the referenc
 
 The statistic per group in the period, as bars.
 
-![Bars by group (in the period)](images/views/chart-group_bars.webp)
+![Bars by group (in the period)](../images/views/chart-group_bars.webp)
 
 ### By percentile of the level
 
@@ -101,7 +101,7 @@ The statistic per group in the period, as bars.
 
 The statistic along the percentiles of another variable, for example delay by percentile of the trip's distance.
 
-![By percentile of the level](images/views/chart-by_percentile.webp)
+![By percentile of the level](../images/views/chart-by_percentile.webp)
 
 ### Distance to the reference period
 
@@ -109,7 +109,7 @@ The statistic along the percentiles of another variable, for example delay by pe
 
 How far each period's distribution lies from the one in the reference period: the Kolmogorov-Smirnov distance and the total variation. 0 means equal.
 
-![Distance to the reference period](images/views/chart-distance.webp)
+![Distance to the reference period](../images/views/chart-distance.webp)
 
 ### Polarization against the reference period
 
@@ -117,7 +117,7 @@ How far each period's distribution lies from the one in the reference period: th
 
 Whether the distribution moved towards its ends (above 0) or its middle (below 0) since the reference period: overall (`mrp`), in the lower half (`lrp`) and in the upper half (`urp`).
 
-![Polarization against the reference period](images/views/chart-polarization.webp)
+![Polarization against the reference period](../images/views/chart-polarization.webp)
 
 ### Decomposition: composition and within
 
@@ -125,7 +125,7 @@ Whether the distribution moved towards its ends (above 0) or its middle (below 0
 
 The change of the statistic since the reference period in two parts: the groups' shares changed (composition), or the groups themselves changed (within).
 
-![Decomposition: composition and within](images/views/chart-decomposition.webp)
+![Decomposition: composition and within](../images/views/chart-decomposition.webp)
 
 ### Decomposition (Shapley)
 
@@ -133,7 +133,7 @@ The change of the statistic since the reference period in two parts: the groups'
 
 The same split, averaged over both orders of the two parts, so that neither comes first.
 
-![Decomposition (Shapley)](images/views/chart-shapley.webp)
+![Decomposition (Shapley)](../images/views/chart-shapley.webp)
 
 ### Fixed composition
 
@@ -141,7 +141,7 @@ The same split, averaged over both orders of the two parts, so that neither come
 
 The statistic as it is, and with the groups' shares held at the first period.
 
-![Fixed composition](images/views/chart-fixed.webp)
+![Fixed composition](../images/views/chart-fixed.webp)
 
 ### Contributions by group
 
@@ -149,7 +149,7 @@ The statistic as it is, and with the groups' shares held at the first period.
 
 Each group's contribution to the statistic's level or to its change. Controls choose which, and how many groups are drawn; the others are added up.
 
-![Contributions by group](images/views/chart-contributions.webp)
+![Contributions by group](../images/views/chart-contributions.webp)
 
 ### Variance within and between groups
 
@@ -157,7 +157,7 @@ Each group's contribution to the statistic's level or to its change. Controls ch
 
 The change of the variance since the reference period, within and between the groups.
 
-![Variance within and between groups](images/views/chart-variance.webp)
+![Variance within and between groups](../images/views/chart-variance.webp)
 
 ### Theil index within and between groups
 
@@ -165,7 +165,7 @@ The change of the variance since the reference period, within and between the gr
 
 The Theil index, within and between the groups.
 
-![Theil index within and between groups](images/views/chart-inequality.webp)
+![Theil index within and between groups](../images/views/chart-inequality.webp)
 
 ### Growth of the weight by group
 
@@ -173,7 +173,7 @@ The Theil index, within and between the groups.
 
 The growth of the total weight since the reference period, by each group's contribution.
 
-![Growth of the weight by group](images/views/chart-weight_growth.webp)
+![Growth of the weight by group](../images/views/chart-weight_growth.webp)
 
 ### Parts
 
@@ -181,7 +181,7 @@ The growth of the total weight since the reference period, by each group's contr
 
 The parts of a total's change, stacked, with their total as a line.
 
-![Parts](images/views/chart-parts.webp)
+![Parts](../images/views/chart-parts.webp)
 
 ### By group: each group's contribution
 
@@ -189,7 +189,7 @@ The parts of a total's change, stacked, with their total as a line.
 
 The same change by group: each group's parts added up.
 
-![By group: each group's contribution](images/views/chart-groups.webp)
+![By group: each group's contribution](../images/views/chart-groups.webp)
 
 ### Parts within each group (own base)
 
@@ -197,7 +197,7 @@ The same change by group: each group's parts added up.
 
 The parts inside each group, relative to the group's own total. One small chart per group.
 
-![Parts within each group (own base)](images/views/chart-within.webp)
+![Parts within each group (own base)](../images/views/chart-within.webp)
 
 ### Mean per unit: composition and within
 
@@ -205,7 +205,7 @@ The parts inside each group, relative to the group's own total. One small chart 
 
 The growth of the mean per unit: the groups' shares changed, or the groups themselves changed.
 
-![Mean per unit: composition and within](images/views/chart-shift.webp)
+![Mean per unit: composition and within](../images/views/chart-shift.webp)
 
 ### Waterfall: one period part by part
 
@@ -213,7 +213,7 @@ The growth of the mean per unit: the groups' shares changed, or the groups thems
 
 The parts of one period as steps from zero to the total.
 
-![Waterfall: one period part by part](images/views/chart-waterfall.webp)
+![Waterfall: one period part by part](../images/views/chart-waterfall.webp)
 
 ## Distribution
 
@@ -225,7 +225,7 @@ The distribution in the period. The chosen statistics are marked on it. Its key 
 
 The share of the weight per bin, one line per group.
 
-![Shares per bin](images/views/distribution-shares.webp)
+![Shares per bin](../images/views/distribution-shares.webp)
 
 ### Histogram: bins of a minimum weight
 
@@ -233,7 +233,7 @@ The share of the weight per bin, one line per group.
 
 Bars whose area is the share. Neighbouring bins are merged until each holds a minimum share, which a control sets.
 
-![Histogram: bins of a minimum weight](images/views/distribution-histogram.webp)
+![Histogram: bins of a minimum weight](../images/views/distribution-histogram.webp)
 
 ### Cumulative distribution
 
@@ -241,7 +241,7 @@ Bars whose area is the share. Neighbouring bins are merged until each holds a mi
 
 The share of the weight below each value, one curve per group.
 
-![Cumulative distribution](images/views/distribution-cdf.webp)
+![Cumulative distribution](../images/views/distribution-cdf.webp)
 
 ### Density ridges
 
@@ -249,7 +249,7 @@ The share of the weight below each value, one curve per group.
 
 The density of each group, one below the other, with its mode marked.
 
-![Density ridges](images/views/distribution-ridges.webp)
+![Density ridges](../images/views/distribution-ridges.webp)
 
 ### Boxplot by group
 
@@ -257,7 +257,7 @@ The density of each group, one below the other, with its mode marked.
 
 A box per group: quartiles, median, mean and whiskers.
 
-![Boxplot by group](images/views/distribution-boxplot.webp)
+![Boxplot by group](../images/views/distribution-boxplot.webp)
 
 ### Joint: by another interval facet
 
@@ -265,7 +265,7 @@ A box per group: quartiles, median, mean and whiskers.
 
 The distribution inside each bin of another interval facet, as colour.
 
-![Joint: by another interval facet](images/views/distribution-joint.webp)
+![Joint: by another interval facet](../images/views/distribution-joint.webp)
 
 ### Change of each percentile
 
@@ -273,7 +273,7 @@ The distribution inside each bin of another interval facet, as colour.
 
 How much each percentile changed since the reference period (a growth incidence curve).
 
-![Change of each percentile](images/views/distribution-quantile_curves.webp)
+![Change of each percentile](../images/views/distribution-quantile_curves.webp)
 
 ### Against the reference period
 
@@ -281,15 +281,15 @@ How much each percentile changed since the reference period (a growth incidence 
 
 The distribution now and in the reference period, and the difference per bin below.
 
-![Against the reference period](images/views/distribution-change.webp)
+![Against the reference period](../images/views/distribution-change.webp)
 
 ### Lorenz curve
 
 `lorenz` · Needs a distribution page whose axis has no negative values.
 
-The share of the total held by the lowest share of the units. The diagonal is equality.
+The share of the total held by the lowest share of the counts, whatever the page's weight. The diagonal is equality.
 
-![Lorenz curve](images/views/distribution-lorenz.webp)
+![Lorenz curve](../images/views/distribution-lorenz.webp)
 
 ## Map
 
@@ -301,7 +301,7 @@ The statistic by region. A click on a region filters the page to it; further cli
 
 Each region coloured by the statistic.
 
-![Colour](images/views/map-colour.webp)
+![Colour](../images/views/map-colour.webp)
 
 ### Colour vs all regions
 
@@ -309,7 +309,7 @@ Each region coloured by the statistic.
 
 Each region coloured by its gap to all regions together.
 
-![Colour vs all regions](images/views/map-diverging.webp)
+![Colour vs all regions](../images/views/map-diverging.webp)
 
 ### Circles: size = weight
 
@@ -317,7 +317,7 @@ Each region coloured by its gap to all regions together.
 
 A circle per region: the size is the weight, the colour the statistic.
 
-![Circles: size = weight](images/views/map-circles.webp)
+![Circles: size = weight](../images/views/map-circles.webp)
 
 ### Bars: shares in the bands
 
@@ -325,7 +325,7 @@ A circle per region: the size is the weight, the colour the statistic.
 
 Small bars per region: the shares in the page's bands.
 
-![Bars: shares in the bands](images/views/map-bars.webp)
+![Bars: shares in the bands](../images/views/map-bars.webp)
 
 ### Tile grid with time series
 
@@ -333,7 +333,7 @@ Small bars per region: the shares in the page's bands.
 
 A grid of equal squares, each with the region's development over time.
 
-![Tile grid with time series](images/views/map-tiles.webp)
+![Tile grid with time series](../images/views/map-tiles.webp)
 
 ### Distance to all regions
 
@@ -341,7 +341,7 @@ A grid of equal squares, each with the region's development over time.
 
 How far each region's distribution lies from that of all regions (Kolmogorov-Smirnov).
 
-![Distance to all regions](images/views/map-distance.webp)
+![Distance to all regions](../images/views/map-distance.webp)
 
 ### Flows: arrows on the map
 
@@ -349,7 +349,7 @@ How far each region's distribution lies from that of all regions (Kolmogorov-Smi
 
 The largest flows as arrows, over each region's net inflow.
 
-![Flows: arrows on the map](images/views/map-arrows.webp)
+![Flows: arrows on the map](../images/views/map-arrows.webp)
 
 ## Flows
 
@@ -361,7 +361,7 @@ The weight from one category to another, for example from the region of departur
 
 Every pair as a matrix: rows are origins, columns destinations. The diagonal stayed.
 
-![Every pair (matrix)](images/views/flows-matrix.webp)
+![Every pair (matrix)](../images/views/flows-matrix.webp)
 
 ### Origins to destinations (Sankey)
 
@@ -369,7 +369,7 @@ Every pair as a matrix: rows are origins, columns destinations. The diagonal sta
 
 The largest flows as bands from origins to destinations. A control sets how many.
 
-![Origins to destinations (Sankey)](images/views/flows-sankey.webp)
+![Origins to destinations (Sankey)](../images/views/flows-sankey.webp)
 
 ## Weights
 
@@ -381,7 +381,7 @@ How much data is behind each point. Its key in `Page.views` is `weights`.
 
 The weight per period and group. Look here before you trust a small group.
 
-![Weight per point](images/views/weights-weights.webp)
+![Weight per point](../images/views/weights-weights.webp)
 
 ## Data
 
@@ -393,4 +393,4 @@ What the page is drawn from. Its key in `Page.views` is `data`.
 
 The axes and measures of the histogram with their first and last values. A note names bin edges that cut a stored bin.
 
-![The histogram](images/views/data-describe.webp)
+![The histogram](../images/views/data-describe.webp)
