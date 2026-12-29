@@ -6,24 +6,26 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-29
+
 ### Added
 
 - Documentation: a home page, a guide to the viewer with every setting, a picture of every view, a reference of the functions.
+- A renderer of saved figures receives the number format of the distribution's axis as `axisformat`.
+
+### Changed
+
+- A renderer that passes all its settings on to a plot function must read or drop the new key `axisformat`.
+- The demo, the examples and the documentation use train delays, bike rides, power output and temperatures.
 
 ### Fixed
 
+- The extra `viz` installs `pyarrow`: without it, `binstats.viz` failed on a pandas histogram with text columns under pandas 3.
 - The viewer's boxplot draws the boxes of several groups side by side; they lay on top of each other.
 - A viewer `Grid` with whole-number edges works; a selection on it failed with a Polars error.
 - The viewer's "Ridges over time" works when the drawn range ends at an open outer bin, as it does by default; it failed. The density of a period no longer rises at that end.
 - The viewer's share charts name their bins in the axis's own unit; they printed percent on every axis (4 minutes as "400%").
-
-- A saved figure can show the unit of the distribution's axis: a renderer receives its number format as `axisformat`. Fan, shares, heatmap and ridge figures were drawn in percent on every axis.
-
-### Changed
-
-- The demo, the examples and the documentation use train delays, bike rides, power output and temperatures.
-
-- The extra `viz` installs `pyarrow`: without it, `binstats.viz` failed on a pandas histogram with text columns under pandas 3.
+- The demo's saved fan, shares, heatmap and ridge figures show the axis's own unit; they were drawn in percent on every axis.
 
 ## [0.0.1] - 2026-12-08
 
