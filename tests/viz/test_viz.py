@@ -1877,7 +1877,7 @@ def _imports(path: Path) -> set[str]:
     return names
 
 
-@pytest.mark.parametrize("module", sorted(PACKAGE.glob("*.py")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("module", sorted(PACKAGE.rglob("*.py")), ids=lambda p: p.stem)
 def test_viz_is_generic(module):
     """Nothing but its allowed libraries (not the demo's pages); Dash only in its UI modules."""
     imported = _imports(module) - set(sys.stdlib_module_names)
@@ -1907,7 +1907,7 @@ def test_distribution_views_draw_binstats_tables():
     assert fan.to_pandas()["value"].tolist() == pytest.approx(
         direct["value"].tolist(), nan_ok=True
     )
-    edges = compute._band_edges(page)
+    edges = compute.band_edges(page)
     shares = compute.shares_table(h, page, pivot=0.0)
     direct = binstats.prep_shares_plot(
         h, axis, edges, x=time, weight=page.weight, pivot=0.0, interpolate=True

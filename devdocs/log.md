@@ -147,3 +147,6 @@ CI skipped 299 tests per job without a sign. CI installs Java 17 and the fixture
 
 ## [2026-12-29] decision | No viewer statistic moves to the core
 Considered: a truncated mean (`mean_between`), the distribution core, a group split (`contributions`). None moves (owner). The truncated mean is a chain, `h.pipe(filter, x=slice(a, b)).pipe(mean, "x")`; the core is a method of its own with several choices (smoothing, width, floor); the split of a change is `decompose_growth` and `decompose_mean`. No `truncate` either: it would be `filter`, and Polars uses the name for dates. Of the planned step on the viewer, only the split of `compute.py` remains; general one-period charts in `binstats.charts` and maps as an optional module wait for a need. Revisit if per-group limits are needed: `filter` could take a table of limits, as `cdf` takes its points.
+
+## [2026-12-29] done | `viz/compute.py` split by topic
+Now a package of five files (`_base`, `_series`, `_distribution`, `_decompositions`, `_regions`); `compute.<name>` stays as it was, and every function is unchanged (AST compared). `_band_edges` is `band_edges`, since the tests use it.

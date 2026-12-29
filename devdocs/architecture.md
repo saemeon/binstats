@@ -27,7 +27,7 @@ Imports only numpy, pandas, polars, plotly, dash and its parent package, the las
 - `keys` (every control's key, what a change redraws), `levels` (a chart's and a card's own settings).
 - `statistics`: each a `Statistic` (`func(h, by, context)`) on binstats; `standard()` on every distribution page.
 - `steps` (`spec.Step` before and after a statistic), `comparers` (a series against a `spec.Reference`).
-- `data` (load, prepare, select, a bounded memo per page), `compute` (tables from binstats verbs), `export` (a view's table and figure through the project's `Renderers`), `figures` (the Plotly drawings only the viewer needs; the charts over time are `binstats.charts.plotly_<kind>`).
+- `data` (load, prepare, select, a bounded memo per page), `compute` (tables from binstats verbs, one file per topic: `_base`, `_series`, `_distribution`, `_decompositions`, `_regions`, each using only those before it; callers use `compute.<name>`), `export` (a view's table and figure through the project's `Renderers`), `figures` (the Plotly drawings only the viewer needs; the charts over time are `binstats.charts.plotly_<kind>`).
 - `state` (`ViewState`, the cards and their cascade; pure), `views` (each chart a `View` in a slot), `controls` (`spec.Control`, groups, coercion, the link).
 - `layout` (`sidebar`, `cockpit`, `cockpit-docked`), `callbacks` (wiring only: one store per page), `app.build`.
 - `backend`: a page as a dash-cockpit backend, plain mappings, importing nothing of dash-cockpit. A tile draws what the own app draws for the same values (tested).

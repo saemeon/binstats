@@ -176,8 +176,7 @@ one change, one selection, one set of series; every view takes the cards through
   a growth rate would need the comparison as a step before the moving mean.
 - Later, if needed: the period comparisons (change, growth, index) as post-steps, so a
   growth rate could be smoothed; the facets' selection in the store itself (today the
-  link carries it, the checklists hold it); `compute.py` split into the card
-  composition and the distribution's representations.
+  link carries it, the checklists hold it).
 - One comparison per card; a card compared with another uses that card's series
   before its own comparison (no chains, no cycles).
 - A group reference runs along a category facet; the card is grouped by it.
