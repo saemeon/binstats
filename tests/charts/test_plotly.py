@@ -150,8 +150,11 @@ def test_ridges_rise_from_their_baselines_newest_at_the_bottom(direction):
 def test_ridges_of_groups_have_their_colours_and_one_legend_entry_each():
     data = {(y, g): c for y, c in CURVES.items() for g in ("a", "b")}
     figure = charts.plotly_ridge(data, colors={"a": "red", "b": "blue"})
-    shown = [(t.name, t.fillcolor) for t in figure.data if t.showlegend]
-    assert shown == [("a", "rgba(255, 0, 0, 0.55)"), ("b", "rgba(0, 0, 255, 0.55)")]
+    # without the opacity, which mplchartkit chooses
+    shown = [
+        (t.name, t.fillcolor.rsplit(",", 1)[0]) for t in figure.data if t.showlegend
+    ]
+    assert shown == [("a", "rgba(255, 0, 0"), ("b", "rgba(0, 0, 255")]
 
 
 def test_the_values_format():

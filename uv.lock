@@ -130,8 +130,8 @@ requires-dist = [
     { name = "binstats", extras = ["plotly"], marker = "extra == 'viz'" },
     { name = "dash", marker = "extra == 'viz'" },
     { name = "matplotlib", marker = "extra == 'charts'" },
-    { name = "mplchartkit", marker = "extra == 'charts'", editable = "../mplchartkit" },
-    { name = "mplchartkit", extras = ["plotly"], marker = "extra == 'plotly'", editable = "../mplchartkit" },
+    { name = "mplchartkit", marker = "extra == 'charts'", specifier = ">=0.0.2" },
+    { name = "mplchartkit", extras = ["plotly"], marker = "extra == 'plotly'", specifier = ">=0.0.2" },
     { name = "narwhals" },
     { name = "numpy" },
     { name = "pandas", specifier = ">=2.2" },
@@ -1444,61 +1444,22 @@ wheels = [
 
 [[package]]
 name = "mplchartkit"
-source = { editable = "../mplchartkit" }
+version = "0.0.2"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/05/59/9a15c8c7b0b62d81af932f6e7efb19c0a8db8b089d429cad99c321e78c0f/mplchartkit-0.0.2.tar.gz", hash = "sha256:c21685b911f70d08901edc4ce56535c5172a698b86b9f93e11a3a182030ef8f2", size = 558070, upload-time = "2026-12-30T07:47:04.162Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9e/35/220a89e59966fee7d97017fabccea6d0a01d532fcb0d2212eec44387c86b/mplchartkit-0.0.2-py3-none-any.whl", hash = "sha256:21a7c5d53209d44bf6177396c070f8d237a823af3581e698a05daff60f115e55", size = 58759, upload-time = "2026-12-30T07:47:02.633Z" },
 ]
 
 [package.optional-dependencies]
 plotly = [
     { name = "matplotlylib" },
     { name = "plotly" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "matplotlib", specifier = ">=3.10" },
-    { name = "matplotlylib", marker = "extra == 'plotly'", specifier = ">=0.2,<0.3" },
-    { name = "mplfigurekit", marker = "extra == 'labels'", specifier = ">=0.2,<0.3" },
-    { name = "numpy", specifier = ">=2.1" },
-    { name = "plotly", marker = "extra == 'plotly'", specifier = ">=7" },
-]
-provides-extras = ["labels", "plotly"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mplchartkit", extras = ["labels", "plotly"] },
-    { name = "mpltablekit", specifier = ">=0.6" },
-    { name = "myst-parser", specifier = ">=4.0.1" },
-    { name = "numpydoc", specifier = ">=1.11.0" },
-    { name = "polars" },
-    { name = "prek" },
-    { name = "pydata-sphinx-theme", specifier = ">=0.19.0" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-    { name = "sphinx", specifier = ">=8.1.3" },
-    { name = "sphinx-gallery", specifier = ">=0.22.1" },
-    { name = "sphinx-llm", specifier = ">=1.2.0" },
-    { name = "ty" },
-]
-doc = [
-    { name = "mplchartkit", extras = ["labels", "plotly"] },
-    { name = "mpltablekit", specifier = ">=0.6" },
-    { name = "myst-parser", specifier = ">=4.0.1" },
-    { name = "numpydoc", specifier = ">=1.11.0" },
-    { name = "pydata-sphinx-theme", specifier = ">=0.19.0" },
-    { name = "sphinx", specifier = ">=8.1.3" },
-    { name = "sphinx-gallery", specifier = ">=0.22.1" },
-    { name = "sphinx-llm", specifier = ">=1.2.0" },
-]
-test = [
-    { name = "mplchartkit", extras = ["labels", "plotly"] },
-    { name = "polars" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
 ]
 
 [[package]]

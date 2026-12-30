@@ -19,8 +19,7 @@ binstats 0.0.1 is on PyPI since 2026-12-08 (`devdocs/log.md`).
 
 #### Release 0.0.2
 done when: `pip install "binstats[charts]"` from PyPI gives 0.0.2 with mplchartkit
-- Blocked by: a release of mplchartkit with `mplchartkit.plotly` (0.0.1 does not have it). Then remove `[tool.uv.sources]` in `pyproject.toml`, require that version in the extras and run `uv lock`; only then push.
-- Redraw the pictures of the views (`examples/viz_demo/gallery.py`) and set the date in `CHANGELOG.md`.
+- Push `main` and publish the GitHub release `v0.0.2` (owner).
 
 #### Docs site online
 done when: https://saemeon.github.io/binstats/ returns the documentation (owner)

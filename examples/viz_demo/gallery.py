@@ -64,7 +64,18 @@ def write(folder: Path) -> list[Path]:
     keys = [(slot, view) for slot, views in VIEWS.items() for view in views]
     figures = [draw(slot, view, backends) for slot, view in keys]
     paths = [folder / f"{slot}-{view}.webp" for slot, view in keys]
-    pio.write_images(figures, paths, **SIZE)  # one browser for all
+    for path in paths:
+        path.unlink(missing_ok=True)  # an old picture would hide a missing one
+    for _ in range(3):  # kaleido sometimes leaves out a picture without an error
+        left = [i for i, path in enumerate(paths) if not path.exists()]
+        if left:
+            pio.write_images(
+                [figures[i] for i in left], [paths[i] for i in left], **SIZE
+            )
+    missing = [path.name for path in paths if not path.exists()]
+    if missing:
+        msg = f"not drawn: {', '.join(missing)}"
+        raise RuntimeError(msg)
     return paths
 
 
