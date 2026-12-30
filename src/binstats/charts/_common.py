@@ -23,7 +23,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap, to_hex, to_rgba
 #: The charts' default colours; a caller passes its own palette through each chart's
 #: colour arguments.
 #: The curves of a chart: per key, the pair ``(along, values)`` as sequences or arrays
-#: (the result of ``binstats.export``).
+#: (the result of ``binstats.to_arrays``).
 Curves = Mapping[Any, tuple[Sequence[float] | np.ndarray, Sequence[float] | np.ndarray]]
 
 COLORS: dict[str, str] = {
@@ -86,7 +86,7 @@ def check_coords(c: pd.DataFrame) -> pd.DataFrame:
     """
     missing = [col for col in COORD_COLUMNS if col not in c.columns]
     if missing:
-        msg = f"not a coords frame, missing columns: {missing}"
+        msg = f"not the table of a chart, missing columns: {missing}; to draw a histogram, give its axis"
         raise ValueError(msg)
     ok = np.isclose(c["value"], c["floor"] + c["dist"], equal_nan=True)
     if not ok.all():
@@ -132,8 +132,65 @@ def as_coords(
         return check_coords(data)
     if isinstance(data, Mapping):
         return make(data, **options)
-    msg = f"expected a mapping, or a table (a pandas DataFrame) of {make.__name__}, got {type(data).__name__}"
+    msg = f"expected a histogram with its axis, or a mapping, got {type(data).__name__} without an axis"
     raise TypeError(msg)
+
+
+def numbers_of(
+    data: Any,
+    axis: str | None,
+    compute: Callable[..., Curves],
+    **statistic: Any,
+) -> Any:
+    """Return the numbers of a chart: of the histogram ``data`` with ``axis``, else ``data`` itself.
+
+    Parameters
+    ----------
+    data : DataFrame or mapping
+        Histogram, or without ``axis`` the numbers.
+    axis : str, optional
+        Axis of the histogram to measure.
+    compute : callable
+        Function of ``binstats._chart_numbers``.
+    **statistic
+        Options of ``compute``; without ``axis`` they must keep their defaults.
+    """
+    parameters = inspect.signature(compute).parameters
+    if axis is not None:
+        for name, parameter in parameters.items():
+            missing = statistic.get(name) is None and name not in ("h", "axis")
+            if missing and parameter.default is inspect.Parameter.empty:
+                msg = f"the chart of a histogram needs {name}"
+                raise TypeError(msg)
+        return compute(data, axis, **statistic)
+    unused = [
+        name
+        for name, value in statistic.items()
+        if value is not None and not _is_default(value, parameters[name].default)
+    ]
+    if unused:
+        msg = f"{unused} only apply to a histogram: give its axis"
+        raise TypeError(msg)
+    return data
+
+
+def split_options(
+    options: Mapping[str, Any], compute: Callable[..., Curves]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the options of ``compute`` and the other ones."""
+    names = inspect.signature(compute).parameters
+    statistic = {k: v for k, v in options.items() if k in names}
+    looks = {k: v for k, v in options.items() if k not in names}
+    if "colors" in looks:
+        looks["colors"] = named_colors(looks["colors"], statistic.get("labels"))
+    return statistic, looks
+
+
+def named_colors(colors: Any, labels: Mapping[Any, str] | None) -> Any:
+    """Return ``colors`` keyed by the names that ``labels`` gives the groups, if it is a mapping."""
+    if labels is None or not isinstance(colors, Mapping):
+        return colors
+    return {labels[g]: c for g, c in colors.items() if g in labels}
 
 
 def _is_default(value: Any, default: Any) -> bool:

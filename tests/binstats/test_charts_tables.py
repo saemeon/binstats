@@ -1,6 +1,6 @@
-"""The bridge from histograms to binstats.charts: binstats.prep_<kind>_plot.
+"""The bridge from histograms to binstats.charts: the numbers of _chart_numbers and what the charts draw of them.
 
-``tests/charts`` tests the charts themselves; these test the tables a histogram gives.
+``tests/charts`` tests the charts themselves; these test what a histogram gives them.
 """
 
 import inspect
@@ -11,32 +11,26 @@ import pandas as pd
 import pytest
 
 import binstats
-from binstats import (
-    charts,
-    prep_fan_plot,
-    prep_heatmap_plot,
-    prep_ridge_plot,
-    prep_shares_plot,
-)
+from binstats import _chart_numbers, charts
 from binstats.charts import (
     plot_fan,
     plot_heatmap,
     plot_ridge,
     plot_shares,
 )
-from binstats.charts._common import check_coords
+from binstats.charts._common import check_coords, split_options
 
 from .conftest import ZERO_TOL
 
 
 def test_binstats_imports_charts_only_inside_its_functions():
-    """Binstats loads without binstats.charts; binstats/plot.py imports it late."""
+    """Binstats loads without binstats.charts; _chart_numbers imports it late."""
     import ast
     from pathlib import Path
 
     import binstats
 
-    tree = ast.parse((Path(binstats.__file__).parent / "plot.py").read_text())
+    tree = ast.parse((Path(binstats.__file__).parent / "_chart_numbers.py").read_text())
     top = {n.module for n in tree.body if isinstance(n, ast.ImportFrom) and n.module}
     assert not any("charts" in m for m in top)
 
@@ -48,20 +42,29 @@ def _hist(d):
     )
 
 
-def _prep_fan(d, *args, **kwargs):
-    return prep_fan_plot(_hist(d), "x", *args, **kwargs)
+def table(kind, h, *args, axis="x", **options):
+    """Return the table a chart of the histogram draws."""
+    compute = getattr(_chart_numbers, kind)
+    defining = {"fan": (), "ridge": ("grid",)}.get(kind, ("edges",))
+    options |= dict(zip(defining, args, strict=True)) if args else {}
+    statistic, looks = split_options(options, compute)
+    return EXPORT[kind](compute(h, axis, **statistic), **looks)
+
+
+def _prep_fan(d, **kwargs):
+    return table("fan", _hist(d), **kwargs)
 
 
 def _prep_shares(d, *args, **kwargs):
-    return prep_shares_plot(_hist(d), "x", *args, group="group", **kwargs)
+    return table("shares", _hist(d), *args, group="group", **kwargs)
 
 
 def _prep_heatmap(d, *args, **kwargs):
-    return prep_heatmap_plot(_hist(d), "x", *args, **kwargs)
+    return table("heatmap", _hist(d), *args, **kwargs)
 
 
 def _prep_ridge(d, *args, **kwargs):
-    return prep_ridge_plot(_hist(d), "x", *args, group="group", **kwargs)
+    return table("ridge", _hist(d), *args, group="group", **kwargs)
 
 
 # the zero bin [-ZERO_TOL, ZERO_TOL) holds the pivot 0: it is the pivot bin
@@ -249,7 +252,7 @@ def test_stacked_colorbar_auto_closed_for_finite_edges(binned):
     (cax,) = _cbar_axes(plot_shares(c, legend="colorbar"))
     assert cax._colorbar.extend == "neither"
     labels = [t.get_text() for t in cax.get_yticklabels()]
-    assert labels == ["-20%", "-5%", "5%", "20%"]
+    assert labels == ["-0.2", "-0.05", "0.05", "0.2"]
 
 
 def test_diverging_colorbar(binned):
@@ -260,7 +263,7 @@ def test_diverging_colorbar(binned):
     assert cax._colorbar.extend == "both"
     assert ax.get_legend() is None
     labels = [t.get_text() for t in cax.get_yticklabels()]
-    assert labels == ["-10%", "-5%", "-0.01%", "0.01%", "5%", "10%"]
+    assert labels == ["-0.1", "-0.05", "-0.0001", "0.0001", "0.05", "0.1"]
 
 
 def test_heatmap_colorbar_open_when_capped(binned):
@@ -352,8 +355,8 @@ def by_amount():
 def test_ridge_over_an_interval_axis(by_amount):
     names = {-np.inf: "low", 10.0: "middle", 20.0: "high"}
     grid = np.round(np.linspace(-0.09, 0.09, 37), 6)
-    c = prep_ridge_plot(
-        by_amount, "x", grid, x="amount", x_labels=names, order="oldest_first"
+    c = table(
+        "ridge", by_amount, grid, x="amount", line_labels=names, order="oldest_first"
     )
     assert c.groupby("label")["floor"].first().to_dict() == {
         "low": 0.0,
@@ -366,14 +369,14 @@ def test_ridge_over_an_interval_axis(by_amount):
 
 def test_fan_shares_heatmap_over_a_category(binned):
     h = _hist(binned).drop(columns="date")  # rows: the groups
-    fan = prep_fan_plot(h, "x", quantiles="quartiles", x="group", x_labels={"a": "A"})
+    fan = table("fan", h, quantiles="quartiles", x="group", x_labels={"a": "A"})
     assert sorted(fan["x"].unique()) == [0.0, 1.0]
     assert set(fan["row"]) == {"A", "b"}
     plot_fan(fan)
-    shares = prep_shares_plot(h, "x", LIKERT, x="group")
+    shares = table("shares", h, LIKERT, x="group")
     assert np.allclose(shares.groupby("x")["dist"].sum(), 1.0)
     plot_shares(shares, kind="bar")
-    heat = prep_heatmap_plot(h, "x", [-0.1, 0.0, 0.1], x="group", interpolate=True)
+    heat = table("heatmap", h, [-0.1, 0.0, 0.1], x="group", interpolate=True)
     assert set(heat["row"]) == {"a", "b"}
     plot_heatmap(heat)
 
@@ -383,10 +386,10 @@ KINDS = ["fan", "ridge", "shares", "heatmap"]
 
 #: The export function of each chart.
 EXPORT = {
-    "fan": charts.fan_table,
-    "ridge": charts.ridge_table,
-    "shares": charts.shares_table,
-    "heatmap": charts.heatmap_table,
+    "fan": charts.fan.fan_table,
+    "ridge": charts.ridge.ridge_table,
+    "shares": charts.shares.shares_table,
+    "heatmap": charts.heatmap.heatmap_table,
 }
 
 
@@ -412,12 +415,13 @@ def _inputs(kind):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_prep_passes_coords_options_with_their_defaults(kind):
-    coords_params = inspect.signature(EXPORT[kind]).parameters
-    prep = inspect.signature(getattr(binstats, f"prep_{kind}_plot")).parameters
-    first = next(iter(coords_params))
-    for name in prep.keys() & coords_params.keys() - {first}:
-        assert prep[name].default == coords_params[name].default, name
+def test_a_chart_has_every_option_of_its_statistic_with_the_same_default(kind):
+    compute = inspect.signature(getattr(_chart_numbers, kind)).parameters
+    plot = inspect.signature(getattr(charts, f"plot_{kind}")).parameters
+    for name, parameter in list(compute.items())[2:]:  # without h and axis
+        given = parameter.default
+        expected = None if given is inspect.Parameter.empty else given
+        assert plot[name].default == expected, name
 
 
 def test_prep_plots_take_any_engine_and_interval_groups():
@@ -435,9 +439,84 @@ def test_prep_plots_take_any_engine_and_interval_groups():
         panel, {"date": None, "amount": [-np.inf, 10, 20, np.inf], "growth": edges}
     )
     lazy = pl.from_pandas(h).lazy()
-    assert len(prep_fan_plot(lazy, "growth", quantiles="quartiles")) > 0
+    assert len(table("fan", lazy, axis="growth", quantiles="quartiles")) > 0
     grid = np.round(np.linspace(-0.1, 0.1, 21), 6)
-    ridge = prep_ridge_plot(h, "growth", grid, group="amount")
+    ridge = table("ridge", h, grid, axis="growth", group="amount")
     assert ridge["group"].nunique() == 3
     with pytest.raises(KeyError, match="no axis"):
-        prep_fan_plot(h, "growth", x="nope")
+        table("fan", h, axis="growth", x="nope")
+
+
+#: What each chart needs besides the histogram and the axis.
+DEFINING = {
+    "fan": {},
+    "ridge": {"grid": np.linspace(-0.05, 0.05, 11)},
+    "shares": {"edges": LIKERT},
+    "heatmap": {"edges": [-0.1, -0.05, 0.05, 0.1]},
+}
+
+
+@pytest.mark.parametrize("draw", ["plot", "plotly"])
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_chart_of_a_histogram_draws_its_table(binned, kind, draw):
+    if draw == "plotly":
+        pytest.importorskip("plotly")
+    chart = getattr(charts, f"{draw}_{kind}")
+    h = _hist(one(binned))
+    options = DEFINING[kind] | OPTION[kind]
+    direct, from_table = chart(h, "x", **options), chart(table(kind, h, **options))
+    if draw == "plotly":
+        assert direct == from_table
+        return
+    pixels = []
+    for figure in (direct, from_table):
+        figure.canvas.draw()
+        pixels.append(np.asarray(figure.canvas.buffer_rgba()))
+    assert np.array_equal(*pixels)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_chart_says_what_is_missing_or_unused(binned, kind):
+    plot, h = getattr(charts, f"plot_{kind}"), _hist(one(binned))
+    with pytest.raises(ValueError, match="give its axis"):
+        plot(h)
+    with pytest.raises(TypeError, match="give its axis"):
+        plot(_inputs(kind), weight="share")
+    if DEFINING[kind]:
+        with pytest.raises(TypeError, match=f"needs {next(iter(DEFINING[kind]))}"):
+            plot(h, "x")
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_another_function_draws_the_numbers_of_a_chart(binned, kind):
+    def draw(numbers, **looks):
+        return numbers, looks
+
+    chart = charts.drawn_with(kind, draw)
+    h = _hist(one(binned))
+    numbers, looks = chart(h, "x", *DEFINING[kind].values(), freq="Y", title="A title")
+    assert looks == {"title": "A title"}
+    direct = getattr(_chart_numbers, kind)(h, "x", **DEFINING[kind], freq="Y")
+    assert numbers.keys() == direct.keys()
+    for key, (at, values) in numbers.items():
+        assert np.array_equal(at, direct[key][0])
+        assert np.array_equal(values, direct[key][1], equal_nan=True)
+    own = _inputs(kind)
+    assert chart(own) == (own, {})
+    with pytest.raises(TypeError, match="positional"):
+        chart(h, "x", *DEFINING[kind].values(), "one too many")
+
+
+def test_the_colours_of_named_groups_follow_the_names(binned):
+    # keyed by the group in the call, by its name in the chart
+    figure = plot_ridge(
+        _hist(binned),
+        "x",
+        np.linspace(-0.05, 0.05, 11),
+        group="group",
+        labels={"b": "Second", "a": "First"},
+        colors={"a": "#ff0000", "b": "#00ff00"},
+        fill=None,
+    )
+    colors = {line.get_label(): line.get_color() for line in figure.axes[0].lines}
+    assert (colors["First"], colors["Second"]) == ("#ff0000", "#00ff00")

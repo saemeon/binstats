@@ -56,9 +56,6 @@ CALLS = {
     "distance": lambda h, **kw: binstats.distance(
         h, "x", along="date", ref=YEAR, by="g", **kw
     ),
-    "fixed_composition_quantile": lambda h, **kw: binstats.fixed_composition_quantile(
-        h, "x", group="g", ref="pooled", along="date", **kw
-    ),
     "gini": lambda h, **kw: binstats.gini(h, "x", by="g", **kw),
     "huber": lambda h, **kw: binstats.huber(h, "x", by="g", **kw),
     "lmoments": lambda h, **kw: binstats.lmoments(h, "x", by="g", **kw),
@@ -81,7 +78,6 @@ CALLS = {
         h, "x", -0.01, 0.01, by="g", **kw
     ),
     "trimmed_mean": lambda h, **kw: binstats.trimmed_mean(h, "x", 0.1, by="g", **kw),
-    "whiskers": lambda h, **kw: binstats.whiskers(h, "x", by="g", **kw),
 }
 
 
@@ -105,7 +101,6 @@ def test_every_function_with_tail_has_a_call():
         n
         for n in functions
         if "tail" in inspect.signature(getattr(binstats, n)).parameters
-        and not n.startswith("prep_")  # chart tables: always pandas
     }
     assert with_tail == set(CALLS)
 

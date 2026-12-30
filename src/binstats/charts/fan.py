@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
@@ -11,6 +11,7 @@ import pandas as pd
 from matplotlib.colors import to_rgba
 from matplotlib.ticker import PercentFormatter
 
+from .. import _chart_numbers
 from ._common import (
     COLORS,
     COORD_COLUMNS,
@@ -26,6 +27,7 @@ from ._common import (
     label_rows,
     merged,
     new_axes,
+    numbers_of,
     row_group_keys,
     row_labels,
     row_positions,
@@ -33,8 +35,9 @@ from ._common import (
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
+    from narwhals.typing import IntoFrame
 
-__all__ = ["fan_table", "plot_fan"]
+__all__ = ["plot_fan"]
 
 
 def fan_table(
@@ -164,21 +167,27 @@ def fan_table(
 
 
 def plot_fan(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
     *,
+    quantiles: Sequence[float] | str = "many",
+    x: str = "date",
+    freq: str | None = None,
+    weight: str = "count",
+    spread: str = "uniform",
+    tail: str | None = None,
     x_labels: Mapping[Any, str] | None = None,
     median: bool = True,
     color: Any = COLORS["dark_gray"],
     alpha: float | None = None,
     ax: plt.Axes | None = None,
-    subplots: Callable[..., Any] | None = None,
     band_properties: dict | None = None,
     median_properties: dict | None = None,
     legend: bool | Literal["colorbar"] = "colorbar",
     colorbar_fmt: Callable[[float, float], str] | None = None,
     colorbar_properties: dict | None = None,
     zeroline: bool = True,
-    percent: bool = True,
+    percent: bool = False,
 ) -> plt.Figure:
     """Plot a fan chart.
 
@@ -186,13 +195,14 @@ def plot_fan(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw.
         Quantiles to draw. A mapping from x values to pairs ``(q, values)``: the
         quantile levels and the values at them, as returned by ``np.quantile(a, q)``,
         one entry per x value.
         A time as key gives a time axis, a number a numeric axis; strings are
         categories, evenly spaced in sorted order or in the order of `x_labels`.
-        Alternatively, a table returned by :func:`fan_table`.
 
         Example:
 
@@ -204,6 +214,31 @@ def plot_fan(
         }
         ```
 
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    quantiles : sequence of float or str
+        Quantile levels, in (0, 1), or the name of a set in :data:`QUANTILE_SETS`.
+        Levels below 0.5 pair with those above, from the outside in; the median,
+        0.5, is always computed.
+    x : str
+        Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
+        each value at the lower edge of its bin; an open bin's edge, ``-inf``,
+        cannot be placed.
+    freq : {None, 'Y', 'Q', 'M'}
+        Period of a time axis `x`: each time is replaced by the start of its year,
+        quarter or month. If None, the times as they are.
+    weight : str
+        Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    spread : {'uniform', 'mean_split'}
+        How the weight is spread within a bin. If 'uniform', evenly. If 'mean_split',
+        split at the bin's mean into two even parts that keep the bin's mean; needs
+        ``count`` and ``sum_<axis>``.
+    tail : {None, 'edge', 'minmax'}
+        How an open outer bin is handled. If 'edge', its weight is put on its finite
+        edge. If 'minmax', it is closed at the smallest or largest value
+        (``min_<axis>``, ``max_<axis>``). If None, it stays open.
     x_labels : mapping, optional
         Tick labels of x values that are strings, keyed by the string; also their
         order.
@@ -216,11 +251,6 @@ def plot_fan(
         where all bands overlap, the fan is as dark as six bands at 0.22.
     ax : matplotlib.axes.Axes, optional
         Axes to draw on. If None, a new figure.
-    subplots : callable, optional
-        Creates the figure and axes when `ax` is None, called as
-        ``subplots(figsize=...)`` or ``subplots()``; a house style passes its own. If
-        None, :func:`matplotlib.pyplot.subplots`, an unset width (None) taken from
-        ``rcParams``.
     band_properties : dict, optional
         Keyword arguments for :meth:`matplotlib.axes.Axes.fill_between`, drawing the
         bands; they override the defaults.
@@ -245,11 +275,17 @@ def plot_fan(
 
     Notes
     -----
-    Parameters `x_labels` to `alpha` shape the table, so they apply only when `data`
-    is a mapping; with a table, they must keep their defaults.
+    Parameters `quantiles` to `tail` say what is computed from a histogram, so they apply
+    only with `axis`.
 
     Examples
     --------
+    From a histogram ``h`` of train delays per day:
+
+    >>> fig = charts.plot_fan(h, "delay", quantiles="deciles")
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
     >>> samples = rng.normal(0.4, 0.1, (12, 1000))  # one row per week
@@ -257,8 +293,19 @@ def plot_fan(
     >>> values = np.quantile(samples, q, axis=1).T
     >>> fig = charts.plot_fan({w: (q, v) for w, v in zip(weeks, values)})
     """
-    coords = as_coords(
+    numbers = numbers_of(
         data,
+        axis,
+        _chart_numbers.fan,
+        quantiles=quantiles,
+        x=x,
+        freq=freq,
+        weight=weight,
+        spread=spread,
+        tail=tail,
+    )
+    coords = as_coords(
+        numbers,
         fan_table,
         x_labels=x_labels,
         median=median,
@@ -266,7 +313,7 @@ def plot_fan(
         alpha=alpha,
     )
     if ax is None:
-        _, ax = (subplots or new_axes)()
+        _, ax = new_axes()
 
     # the median has one level, a band two
     series = list(coords.groupby("label", sort=False))

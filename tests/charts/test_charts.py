@@ -17,16 +17,16 @@ import pytest
 
 from binstats import charts
 from binstats.charts import (
-    fan_table,
-    heatmap_table,
     plot_fan,
     plot_heatmap,
     plot_ridge,
     plot_shares,
-    ridge_table,
-    shares_table,
 )
 from binstats.charts._common import COLORS, bin_colorbar, bin_label
+from binstats.charts.fan import fan_table
+from binstats.charts.heatmap import heatmap_table
+from binstats.charts.ridge import ridge_table
+from binstats.charts.shares import shares_table
 
 
 def test_fan_rejects_several_groups():
@@ -153,10 +153,10 @@ KINDS = ["fan", "ridge", "shares", "heatmap"]
 
 #: The export function of each chart.
 EXPORT = {
-    "fan": charts.fan_table,
-    "ridge": charts.ridge_table,
-    "shares": charts.shares_table,
-    "heatmap": charts.heatmap_table,
+    "fan": fan_table,
+    "ridge": ridge_table,
+    "shares": shares_table,
+    "heatmap": heatmap_table,
 }
 
 
@@ -211,7 +211,7 @@ def test_plot_rejects_coords_options_with_coords(kind):
     with pytest.raises(ValueError, match="only apply to a mapping"):
         plot(make(data), **{labels: {}})
     plot(make(data), **{labels: None})  # a default is no option
-    with pytest.raises(TypeError, match="expected a mapping"):
+    with pytest.raises(TypeError, match="with its axis, or a mapping"):
         plot([1, 2, 3])
 
 

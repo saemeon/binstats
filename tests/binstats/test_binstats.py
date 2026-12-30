@@ -8,7 +8,7 @@ import pytest
 from pyspark.ml.feature import Bucketizer
 
 import binstats
-from binstats import edges, labels
+from binstats import _axes, edges, labels
 
 GRID = (-np.inf, -0.1, -0.02, -0.005, 0.0, 0.005, 0.01, 0.02, 0.05, 0.1, np.inf)
 COARSE = (-np.inf, -0.02, 0.0, 0.02, np.inf)
@@ -60,12 +60,12 @@ def _same(a, b, keys):
 
 
 def test_axes_and_measures(h):
-    assert binstats.axes(h.columns) == {
+    assert _axes.axes(h.columns) == {
         "date": ["date"],
         "size": ["size"],
         "yoy": ["yoy_lo", "yoy_hi"],
     }
-    assert binstats.measures(h.columns) == ["count"]
+    assert _axes.measures(h.columns) == ["count"]
 
 
 def test_labels_and_edges_as_bins():
@@ -238,7 +238,7 @@ STATISTICS = {
         h, "yoy", np.linspace(-0.08, 0.08, 17), by=BY, smooth=0.02
     ),
     "boxplot": lambda h: binstats.boxplot(h, "yoy", by=BY),
-    "whiskers": lambda h: binstats.whiskers(h, "yoy", by=BY, k=1.0),
+    "boxplot_narrow": lambda h: binstats.boxplot(h, "yoy", by=BY, k=1.0),
     "mean": lambda h: binstats.mean(h, "yoy", by=BY),
     "mean_fenced": lambda h: binstats.mean(h, "yoy", by=BY, k=1.5),
     "median": lambda h: binstats.quantile(h, "yoy", by="date"),
@@ -300,8 +300,6 @@ def test_boxplot_is_made_of_its_parts(h):
     box = binstats.boxplot(h, "yoy", by=BY, tail="edge")
     q = binstats.quantile(h, "yoy", [0.25, 0.5, 0.75], by=BY, tail="edge")
     assert np.allclose(box["Q2"], q[q["q"] == 0.5]["value"], equal_nan=True)
-    whiskers = binstats.whiskers(h, "yoy", by=BY, tail="edge")
-    assert np.allclose(box["whislo"], whiskers["whislo"], equal_nan=True)
     fenced = binstats.mean(h, "yoy", by=BY, k=1.5, tail="edge")["mean"]
     assert np.allclose(box["mean"], fenced.fillna(box["Q2"]), equal_nan=True)
     # left open: unknown where an open bin with weight may lie inside a fence

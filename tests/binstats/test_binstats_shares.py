@@ -6,6 +6,7 @@ import polars as pl
 import pytest
 
 import binstats
+from binstats import _axes
 from binstats._axes import references
 
 
@@ -39,7 +40,7 @@ def h():
 def test_normalize_adds_shares_within_by(h):
     out = binstats.normalize(h, by="date")
     assert out.groupby("date")["share"].sum().tolist() == [1.0, 1.0]
-    assert binstats.measures(out.columns) == ["count", "share"]
+    assert _axes.measures(out.columns) == ["count", "share"]
     overall = binstats.normalize(h, weight="count", name="share_all")
     assert overall["share_all"].sum() == pytest.approx(1.0)
 
@@ -239,7 +240,7 @@ def test_concat(h):
     both = binstats.concat({"all": h, "b": large}, axis="sample")
     assert both.columns.tolist() == ["sample", *h.columns]
     assert both["sample"].value_counts().to_dict() == {"all": 8, "b": 4}  # b in both
-    assert binstats.axes(both.columns)["sample"] == ["sample"]
+    assert _axes.axes(both.columns)["sample"] == ["sample"]
     with pytest.raises(ValueError, match="other columns"):
         binstats.concat({"x": h, "y": h.drop(columns="g")}, axis="sample")
     with pytest.raises(ValueError, match="already have"):

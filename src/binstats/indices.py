@@ -17,13 +17,13 @@ from ._axes import axes as axes_of
 from ._axes import keys as keys_of
 from ._native import _in_library_of, frame_of, output
 from .comparison import _pairs, _pooled_levels, _references
-from .ops import _pandas, _wide, project, reweight
+from .ops import _pandas, _wide, project
 from .representations import _bins, _cdf, _local, _quantiles, quantile
 
 if TYPE_CHECKING:
     from narwhals.typing import Frame, IntoFrame, IntoFrameT
 
-    from ._axes import AxisRef, Ref
+    from ._axes import Ref
 
 #: Levels :func:`quantile_shape` reads: P2.5, P10, the octiles (with the quartiles and
 #: the median), P90, P97.5.
@@ -428,85 +428,6 @@ def share_ratios(curve: IntoFrameT) -> IntoFrameT:
     out = out[columns]
     out.columns.name = None
     return out
-
-
-@output(sort=True)
-def fixed_composition_quantile(
-    h: IntoFrameT,
-    axis: str,
-    q: float | Sequence[float] = 0.5,
-    *,
-    group: str,
-    ref: AxisRef,
-    along: str,
-    by: str | Sequence[str] | None = None,
-    weight: str = "count",
-    spread: str = "uniform",
-    tail: str | None = None,
-) -> IntoFrameT:
-    """Return the quantile of `axis` with the mix of `group` held fixed.
-
-    Each group is rescaled so that its share of the weight equals its share at the
-    reference level (:func:`reweight`); then the quantile is taken per level of
-    `along` and group of `by` (:func:`quantile`).
-
-    Parameters
-    ----------
-    h : DataFrame
-        Histogram: a pandas, Polars or PySpark frame.
-    axis : str
-        Axis to measure, e.g. ``"delay"``.
-    q : float or sequence of float
-        Quantile level or levels, in (0, 1]. Several levels add the column ``q``.
-    group : str
-        Axis whose mix is held fixed, e.g. ``"distance"``.
-    ref : object
-        Reference for each level of `along`: a level, a function of the level, a
-        ``pd.DateOffset`` subtracted from the level, or ``"pooled"`` (the shares of
-        the weight added up over all levels).
-    along : str
-        Axis whose levels `ref` refers to, e.g. ``"date"``.
-    by : str or sequence of str, optional
-        Axes or columns that define further groups besides `along`; the other axes
-        are added up. If None, there are no further groups.
-    weight : str
-        Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
-    spread : {'uniform', 'mean_split'}
-        How the weight is spread within a bin. If 'uniform', evenly. If 'mean_split',
-        split at the bin's mean into two even parts that keep the bin's mean; needs
-        ``count`` and ``sum_<axis>``.
-    tail : {None, 'edge', 'minmax', 'pareto'}
-        How an open outer bin is handled. If 'edge', the quantile is capped at the
-        group's outermost finite bin edge. If 'minmax', the bin is closed at the
-        smallest or largest value (``min_<axis>``, ``max_<axis>``). If 'pareto', an
-        open upper bin with a positive lower edge and a known mean gets a Pareto
-        tail (for positive levels, not for changes). If None, a quantile in an
-        open bin is null.
-    sort : bool
-        If True, sort the result by its keys. On a lazy frame, the sort is added to
-        the plan.
-
-    Returns
-    -------
-    DataFrame
-        In the library of `h`. One row per level and group:
-
-        - the `along` and `by` columns;
-        - ``q``: the quantile level, with several levels;
-        - ``value``: the quantile.
-
-    Examples
-    --------
-    >>> year = pd.DateOffset(months=12)
-    >>> binstats.fixed_composition_quantile(
-    ...     h, "delay", group="distance", ref=year, along="date"
-    ... )
-    """
-    extra = [] if by is None else [by] if isinstance(by, str) else list(by)
-    fixed = reweight(h, group=group, ref=ref, along=along, weight=weight)
-    return quantile(
-        fixed, axis, q, by=[along, *extra], weight=weight, spread=spread, tail=tail
-    )
 
 
 @output(sort=True)

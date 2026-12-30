@@ -23,6 +23,7 @@ import pages
 import synthetic
 
 import binstats
+from binstats import _chart_numbers
 from binstats.viz import (
     compute,
     data,
@@ -1896,27 +1897,28 @@ def test_importing_the_package_does_not_import_dash():
     assert result.stdout.strip().splitlines()[-1] == "False"
 
 
-def test_distribution_views_draw_binstats_tables():
-    # the viewer draws the tables the matplotlib charts of binstats.plot are made of
+def test_distribution_views_draw_the_numbers_of_the_charts():
     pytest.importorskip("matplotlib")
     page = pages.DELAYS
     view = _view(page, by=())
     h, axis, time = view.selection, page.content.axis, page.time.name
-    fan = compute.fan_table(h, page)
-    direct = binstats.prep_fan_plot(h, axis, x=time, weight=page.weight)
-    assert fan.to_pandas()["value"].tolist() == pytest.approx(
-        direct["value"].tolist(), nan_ok=True
-    )
+    options = {"x": time, "weight": page.weight}
     edges = compute.band_edges(page)
-    shares = compute.shares_table(h, page, pivot=0.0)
-    direct = binstats.prep_shares_plot(
-        h, axis, edges, x=time, weight=page.weight, pivot=0.0, interpolate=True
-    )
-    assert shares.to_pandas()["value"].tolist() == pytest.approx(
-        direct["value"].tolist()
-    )
-    ridges = compute.ridge_table(h, page, freq="Q")
-    assert ridges["label"].n_unique() == len(
+    pairs = [
+        (compute.fan(h, page), _chart_numbers.fan(h, axis, **options)),
+        (
+            compute.shares(h, page, pivot=0.0),
+            _chart_numbers.shares(h, axis, edges, interpolate=True, **options),
+        ),
+    ]
+    for drawing, direct in pairs:
+        assert drawing.numbers.keys() == direct.keys()
+        for key, (_, values) in drawing.numbers.items():
+            assert values == pytest.approx(direct[key][1], nan_ok=True)
+        assert drawing.looks["percent"] is False  # the delays are in minutes
+    assert pairs[1][0].looks["pivot"] == 0.0
+    ridges = compute.ridge(h, page, freq="Q")
+    assert ridges.table["label"].n_unique() == len(
         binstats.rebin(h, time, freq="Q")[time].unique()
     )
 
@@ -1951,10 +1953,10 @@ def test_densities_reach_the_last_closed_bin_but_not_the_open_one():
         e for e in h["distance_hi"].unique() if e != np.inf
     )
     for smooth in (0.0, 0.3):
-        assert not compute.ridge_table(h, page, smooth=smooth).is_empty()
+        assert not compute.ridge(h, page, smooth=smooth).table.is_empty()
     # both outer bins open
     trains, _, _ = _selected(pages.DELAYS)
-    assert not compute.ridge_table(trains, pages.DELAYS).is_empty()
+    assert not compute.ridge(trains, pages.DELAYS).table.is_empty()
     curve, _ = compute.density(h, page, "2025-12-01", [], grids)
     last = curve.sort("x")["density"].to_list()[-3:]
     assert last[-1] <= 2 * last[0]  # the open bin's weight is no spike at the end
@@ -1963,5 +1965,5 @@ def test_densities_reach_the_last_closed_bin_but_not_the_open_one():
 def test_share_labels_are_in_percent_only_for_a_percent_axis():
     page = pages.DELAYS
     h, _, _ = _selected(page)
-    names = compute.shares_table(h, page)["label"].unique().to_list()
+    names = compute.shares(h, page).table["label"].unique().to_list()
     assert "4 to 10" in names and not any("%" in n for n in names)

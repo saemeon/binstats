@@ -73,8 +73,7 @@ a train moved on average.
 ```python
 from binstats import charts
 
-table = binstats.prep_fan_plot(h, "delay", quantiles="deciles")
-figure = charts.plot_fan(table, percent=False)
+figure = charts.plot_fan(h, "delay", quantiles="deciles")
 ```
 
 This needs the extra `charts`. The [how-to examples](../generated/gallery/index.md) show the

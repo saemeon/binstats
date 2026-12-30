@@ -11,14 +11,12 @@ try:
 except _metadata.PackageNotFoundError:
     __version__ = "unknown"
 
+from ._arrays import to_arrays
 from ._axes import (
-    axes,
     edges,
     first_of_year,
     is_coarsening,
     labels,
-    measures,
-    quantile_edges,
 )
 from .build import bin, histogram
 from .comparison import distance, divergence, pair, polarization
@@ -31,11 +29,9 @@ from .decomposition import (
     decompose_quantile_shapley,
     decompose_variance,
 )
-from .export import export
 from .indices import (
     QUANTILE_SHAPE_LEVELS,
     SHARE_RATIO_LEVELS,
-    fixed_composition_quantile,
     lorenz,
     quantile_curves,
     quantile_ratios,
@@ -55,12 +51,6 @@ from .ops import (
     reweight,
     with_labels,
 )
-from .plot import (
-    prep_fan_plot,
-    prep_heatmap_plot,
-    prep_ridge_plot,
-    prep_shares_plot,
-)
 from .representations import bins, cdf, density, mass, quantile, unresolved
 from .schema import Axis, Schema, check, describe, schema
 from .stats import (
@@ -79,7 +69,6 @@ from .stats import (
     total,
     trimmed_mean,
     var,
-    whiskers,
 )
 
 __all__ = [
@@ -88,7 +77,6 @@ __all__ = [
     "Axis",
     "Schema",
     "average",
-    "axes",
     "bin",
     "bins",
     "boxplot",
@@ -107,10 +95,8 @@ __all__ = [
     "distance",
     "divergence",
     "edges",
-    "export",
     "filter",
     "first_of_year",
-    "fixed_composition_quantile",
     "gini",
     "half_width",
     "histogram",
@@ -122,21 +108,15 @@ __all__ = [
     "mad",
     "mass",
     "mean",
-    "measures",
     "min_weight_edges",
     "mode",
     "normalize",
     "pair",
     "per_group",
     "polarization",
-    "prep_fan_plot",
-    "prep_heatmap_plot",
-    "prep_ridge_plot",
-    "prep_shares_plot",
     "project",
     "quantile",
     "quantile_curves",
-    "quantile_edges",
     "quantile_ratios",
     "quantile_shape",
     "rebin",
@@ -148,10 +128,10 @@ __all__ = [
     "share_ratios",
     "std",
     "theil",
+    "to_arrays",
     "total",
     "trimmed_mean",
     "unresolved",
     "var",
-    "whiskers",
     "with_labels",
 ]

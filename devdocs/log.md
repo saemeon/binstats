@@ -150,3 +150,12 @@ Considered: a truncated mean (`mean_between`), the distribution core, a group sp
 
 ## [2026-12-29] done | `viz/compute.py` split by topic
 Now a package of five files (`_base`, `_series`, `_distribution`, `_decompositions`, `_regions`); `compute.<name>` stays as it was, and every function is unchanged (AST compared). `_band_edges` is `band_edges`, since the tests use it.
+
+## [2026-12-29] decision | The charts take the histogram, their tables are internal
+`charts.plot_<kind>(h, axis, ...)` and `plotly_<kind>` compute and draw. `binstats.prep_<kind>_plot` and `charts.<kind>_table` are no longer public (owner: with an export from the figure, nobody needs to write the tables). Rejected: renaming `prep_<kind>_plot` to `<kind>_table`, a better name for something nobody calls. Side effect: `percent` is False by default in every chart, since a chart of a histogram has one `percent`. Revisit if someone needs the table to draw a chart with another tool and `to_arrays` is not enough.
+
+## [2026-12-29] decision | A house style draws the numbers itself
+`charts.drawn_with(kind, draw)` hands the numbers of the statistic to another function; it replaces the parameter `subplots` of `plot_<kind>`. The viewer's renderers get the same numbers (`viz.Drawing`). Why: a figure export of a house style works on what its own functions draw; tested, it exported all four charts drawn that way, and only the fan of the charts binstats draws (the owner asked to align with such functions; the form is a proposal). Rejected: adapting the colours and labels of binstats' own charts to one export, because binstats stays generic.
+
+## [2026-12-29] decision | Smaller public API in 0.0.2
+Breaking, while the package is alpha (proposed to the owner, no objection). `export` is `to_arrays` (it had the name of its module). Removed: `whiskers` (`boxplot` takes `k`), `fixed_composition_quantile` (`reweight`, then `quantile`), `quantile_edges` (one caller, moved there), `axes` and `measures` (internal). `binstats.viz` exports what a page needs, plus `Renderers`, `Drawing` and `key_columns`. Rejected: deprecated aliases, since 0.0.1 is three weeks old. Revisit if a user of 0.0.1 reports a need.

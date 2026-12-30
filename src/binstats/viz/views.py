@@ -26,6 +26,7 @@ import polars as pl
 
 from . import _core as binstats
 from . import compute, data, figures
+from .export import Drawing
 from .spec import (
     Card,
     Control,
@@ -49,8 +50,8 @@ class View:
     """A registered view: its ``label`` in the menu, what a page needs to offer it, ``draw``, its own ``controls``, and its table.
 
     The view's own controls are shown while it is chosen; ``draw`` reads their values
-    with ``state.option(key, default)``. ``export``: the state to ``(kind, table)``, the
-    data the view draws, saved as CSV and drawn to a file by the project's renderer of
+    with ``state.option(key, default)``. ``export``: the state to ``(kind, table)`` or a
+    ``Drawing``, the data the view draws, saved as CSV and drawn to a file by the project's renderer of
     that kind (``export.Renderers``); None: the figure's traces (``export.traces_table``).
     """
 
@@ -58,7 +59,9 @@ class View:
     needs: frozenset[str]
     draw: Callable[[ViewState], go.Figure]
     controls: tuple[Control, ...] = ()
-    export: Callable[[ViewState], tuple[str | None, pl.DataFrame]] | None = None
+    export: Callable[[ViewState], tuple[str | None, pl.DataFrame] | Drawing] | None = (
+        None
+    )
 
 
 @dataclass(frozen=True)
@@ -378,23 +381,23 @@ def by_percentile(state: ViewState) -> go.Figure:
 # ---------------------------------------------------------------------------
 
 
-def _over_time(kind: str, table: pl.DataFrame, title: str, **options: Any) -> go.Figure:
-    """Draw a table of ``binstats.prep_<kind>_plot`` with ``binstats.charts.plotly_<kind>``; a note if it is empty."""
+def _over_time(drawing: Drawing, title: str, **options: Any) -> go.Figure:
+    """Draw a chart over time with ``binstats.charts.plotly_<kind>``; a note if it is empty."""
     from .. import charts  # needs matplotlib, which the other views do not
 
-    if table.is_empty():
+    if not drawing.numbers:
         return figures.message(figures.EMPTY)
     draw = {
         "fan": charts.plotly_fan,
         "shares": charts.plotly_shares,
         "heatmap": charts.plotly_heatmap,
         "ridge": charts.plotly_ridge,
-    }[kind]
-    return draw(table.to_pandas(), title=title, **options)
+    }[drawing.kind]
+    return draw(drawing.numbers, title=title, **drawing.looks, **options)
 
 
-def _fan_table(state: ViewState) -> tuple[str, pl.DataFrame]:
-    return "fan", compute.fan_table(
+def _fan(state: ViewState) -> Drawing:
+    return compute.fan(
         state.selection, state.page, quantiles=state.option("quantiles", "many")
     )
 
@@ -403,40 +406,36 @@ def fan(state: ViewState) -> go.Figure:
     """Draw the fan chart of the distribution over time, the selection as one population (as ``binstats.charts.plot_fan``)."""
     content = _content(state)
     return _over_time(
-        *_fan_table(state),
+        _fan(state),
         f"Percentiles of {content.axis_label} over time",
         value_fmt=content.format,
     )
 
 
-def _heatmap_table(state: ViewState) -> tuple[str, pl.DataFrame]:
-    return "heatmap", compute.heatmap_table(
-        state.selection, state.page, merge=state.merge
-    )
+def _heatmap(state: ViewState) -> Drawing:
+    return compute.heatmap(state.selection, state.page, merge=state.merge)
 
 
 def time_by_bins(state: ViewState) -> go.Figure:
     """Draw the density of every period per display bin, all groups together (as ``binstats.charts.plot_heatmap``)."""
     content = _content(state)
     title = f"Distribution of {content.axis_label} over time (all groups together)"
-    return _over_time(*_heatmap_table(state), title, value_fmt=content.format)
+    return _over_time(_heatmap(state), title, value_fmt=content.format)
 
 
-def _shares_table(state: ViewState) -> tuple[str, pl.DataFrame]:
-    return "shares", compute.shares_table(state.selection, state.page)
+def _shares(state: ViewState) -> Drawing:
+    return compute.shares(state.selection, state.page)
 
 
 def band_shares(state: ViewState) -> go.Figure:
     """Draw the shares in the page's bins over time, stacked to one, the selection as one population (as ``binstats.charts.plot_shares``)."""
     title = f"Shares of {_content(state).axis_label} over time"
-    return _over_time(*_shares_table(state), title)
+    return _over_time(_shares(state), title)
 
 
-def _diverging_table(state: ViewState) -> tuple[str, pl.DataFrame]:
+def _diverging(state: ViewState) -> Drawing:
     normalize = state.option("normalize", "self")
-    return "shares", compute.shares_table(
-        state.selection, state.page, pivot=0.0, normalize=normalize
-    )
+    return compute.shares(state.selection, state.page, pivot=0.0, normalize=normalize)
 
 
 def diverging_shares(state: ViewState) -> go.Figure:
@@ -447,17 +446,17 @@ def diverging_shares(state: ViewState) -> go.Figure:
         else "the first period's total of the same year"
     )
     title = f"Shares of {_content(state).axis_label}, below and above zero (of {of})"
-    return _over_time(*_diverging_table(state), title)
+    return _over_time(_diverging(state), title)
 
 
-def _ridge_table(state: ViewState) -> tuple[str, pl.DataFrame]:
+def _ridge(state: ViewState) -> Drawing:
     edges = compute.display_edges(state.page, state.selection)
     lower, upper = compute.display_range(state.page, edges)
     smooth = float(state.option("smooth", 0.0)) * (upper - lower)
-    table = compute.ridge_table(
+    drawing = compute.ridge(
         state.selection, state.page, freq=state.option("freq", "Y"), smooth=smooth
     )
-    return "ridge", table
+    return drawing
 
 
 def ridges_over_time(state: ViewState) -> go.Figure:
@@ -465,7 +464,7 @@ def ridges_over_time(state: ViewState) -> go.Figure:
     content = _content(state)
     period = {"Y": "year", "Q": "quarter", "M": "month"}[state.option("freq", "Y")]
     return _over_time(
-        *_ridge_table(state),
+        _ridge(state),
         f"Density of {content.axis_label}, one ridge per {period}",
         value_fmt=content.format,
     )
@@ -1286,19 +1285,19 @@ VIEWS: Mapping[str, Mapping[str, View]] = {
                     },
                 ),
             ),
-            export=_fan_table,
+            export=_fan,
         ),
         "time_by_bins": View(
             "Heatmap: distribution over time",
             _needs(*_DT),
             time_by_bins,
-            export=_heatmap_table,
+            export=_heatmap,
         ),
         "band_shares": View(
             "Shares in the bins over time",
             _needs(*_DT, "shares"),
             band_shares,
-            export=_shares_table,
+            export=_shares,
         ),
         "diverging": View(
             "Shares in the bins around zero",
@@ -1316,7 +1315,7 @@ VIEWS: Mapping[str, Mapping[str, View]] = {
                     },
                 ),
             ),
-            export=_diverging_table,
+            export=_diverging,
         ),
         "ridges_over_time": View(
             "Ridges over time",
@@ -1340,7 +1339,7 @@ VIEWS: Mapping[str, Mapping[str, View]] = {
                     step=0.005,
                 ),
             ),
-            export=_ridge_table,
+            export=_ridge,
         ),
         "scatter": View("Groups: level and change", _needs(*_DT), scatter),
         "group_bars": View("Bars by group (in the period)", _needs(*_D), group_bars),

@@ -12,6 +12,10 @@ import pandas as pd
 import pytest
 
 from binstats import charts
+from binstats.charts.fan import fan_table
+from binstats.charts.heatmap import heatmap_table
+from binstats.charts.ridge import ridge_table
+from binstats.charts.shares import shares_table
 
 pytest.importorskip("plotly")
 
@@ -21,17 +25,18 @@ EDGES = [-np.inf, 0.0, 10.0, np.inf]
 SHARES = {MONTHS[0]: (EDGES, [0.2, 0.5, 0.3]), MONTHS[1]: (EDGES, [0.1, 0.6, 0.3])}
 CELLS = {m: ([0.0, 1.0, 2.0], [0.25, 0.75]) for m in MONTHS}
 CURVES = {"2024": ([0.0, 1.0, 2.0], [0.0, 1.0, 0.0]), "2025": ([0.0, 1.0, 2.0], [0.0, 2.0, 0.0])}  # fmt: skip
+TABLES = {"fan": fan_table, "shares": shares_table, "heatmap": heatmap_table, "ridge": ridge_table}  # fmt: skip
 KINDS = {"fan": FAN, "shares": SHARES, "heatmap": CELLS, "ridge": CURVES}
 
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_mapping_and_its_table_give_the_same_figure(kind):
-    draw, table = (getattr(charts, n) for n in (f"plotly_{kind}", f"{kind}_table"))
+    draw, table = getattr(charts, f"plotly_{kind}"), TABLES[kind]
     assert draw(KINDS[kind]) == draw(table(KINDS[kind]))
 
 
 def test_the_fan_fills_the_band_between_its_quantiles():
-    figure = charts.plotly_fan(FAN, percent=False)
+    figure = charts.plotly_fan(FAN)
     filled = [i for i, t in enumerate(figure.data) if t.fill == "tonexty"]
     assert len(filled) == 1
     lower, upper = figure.data[filled[0] - 1], figure.data[filled[0]]
@@ -41,7 +46,7 @@ def test_the_fan_fills_the_band_between_its_quantiles():
 
 
 def test_shares_stack_to_one_and_a_bar_covers_most_of_its_month():
-    figure = charts.plotly_shares(SHARES, percent=False)
+    figure = charts.plotly_shares(SHARES)
     assert [t.name for t in figure.data] == ["< 0", "0 to 10", "≥ 10"]
     tops = [b + y for b, y in zip(figure.data[-1].base, figure.data[-1].y, strict=True)]
     assert tops == pytest.approx([1.0, 1.0])
@@ -49,9 +54,9 @@ def test_shares_stack_to_one_and_a_bar_covers_most_of_its_month():
     assert figure.data[0].width[0] == pytest.approx(0.8 * 31 * 24 * 3600 * 1000)
 
 
-def test_shares_diverge_from_a_table_with_a_pivot():
-    table = charts.shares_table(SHARES, pivot=0.0, percent=False)
-    below = next(t for t in charts.plotly_shares(table).data if t.name == "< 0")
+def test_shares_diverge_at_a_pivot():
+    figure = charts.plotly_shares(SHARES, pivot=0.0)
+    below = next(t for t in figure.data if t.name == "< 0")
     ends = [b + y for b, y in zip(below.base, below.y, strict=True)]
     assert min(*below.base, *ends) == pytest.approx(-0.2)
 
@@ -59,8 +64,7 @@ def test_shares_diverge_from_a_table_with_a_pivot():
 def test_groups_with_their_own_colours_get_legend_entries_each():
     data = {(m, g): SHARES[m] for m in MONTHS for g in ("North", "South")}
     colors = {"North": ["red", "white", "blue"], "South": ["pink", "gray", "green"]}
-    table = charts.shares_table(data, colors=colors, percent=False)
-    names = [t.name for t in charts.plotly_shares(table).data]
+    names = [t.name for t in charts.plotly_shares(data, colors=colors).data]
     assert sorted(names) == sorted(
         f"{g}: {b}" for g in colors for b in ("< 0", "0 to 10", "≥ 10")
     )
@@ -86,8 +90,8 @@ def test_ridges_rise_from_their_baselines_newest_at_the_bottom():
 
 
 def test_the_values_format():
-    assert charts.plotly_fan(FAN).layout.yaxis.tickformat == ".1%"
-    assert charts.plotly_fan(FAN, percent=False).layout.yaxis.tickformat is None
+    assert charts.plotly_fan(FAN, percent=True).layout.yaxis.tickformat == ".1%"
+    assert charts.plotly_fan(FAN).layout.yaxis.tickformat is None
     figure = charts.plotly_ridge(CURVES, value_fmt=",.0f")
     assert figure.layout.xaxis.tickformat == ",.0f"
 

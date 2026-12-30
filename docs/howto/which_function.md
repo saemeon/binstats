@@ -26,7 +26,8 @@
 | Which groups make a total grow? | `decompose_growth` |
 | What if the mix of the groups had not changed? | `reweight`, then the statistic |
 | **Draw** | |
-| A distribution over time | `prep_fan_plot`, `prep_shares_plot`, `prep_heatmap_plot`, `prep_ridge_plot`, then [`binstats.charts`](../reference/charts.md) |
+| A distribution over time | [`binstats.charts`](../reference/charts.md): `charts.plot_fan`, `charts.plot_shares`, `charts.plot_heatmap`, `charts.plot_ridge` |
+| Draw a result with another tool | `to_arrays` |
 | Explore it in the browser | [`binstats.viz`](../start/viewer.md) |
 | **Your own** | |
 | A statistic that is not built in | `bins`, `per_group` |

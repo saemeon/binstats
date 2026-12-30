@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from narwhals.typing import IntoFrame
 
 
-def export(
+def to_arrays(
     result: IntoFrame,
     along: str | tuple[str, str],
     *,
@@ -56,7 +56,7 @@ def export(
     value : str
         Column that holds the values, the second array.
     groups : DataFrame, optional
-        Frame with the `by` columns of every group to export, e.g.
+        Frame with the `by` columns of every group wanted, e.g.
         ``binstats.total(h, "delay", by="date")``. A group missing from `result`
         gets the common ``along`` array and NaN values. If None, the groups found
         in `result`.
@@ -64,10 +64,10 @@ def export(
     Examples
     --------
     >>> med = binstats.quantile(h, "delay", [0.25, 0.5, 0.75], by="date")
-    >>> arrays = binstats.export(med, "q", by="date")
+    >>> arrays = binstats.to_arrays(med, "q", by="date")
     >>> m = binstats.mass(h, "delay", [-np.inf, 0.0, np.inf], by="date")
     >>> edges = ("delay_lo", "delay_hi")
-    >>> arrays = binstats.export(m, edges, by="date", value="count")
+    >>> arrays = binstats.to_arrays(m, edges, by="date", value="count")
     """
     keys = [by] if isinstance(by, str) else list(by or [])
     cols = [along] if isinstance(along, str) else list(along)

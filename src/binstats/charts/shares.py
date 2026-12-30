@@ -12,6 +12,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 
+from .. import _chart_numbers
 from ._common import (
     COLORS,
     COORD_COLUMNS,
@@ -27,6 +28,7 @@ from ._common import (
     label_rows,
     merged,
     new_axes,
+    numbers_of,
     row_group_keys,
     row_labels,
     row_positions,
@@ -36,8 +38,12 @@ from ._common import (
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
+    import numpy.typing as npt
+    from narwhals.typing import IntoFrame
 
-__all__ = ["plot_shares", "shares_table"]
+    from .._chart_numbers import Base, Normalize
+
+__all__ = ["plot_shares"]
 
 
 def _bin_colors(bins: pd.DataFrame, colors: Any, pivot: float) -> dict[int, str]:
@@ -133,7 +139,7 @@ def shares_table(
     dodge: float = 0.8,
     gap: float = 0.15,
     x_labels: Mapping[Any, str] | None = None,
-    percent: bool = True,
+    percent: bool = False,
 ) -> pd.DataFrame:
     """Return the table stacked shares is drawn from.
 
@@ -295,8 +301,17 @@ def _draw(ax: plt.Axes, s: pd.DataFrame, kind: str, **style: Any) -> None:
 
 
 def plot_shares(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
+    edges: npt.ArrayLike | None = None,
     *,
+    x: str = "date",
+    group: str | None = None,
+    freq: str | None = None,
+    weight: str = "count",
+    normalize: Normalize = "self",
+    base: Base = "first_of_year",
+    interpolate: bool = False,
     pivot: float | None = None,
     pivot_side: Literal["positive", "negative", "center"] = "positive",
     label_fmt: Callable[[float, float], str] | None = None,
@@ -305,10 +320,9 @@ def plot_shares(
     dodge: float = 0.8,
     gap: float = 0.15,
     x_labels: Mapping[Any, str] | None = None,
-    percent: bool = True,
+    percent: bool = False,
     kind: Literal["area", "step", "bar"] = "area",
     ax: plt.Axes | None = None,
-    subplots: Callable[..., Any] | None = None,
     legend: bool | Literal["colorbar"] = "colorbar",
     colorbar_ends: Literal["auto", "open", "closed"] = "auto",
     colorbar_fmt: Callable[[float, float], str] | None = None,
@@ -320,14 +334,15 @@ def plot_shares(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw.
         Shares to stack. A mapping from x values to pairs ``(edges, shares)``: the
         bin edges, as returned by ``np.histogram``, and the share of each bin, one
         entry per x value; ``-inf`` and ``inf`` mark open bins.
         A time as key gives a time axis, a number a numeric axis; strings are
         categories, evenly spaced in sorted order or in the order of `x_labels`.
         With keys ``(x, group)``, the groups' bars stand side by side.
-        Alternatively, a table returned by :func:`shares_table`.
 
         Example:
 
@@ -346,6 +361,36 @@ def plot_shares(
         }
         ```
 
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    edges : sequence of float, optional
+        Bin edges along `axis`, strictly increasing; ``-inf`` and ``inf`` make open
+        outer bins. Needed with
+        `axis`.
+    x : str
+        Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
+        each value at the lower edge of its bin; an open bin's edge, ``-inf``,
+        cannot be placed.
+    group : str, optional
+        Axis or column whose values form groups, e.g. ``"region"``. If None,
+        one group, ``"all"``.
+    freq : {None, 'Y', 'Q', 'M'}
+        Period of a time axis `x`: each time is replaced by the start of its year,
+        quarter or month. If None, the times as they are.
+    weight : str
+        Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    normalize : {'self', 'base', None}
+        What the shares are relative to. If 'self', the total of the same value of
+        `x`. If 'base', the total of the group's base period, see `base`. If None,
+        the weights themselves.
+    base : 'first_of_year' or callable
+        Base period for ``normalize='base'``: the first time of the same year in the
+        data, or a function from a time to its base time, which must be in the data.
+    interpolate : bool
+        If True, `edges` may cut through bins of the histogram, and such a bin's
+        weight is split evenly. If False, such an edge raises.
     pivot : float, optional
         Value at which the stacks split: the bins below it stack downward from zero,
         the others upward. The bin with the pivot strictly inside is the pivot bin.
@@ -378,11 +423,6 @@ def plot_shares(
         value; if 'bar', bars. Areas and steps allow one group only.
     ax : matplotlib.axes.Axes, optional
         Axes to draw on. If None, a new figure.
-    subplots : callable, optional
-        Creates the figure and axes when `ax` is None, called as
-        ``subplots(figsize=...)`` or ``subplots()``; a house style passes its own. If
-        None, :func:`matplotlib.pyplot.subplots`, an unset width (None) taken from
-        ``rcParams``.
     legend : bool or 'colorbar'
         If 'colorbar', a colourbar of the bins, one per group if the groups have
         their own `colors`. If True, a legend of the bins, top to bottom. If False,
@@ -405,12 +445,17 @@ def plot_shares(
 
     Notes
     -----
-    Parameters `pivot` to `x_labels` shape the table, so they apply only when `data` is
-    a mapping; with a table, they must keep their defaults. `percent` labels both the
-    table and the colourbar; with a table, it must be the one the table was made with.
+    Parameters `edges` to `interpolate` say what is computed from a histogram, so they apply
+    only with `axis`.
 
     Examples
     --------
+    From a histogram ``h`` of train delays per day:
+
+    >>> fig = charts.plot_shares(h, "delay", [-np.inf, 0, 6, np.inf], pivot=0.0)
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
     >>> edges = np.array([-60, 0, 6, 15, 60])
@@ -424,8 +469,21 @@ def plot_shares(
     ...     {w: (edges, s) for w, s in zip(weeks, shares)}, pivot=0.0, kind="bar"
     ... )
     """
-    coords = as_coords(
+    numbers = numbers_of(
         data,
+        axis,
+        _chart_numbers.shares,
+        edges=edges,
+        x=x,
+        group=group,
+        freq=freq,
+        weight=weight,
+        normalize=normalize,
+        base=base,
+        interpolate=interpolate,
+    )
+    coords = as_coords(
+        numbers,
         shares_table,
         keep=("percent",),
         pivot=pivot,
@@ -443,7 +501,7 @@ def plot_shares(
         msg = f"kind={kind!r} shows one group, got {groups}; use kind='bar'"
         raise ValueError(msg)
     if ax is None:
-        _, ax = (subplots or new_axes)()
+        _, ax = new_axes()
 
     for _, s in coords.groupby(["label", "group"], sort=False):
         _draw(
@@ -460,7 +518,7 @@ def plot_shares(
     palettes = coords.groupby(["bin_lo", "bin_hi"])["color"].nunique().max() > 1
     if legend == "colorbar":
         parts = coords.groupby("group", sort=False) if palettes else [(None, coords)]
-        for group, part in parts:
+        for name, part in parts:
             cbar = bin_colorbar(
                 ax,
                 part,
@@ -469,8 +527,8 @@ def plot_shares(
                 or (bin_label(scale=100, unit="%") if percent else bin_label()),
                 **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
             )
-            if group is not None:
-                cbar.ax.set_title(str(group), fontsize=7)
+            if name is not None:
+                cbar.ax.set_title(str(name), fontsize=7)
     elif legend:
         # top to bottom as in the chart, group by group
         bins = coords.drop_duplicates(["group", "label"] if palettes else "label")

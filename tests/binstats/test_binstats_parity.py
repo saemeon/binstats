@@ -151,8 +151,11 @@ FUNCTIONS = {
     "quantile_shape": lambda h: binstats.quantile_shape(
         binstats.quantile(h, "yoy", binstats.QUANTILE_SHAPE_LEVELS, by=BY)
     ),
-    "fixed_composition": lambda h: binstats.fixed_composition_quantile(
-        h, "yoy", 0.5, group="size", ref="pooled", along="date"
+    "fixed_composition": lambda h: binstats.quantile(
+        binstats.reweight(h, group="size", ref="pooled", along="date"),
+        "yoy",
+        0.5,
+        by="date",
     ),
     "quantile_curves": lambda h: binstats.quantile_curves(
         h, "yoy", [0.5], along="date", ref=YEAR

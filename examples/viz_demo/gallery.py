@@ -14,8 +14,9 @@ import pages
 import plotly.graph_objects as go
 import plotly.io as pio
 
-from binstats.viz import VIEWS, facts, offered
+from binstats.viz import VIEWS
 from binstats.viz.backend import backend
+from binstats.viz.views import facts, offered
 
 FOLDER = Path(__file__).resolve().parents[2] / "docs" / "images" / "views"
 SIZE = {"width": 900, "height": 480}

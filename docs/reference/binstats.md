@@ -14,8 +14,6 @@ Make a histogram, or its bins.
 
 ::: binstats.bin
 
-::: binstats.quantile_edges
-
 ::: binstats.min_weight_edges
 
 ## Read
@@ -27,10 +25,6 @@ What a histogram holds.
 ::: binstats.describe
 
 ::: binstats.check
-
-::: binstats.axes
-
-::: binstats.measures
 
 ::: binstats.edges
 
@@ -86,8 +80,6 @@ One value or a few per group.
 
 ::: binstats.half_width
 
-::: binstats.whiskers
-
 ::: binstats.boxplot
 
 ::: binstats.lmoments
@@ -142,8 +134,6 @@ A level against a reference: another period, another group or all groups.
 
 ::: binstats.quantile_curves
 
-::: binstats.fixed_composition_quantile
-
 ::: binstats.first_of_year
 
 ## Decompose
@@ -164,19 +154,11 @@ A change split into parts.
 
 ::: binstats.decompose_inequality
 
-## Chart tables and export
+## Export
 
-The tables that `binstats.charts` and the viewer draw.
+[`binstats.charts`](charts.md) draws a histogram. For another tool, take the numbers.
 
-::: binstats.prep_fan_plot
-
-::: binstats.prep_heatmap_plot
-
-::: binstats.prep_ridge_plot
-
-::: binstats.prep_shares_plot
-
-::: binstats.export.export
+::: binstats.to_arrays
 
 ## Constants
 

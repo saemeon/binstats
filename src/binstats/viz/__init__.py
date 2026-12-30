@@ -32,11 +32,10 @@ from .._extras import require
 
 require("viz", "plotly", "matplotlib")
 
-from . import comparers, controls, keys, levels, statistics, steps
-from .controls import GROUPS, Setting
+from . import comparers, statistics, steps
+from .compute import key_columns
+from .export import Drawing, Renderers
 from .spec import (
-    MIN_COUNT,
-    PERCENT,
     Band,
     Card,
     Comparer,
@@ -56,17 +55,11 @@ from .spec import (
     Statistic,
     Step,
     TimeAxis,
-    check,
-    validate,
 )
 from .state import ViewState
-from .views import SLOTS, VIEWS, View, facts, offered
+from .views import VIEWS, View
 
 __all__ = [
-    "GROUPS",
-    "MIN_COUNT",
-    "PERCENT",
-    "SLOTS",
     "VIEWS",
     "Band",
     "Card",
@@ -75,6 +68,7 @@ __all__ = [
     "Contributions",
     "Control",
     "Distribution",
+    "Drawing",
     "Facet",
     "Flows",
     "Geography",
@@ -85,23 +79,17 @@ __all__ = [
     "PageError",
     "Preset",
     "Reference",
-    "Setting",
+    "Renderers",
     "Statistic",
     "Step",
     "TimeAxis",
     "View",
     "ViewState",
     "build",
-    "check",
     "comparers",
-    "controls",
-    "facts",
-    "keys",
-    "levels",
-    "offered",
+    "key_columns",
     "statistics",
     "steps",
-    "validate",
 ]
 
 

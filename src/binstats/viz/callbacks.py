@@ -35,12 +35,15 @@ def draw(view: View, view_state: ViewState) -> go.Figure:
     return drawn(view, view_state)[0]
 
 
-def table_of(
+def saved_of(
     view: View, view_state: ViewState
-) -> tuple[str | None, pl.DataFrame, str | None]:
-    """Return what a view draws as ``(kind, table, yformat)``: its own table (``View.export``), else its figure's traces and the y axis's number format."""
+) -> tuple[str | None, pl.DataFrame | export_.Drawing, str | None]:
+    """Return what a view saves as ``(kind, data, yformat)``: its own (``View.export``), else its figure's traces and the y axis's number format."""
     if view.export is not None:
-        return (*view.export(view_state), None)
+        found = view.export(view_state)
+        if isinstance(found, export_.Drawing):
+            return found.kind, found, None
+        return (*found, None)
     figure = view.draw(view_state)
     return (*export_.traces_table(figure), figure.layout.yaxis.tickformat)
 
@@ -376,13 +379,14 @@ def register(
                 **composition,
             )
             try:
-                kind, table, yformat = table_of(views[key], view_state)
+                kind, data, yformat = saved_of(views[key], view_state)
             except Exception as error:
                 return no_update, f"Nothing to save ({type(error).__name__}: {error})"[
                     :200
                 ]
             stem = f"{name}_{key}"
             if ctx.triggered_id["role"] == "save-data":
+                table = data.table if isinstance(data, export_.Drawing) else data
                 return dcc.send_string(export_.csv_of(table), f"{stem}.csv"), ""
             render = (renderers.kinds if renderers is not None else {}).get(kind)
             if render is None:
@@ -400,7 +404,8 @@ def register(
                 }
             )
             try:
-                content = render(table.to_pandas(), frame, format or "png")
+                given = data.to_pandas() if isinstance(data, pl.DataFrame) else data
+                content = render(given, frame, format or "png")
             except Exception as error:
                 logger.exception("rendering %r on page %r failed", key, name)
                 return (

@@ -1,7 +1,7 @@
 """# Draw a Distribution over Time
 
-Four charts show how a distribution changes. Each takes two steps: `prep_<kind>_plot`
-computes the chart's table from the histogram, `charts.plot_<kind>` draws it.
+Four charts show how a distribution changes. Each takes the histogram and
+the axis to measure.
 """
 
 # %%
@@ -27,36 +27,34 @@ h = binstats.histogram(trains, {"date": None, "delay": edges})
 # %%
 # ## Fan: quantiles as bands
 # Good for the level and the width.
-table = binstats.prep_fan_plot(h, "delay", quantiles="deciles")
-fig = charts.plot_fan(table, percent=False)
+fig = charts.plot_fan(h, "delay", quantiles="deciles")
 fig.axes[0].set_title("Delay in minutes: percentile bands")
 
 # %%
 # ## Shares: early, on time, late
 # Good for ranges that mean something. With `pivot`, the stacks part at a value.
 bands = [-np.inf, 0, 5, 15, np.inf]
-table = binstats.prep_shares_plot(h, "delay", bands, pivot=0.0, percent=False)
-fig = charts.plot_shares(table, kind="bar", percent=False)
+fig = charts.plot_shares(h, "delay", bands, pivot=0.0, kind="bar")
 fig.axes[0].set_title("Share of trains by delay in minutes")
 
 # %%
 # ## Heatmap: the whole distribution
 # Good for many periods.
 cells = np.arange(-10, 41, 2)
-table = binstats.prep_heatmap_plot(h, "delay", cells, levels=5, percent=False)
-fig = charts.plot_heatmap(table, legend=True, percent=False)
+fig = charts.plot_heatmap(h, "delay", cells, levels=5, legend=True)
 fig.axes[0].set_title("Density of the delay in minutes")
 
 # %%
 # ## Ridges: one curve per period
 # Good for the shape, with few periods.
 grid = np.arange(-9.5, 40, 1.0)
-table = binstats.prep_ridge_plot(h, "delay", grid, freq="Y")
-fig = charts.plot_ridge(table, percent=False)
+fig = charts.plot_ridge(h, "delay", grid, freq="Y")
 fig.axes[0].set_title("Delay in minutes by year")
 
 # %%
-# ## Save the table
-# The table is a plain pandas frame with everything the chart shows. Save it to draw the
-# chart with another tool.
-table.head()
+# ## Draw with another tool
+# `to_arrays` splits a result into plain arrays, one pair per period.
+deciles = binstats.quantile(h, "delay", np.arange(0.1, 1, 0.1), by="date")
+arrays = binstats.to_arrays(deciles, "q", by="date")
+levels, values = next(iter(arrays.values()))  # the first month
+dict(zip(levels.round(1).tolist(), values.round(1).tolist(), strict=True))

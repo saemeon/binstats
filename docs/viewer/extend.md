@@ -106,10 +106,14 @@ Its `kind` is `"select"`, `"multiselect"`, `"radio"`, `"checklist"`, `"switch"`,
 ## Figures as files
 
 "Save" gives the data of each chart. To offer figure files too, pass `Renderers`: per
-kind of table, a function that draws it and returns the bytes of the file. It receives
-the table, the settings of the save panel and the file format. Among the settings,
-`axisformat` is the number format of the distribution's axis: use it to choose between
-percent and plain numbers.
+kind of chart, a function that draws it and returns the bytes of the file. It receives
+the data, the settings of the save panel and the file format:
+
+- For `lines` and `bars`, the data is a pandas table of the points.
+- For `fan`, `shares`, `heatmap` and `ridge`, it is a `Drawing`: its `numbers` and
+  `looks` are what `charts.plot_<kind>` takes, or a
+  [house style's own function](../reference/charts.md#a-house-style).
+
 `examples/viz_demo/saving.py` does this with matplotlib and `binstats.charts`.
 
 To use the viewer's charts over time without the viewer, e.g. in a notebook, see

@@ -94,7 +94,7 @@ def test_lorenz_bounds_bracket_coarse_bins_with_an_open_top():
         assert exact <= up + 1e-9
 
 
-def test_fixed_composition_quantile_holds_the_mix():
+def test_the_quantile_after_reweight_holds_the_mix():
     d1, d2 = pd.Timestamp("2024-01-01"), pd.Timestamp("2025-01-01")
     h = pd.concat(
         [
@@ -106,7 +106,8 @@ def test_fixed_composition_quantile_holds_the_mix():
     )
     actual = binstats.quantile(h, "x", by="date")["value"]
     assert actual.tolist() == pytest.approx([1.0, 1 + 1 / 3])
-    fixed = binstats.fixed_composition_quantile(h, "x", group="g", ref=d1, along="date")
+    same_mix = binstats.reweight(h, group="g", ref=d1, along="date")
+    fixed = binstats.quantile(same_mix, "x", by="date")
     assert fixed["value"].tolist() == pytest.approx([1.0, 1.0])
 
 

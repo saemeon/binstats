@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
@@ -10,6 +10,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import PercentFormatter
 
+from .. import _chart_numbers
 from ._common import (
     COLORS,
     COORD_COLUMNS,
@@ -20,7 +21,9 @@ from ._common import (
     group_colors,
     hex_color,
     merged,
+    named_colors,
     new_axes,
+    numbers_of,
     row_group_keys,
     row_labels,
     row_order,
@@ -28,8 +31,10 @@ from ._common import (
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
+    import numpy.typing as npt
+    from narwhals.typing import IntoFrame
 
-__all__ = ["plot_ridge", "ridge_table"]
+__all__ = ["plot_ridge"]
 
 
 def ridge_table(
@@ -87,7 +92,7 @@ def ridge_table(
         :meth:`datetime.datetime.strftime`. If None, years, months or days, as fine as
         the spacing of the times.
     line_labels : mapping, optional
-        Labels of the lines, keyed by the line. These lines come first, in this
+        Labels of the lines, keyed by the line or the value of `x`. These lines come first, in this
         order; the others follow, sorted.
     color : color
         Colour of the curves with a single group.
@@ -158,8 +163,18 @@ def ridge_table(
 
 
 def plot_ridge(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
+    grid: npt.ArrayLike | None = None,
     *,
+    x: str = "date",
+    group: str | None = None,
+    freq: str | None = None,
+    weight: str = "count",
+    smooth: float = 0.0,
+    normalize: Literal["area", "none"] = "area",
+    drop: Sequence[tuple[float, float]] = (),
+    labels: Mapping[Any, str] | None = None,
     scale: Literal["common", "peak"] = "common",
     height: float = 0.9,
     direction: Literal["up", "down"] = "up",
@@ -169,7 +184,6 @@ def plot_ridge(
     color: Any = COLORS["dark_gray"],
     colors: Any = None,
     ax: plt.Axes | None = None,
-    subplots: Callable[..., Any] | None = None,
     front: Literal["lower", "upper"] = "lower",
     fill: Any = "shade",
     shade: tuple[Any, Any] = (COLORS["black"], COLORS["light_gray"]),
@@ -179,17 +193,18 @@ def plot_ridge(
     tick_every: int = 1,
     legend: bool = True,
     zeroline: bool = True,
-    percent: bool = True,
+    percent: bool = False,
 ) -> plt.Figure:
     """Plot a ridgeline.
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw.
         Curves to draw, one per line. A mapping from line labels to pairs ``(x, y)``,
         e.g. a density evaluated on a grid, one entry per line. With keys
-        ``(label, group)``, each line holds one curve per group. Alternatively, a
-        table returned by :func:`ridge_table`.
+        ``(label, group)``, each line holds one curve per group.
 
         Example:
 
@@ -208,6 +223,39 @@ def plot_ridge(
         }
         ```
 
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    grid : array_like, optional
+        Points along `axis` at which the density is evaluated, strictly increasing;
+        they must stay out of open outer bins. Needed with
+        `axis`.
+    x : str
+        Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
+        each value at the lower edge of its bin; an open bin's edge, ``-inf``,
+        cannot be placed.
+    group : str, optional
+        Axis or column whose values form groups, e.g. ``"region"``. If None,
+        one group, ``"all"``.
+    freq : {None, 'Y', 'Q', 'M'}
+        Period of a time axis `x`: each time is replaced by the start of its year,
+        quarter or month. If None, the times as they are.
+    weight : str
+        Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    smooth : float
+        Width of the Gaussian smoothing: a standard deviation, in units of `axis`.
+        With 0, no smoothing.
+    normalize : {'area', 'none'}
+        What the densities are of. If 'area', of the shares. If 'none', of the weight,
+        so that the heights also show each line's total.
+    drop : sequence of (float, float)
+        Intervals ``(lo, hi)`` of whole bins left out of the curves, e.g. a spike of
+        exact zeros ``[(-0.0025, 0.0025)]``; their weight still counts in each
+        line's total.
+    labels : mapping, optional
+        Names of the groups, keyed by the group. If given, only these groups are
+        drawn, in this order.
     scale : {'common', 'peak'}
         If 'common', one scale for all curves: the 99.5th percentile of all values
         is drawn at `height`. If 'peak', each curve's peak is drawn at `height`.
@@ -225,7 +273,7 @@ def plot_ridge(
         :meth:`datetime.datetime.strftime`. If None, years, months or days, as fine as
         the spacing of the times.
     line_labels : mapping, optional
-        Labels of the lines, keyed by the line. These lines come first, in this
+        Labels of the lines, keyed by the line or the value of `x`. These lines come first, in this
         order; the others follow, sorted.
     color : color
         Colour of the curves with a single group.
@@ -235,11 +283,6 @@ def plot_ridge(
     ax : matplotlib.axes.Axes, optional
         Axes to draw on. If None, a new figure, its height fitted to the number of
         lines.
-    subplots : callable, optional
-        Creates the figure and axes when `ax` is None, called as
-        ``subplots(figsize=...)`` or ``subplots()``; a house style passes its own. If
-        None, :func:`matplotlib.pyplot.subplots`, an unset width (None) taken from
-        ``rcParams``.
     front : {'lower', 'upper'}
         Lines drawn in front where curves overlap: 'lower' suits rising curves,
         'upper' hanging ones.
@@ -271,11 +314,17 @@ def plot_ridge(
 
     Notes
     -----
-    Parameters `scale` to `colors` shape the table, so they apply only when `data` is a
-    mapping; with a table, they must keep their defaults.
+    Parameters `grid` to `labels` say what is computed from a histogram, so they apply
+    only with `axis`.
 
     Examples
     --------
+    From a histogram ``h`` of train delays per day:
+
+    >>> fig = charts.plot_ridge(h, "delay", np.linspace(-10, 50, 121), freq="Y")
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> edges = np.linspace(0, 0.8, 41)
     >>> mids = (edges[:-1] + edges[1:]) / 2
@@ -287,8 +336,23 @@ def plot_ridge(
     """
     import matplotlib.pyplot as plt
 
-    coords = as_coords(
+    colors = named_colors(colors, labels)
+    numbers = numbers_of(
         data,
+        axis,
+        _chart_numbers.ridge,
+        grid=grid,
+        x=x,
+        group=group,
+        freq=freq,
+        weight=weight,
+        smooth=smooth,
+        normalize=normalize,
+        drop=drop,
+        labels=labels,
+    )
+    coords = as_coords(
+        numbers,
         ridge_table,
         scale=scale,
         height=height,
@@ -305,7 +369,7 @@ def plot_ridge(
     if ax is None:
         # 0.3 inch per row and 1 for the frame, between 4 and 15 inches
         n = coords["floor"].nunique()
-        _, ax = (subplots or new_axes)(figsize=(None, min(15, max(4, 0.3 * n + 1))))
+        _, ax = new_axes(figsize=(None, min(15, max(4, 0.3 * n + 1))))
     n_groups = coords["group"].nunique()
     toward = {"lower": -1.0, "upper": 1.0}[front]  # front rows get the higher zorder
 

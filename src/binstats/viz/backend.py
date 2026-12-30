@@ -294,10 +294,15 @@ def backend(
             if failed or view_state.selection.is_empty():
                 return [element]
             with lock:
-                kind, drawn = (
+                found = (
                     view.export(view_state)
                     if view.export is not None
                     else export_.traces_table(figure)
+                )
+                kind, drawn = (
+                    (found.kind, found.table)
+                    if isinstance(found, export_.Drawing)
+                    else found
                 )
             element["table"] = table(drawn)
             if kind:

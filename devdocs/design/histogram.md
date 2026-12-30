@@ -102,8 +102,8 @@ it:
 | measures | `stats` | statistics of a distribution | computed from the sums or the representations only |
 | comparisons | `comparison` | each level of `along` next to its reference `ref` | shared by the decompositions and the distances |
 | decompositions | `decomposition` | contributions, the mean / quantile / variance splits, Shapley, inequality into groups | parts that add up to a difference (or a level) |
-| indices | `indices` | quantile shape and ratios, shares, Lorenz shares, fixed-composition quantiles, quantile curves | arithmetic on measures and representations, no new statistic |
-| export | `export` | `export(result, along, by=)` | a format step, no statistic: any long result (of `quantile`, `density`, `cdf`, ...) split into an `(along, values)` pair of numpy arrays per group, keyed by the group (numpy scalars); collected: the one layer that leaves the histogram world |
+| indices | `indices` | quantile shape and ratios, shares, Lorenz shares, quantile curves | arithmetic on measures and representations, no new statistic |
+| arrays | `_arrays` | `to_arrays(result, along, by=)` | a format step, no statistic: any long result (of `quantile`, `density`, `cdf`, ...) split into an `(along, values)` pair of numpy arrays per group, keyed by the group (numpy scalars); collected: the one layer that leaves the histogram world |
 
 A measure is a new statistic of the distribution, whichever representation it is computed
 from (the mode from the density is one); arithmetic on existing measures (a quantile
@@ -164,14 +164,13 @@ measures, a uniform spread and midpoints are used.
 | `average(h, value, by=)` | exact mean `sum_<value> / count` (`count_<value>` if stored: missing values ignored); column `average` |
 | `var`, `std(h, value, by=, ddof=)` | exact from `count`, `sum_<value>`, `sum_<value>_sq`; population (`ddof=0`) by default |
 | `gini(h, axis, by=)` | for positive values (e.g. distances): exact between the bins, as bounds for the spread within (`gini_lower`, `gini_upper`) |
-| `mean`, `whiskers`, `boxplot` | from bin representatives (the bin's mean if `sum_<axis>` is stored, else the midpoint); an open bin with weight and no known mean makes them null unless `tail` closes it, except an open bin wholly beyond a fence; the Tukey boxplot for `Axes.bxp` |
+| `mean`, `boxplot` | from bin representatives (the bin's mean if `sum_<axis>` is stored, else the midpoint); an open bin with weight and no known mean makes them null unless `tail` closes it, except an open bin wholly beyond a fence; the Tukey boxplot for `Axes.bxp` |
 | `mad(h, axis, by=)` | median absolute deviation, exact on even bins (`1.4826 * mad` is a Gaussian's sd); NumPy per group, no joins |
 | `huber(h, axis, by=, c=)` | Huber M-estimator of location on the bin representatives (null with weight in an open bin of unknown mean unless `tail` closes it), MAD as scale |
 | `mode(dens, axis)`, `half_width(dens, axis, level)` | from a `density(h, axis, grid, by=, smooth=)` result: the mode; the distance from it to where the density falls to `level` of its peak, left and right (asymmetry, tail heaviness as their ratios) |
 | `lmoments(h, axis, by=)` | L-moments from the binned quantile function (Hosking 1990): `l1` (mean), `l2` (half Gini's mean difference), `t3` (L-skewness), `t4` (L-kurtosis); null with an open bin unless `tail` closes it |
 | `trimmed_mean(h, axis, trim, by=)` | mean between the quantiles `trim` and `1 - trim`, exact for the binned distribution; open tails in the trimmed part do not matter |
 | `theil(h, value, by=)` | Theil T and mean log deviation, exact from `count`, `sum_<value>`, `sum_<value>_xlog`, `sum_<value>_log` (the panel adds `x log x` and `log x`) |
-| `quantile_edges` | cut points of equal-mass groups (e.g. quintiles of a reference distribution) |
 | `per_group(h, axis, reduce, names, by=)` | apply `reduce(lo, hi, weight)` to each group's bins: a statistic not built in |
 
 Open outer bins stay open unless `tail` says otherwise, the same option on every
@@ -197,7 +196,6 @@ representation once and chooses its options there.
 | `quantile_ratios(quantile(h, axis, levels, by=), pairs)` | `ratio_90_10`, `ratio_90_50`, `ratio_50_10` (levels) |
 | `share_above(h, axis, at)`, `share_between(h, axis, lower, upper)` | breadth (share above inflation or last year's median, a point per group; null at a missing point), the zero share (at least one finite end) |
 | `lorenz(h, axis, q)`, `share_ratios(lorenz(h, axis, SHARE_RATIO_LEVELS, by=))` | bounds of the Lorenz curve (needs `sum_<axis>`): values at the bin edges (`lorenz_lower`, most inequality) or the bin means (`lorenz_upper`); S80/S20 and Palma as bounds |
-| `fixed_composition_quantile(h, axis, q, group=, ref=)` | `reweight`, then `quantile` |
 | `quantile_curves(h, axis, q, along=, ref=)` | quantile-difference and growth incidence curves |
 
 Indices with a subject-matter interpretation are not part of the package: they live
@@ -278,29 +276,29 @@ relative to the overall mean.
 
 ## 6. Charts
 
-`binstats.prep_<kind>_plot(h, axis, x="date", group=, freq=, weight=, x_labels=)` (fan,
-shares, heatmap, ridge), then `charts.plot_<kind>(table)`. A chart is three layers:
-the statistic (`binstats`, then `export`), the table from plain numpy inputs
-(`charts.<kind>_table`, no histogram: the inputs may as well come from `np.quantile` or
-`np.histogram` of samples) and the drawing (`charts.plot_<kind>`). The first lives in
-`binstats/plot.py`, the other two in `binstats.charts`, which needs no histogram
-(whoever wants a fan of their own data calls it with numpy inputs).
-`binstats/plot.py` imports the charts only inside its functions, so binstats loads
-without matplotlib.
+`charts.plot_<kind>(h, axis, x="date", group=, freq=, weight=, ...)` (fan, shares, heatmap,
+ridge). A chart is three layers:
 
-| Chart | Statistic (`binstats.prep_<kind>_plot`) | Layout input, per row and group |
+- the numbers (`binstats/_chart_numbers.py`): the statistic, as plain numpy arrays per row
+  and group, without any look;
+- the layout (`charts.<kind>.<kind>_table`, internal): positions, colours, names;
+- the drawing (`charts.plot_<kind>`, `charts.plotly_<kind>`).
+
+Without an axis, a chart takes the numbers themselves, which may as well come from
+`np.quantile` or `np.histogram` of samples. `charts.drawn_with(kind, draw)` hands the
+numbers to a house style's own function; the layout and the drawing are then its own.
+
+| Chart | Statistic | Numbers, per row and group |
 |---|---|---|
-| fan | `quantile` (open tails capped at the edge, labelled) | `(q, values)` |
+| fan | `quantile` (open tails capped at the edge, with a warning) | `(q, values)` |
 | ridge | `density` (`drop` bins out of the curves, per unit of weight) | `(points, values)` |
 | stacked, diverging shares | `normalize`, `mass` | `(bins, shares)`, bins as `(n, 2)` edges or `n + 1` edges |
 | heatmap | the same | the same, one group |
 
-The coords a `prep_<kind>_plot` returns are the interface to the external tool
-(saved with `to_csv`): the layers must not change them. `x` may be a time, a category or an interval
-axis (its lower edge is the row): one ridge per distance class is
-`binstats.prep_ridge_plot(h, "delay", grid, x="distance", x_labels=labels)`. Rows that are
-not times are drawn at positions 0, 1, 2, ... in the order of `x_labels` and labelled
-from it (coords column `row`). Every chart saves its coordinates for the external tool.
+`x` may be a time, a category or an interval axis (its lower edge is the row): one ridge
+per distance class is `charts.plot_ridge(h, "delay", grid, x="distance",
+line_labels=labels)`. Rows that are not times are drawn at positions 0, 1, 2, ... in the
+order of the labels.
 
 ## 7. Engines and performance
 

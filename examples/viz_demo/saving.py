@@ -1,11 +1,12 @@
-"""The demo's figure files: each kind of view table drawn with matplotlib.
+"""The demo's figure files: each kind of view drawn with matplotlib.
 
-Lines and bars with plain matplotlib; the distributions with ``binstats.charts``, on the
-table the view downloads as CSV.
+Lines and bars with plain matplotlib; the distributions with ``binstats.charts``, from the
+numbers the view draws.
 """
 
 import io
 from collections.abc import Callable, Mapping
+from typing import Any
 
 import matplotlib as mpl
 
@@ -15,7 +16,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from binstats import charts
-from binstats.viz.export import Renderers
+from binstats.viz.export import Drawing, Renderers
 
 #: The figure sizes offered, the first the default: name -> inches.
 SIZES = {
@@ -64,12 +65,12 @@ def _bars(table: pd.DataFrame, frame: Mapping[str, str]) -> plt.Figure:
 
 
 def _file(
-    draw: Callable[[pd.DataFrame, Mapping[str, str]], plt.Figure],
+    draw: Callable[[Any, Mapping[str, str]], plt.Figure],
 ) -> Callable[[pd.DataFrame, Mapping[str, str], str], bytes]:
-    """Return a renderer: the table drawn with the frame's settings, saved in the format asked, closed."""
+    """Return a renderer: the data drawn with the frame's settings, saved in the format asked, closed."""
 
-    def render(table: pd.DataFrame, frame: Mapping[str, str], fmt: str) -> bytes:
-        figure = draw(table, frame)
+    def render(data: Any, frame: Mapping[str, str], fmt: str) -> bytes:
+        figure = draw(data, frame)
         buffer = io.BytesIO()
         figure.savefig(buffer, format=fmt)
         plt.close(figure)
@@ -80,16 +81,14 @@ def _file(
 
 def _distribution(
     plot: Callable[..., plt.Figure],
-) -> Callable[[pd.DataFrame, Mapping[str, str]], plt.Figure]:
-    """Return a chart of a ``binstats.prep_*`` table, in the frame's size, with its title and sources."""
+) -> Callable[[Drawing, Mapping[str, str]], plt.Figure]:
+    """Return a chart of a view's numbers, in the frame's size, with its title and sources."""
 
-    def draw(table: pd.DataFrame, frame: Mapping[str, str]) -> plt.Figure:
+    def draw(drawing: Drawing, frame: Mapping[str, str]) -> plt.Figure:
         _figure, ax = plt.subplots(
             figsize=SIZES.get(frame.get("figsize", ""), SIZES["publication_full"])
         )
-        # the axis in percent only where the page shows it so
-        percent = frame.get("axisformat", "%").endswith("%")
-        return _framed(plot(table, ax=ax, percent=percent), frame)
+        return _framed(plot(drawing.numbers, ax=ax, **drawing.looks), frame)
 
     return draw
 

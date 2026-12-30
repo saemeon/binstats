@@ -3,14 +3,14 @@
 Four charts show how a distribution changes over time: a fan, stacked shares, a heatmap
 and ridges. Each exists twice, with the same data and the same meaning:
 
-| Chart | matplotlib | plotly | Table from a histogram |
-|---|---|---|---|
-| Fan | `plot_fan` | `plotly_fan` | `binstats.prep_fan_plot` |
-| Shares | `plot_shares` | `plotly_shares` | `binstats.prep_shares_plot` |
-| Heatmap | `plot_heatmap` | `plotly_heatmap` | `binstats.prep_heatmap_plot` |
-| Ridges | `plot_ridge` | `plotly_ridge` | `binstats.prep_ridge_plot` |
+| Chart | matplotlib | plotly |
+|---|---|---|
+| Fan | `plot_fan` | `plotly_fan` |
+| Shares | `plot_shares` | `plotly_shares` |
+| Heatmap | `plot_heatmap` | `plotly_heatmap` |
+| Ridges | `plot_ridge` | `plotly_ridge` |
 
-Make the table once, then draw it with either library:
+Each takes a histogram and the axis to measure:
 
 ```python
 import numpy as np
@@ -29,15 +29,54 @@ trips = pd.DataFrame(
 edges = [-np.inf, *range(-10, 51, 2), np.inf]
 h = binstats.histogram(trips, {"date": None, "delay": edges})
 
-table = binstats.prep_ridge_plot(h, "delay", np.arange(-9, 50, 1.0), freq="Y")
-static = charts.plot_ridge(table, percent=False)  # a matplotlib figure
-interactive = charts.plotly_ridge(table, percent=False)  # a plotly figure
+grid = np.arange(-9, 50, 1.0)
+static = charts.plot_ridge(h, "delay", grid, freq="Y")  # a matplotlib figure
+interactive = charts.plotly_ridge(h, "delay", grid, freq="Y")  # a plotly figure
 ```
 
 ![Ridges over time with plotly](../images/views/chart-ridges_over_time.webp)
 
 The matplotlib charts have more options for the look. For plotly, change the figure they
-return, or choose colours and labels when you make the table.
+return.
+
+## Numbers of your own
+
+Without an axis, a chart draws the numbers you give it: per period, the positions and the
+values. They may come from any source, e.g. `np.quantile` of a sample:
+
+```python
+levels = [0.1, 0.25, 0.5, 0.75, 0.9]
+numbers = {
+    month: (levels, np.quantile(delays, levels))
+    for month, delays in trips.groupby("date")["delay"]
+}
+figure = charts.plot_fan(numbers)
+```
+
+## A house style
+
+Your organisation may have chart functions of its own. `drawn_with` makes one take a
+histogram: binstats computes the numbers, your function draws them. It gets the numbers in
+the form above, with a pair `(period, group)` as the key, and every option that is not
+about the numbers.
+
+```python
+import matplotlib.pyplot as plt
+
+
+def house_fan(numbers, *, title):
+    figure, ax = plt.subplots()
+    for (month, _), (_, values) in numbers.items():
+        ax.vlines(month, values.min(), values.max(), color="grey")
+    ax.set_title(title)
+    return figure
+
+
+plot_fan = charts.drawn_with("fan", house_fan)
+figure = plot_fan(h, "delay", quantiles="deciles", title="Delay in minutes")
+```
+
+## Functions
 
 ::: binstats.charts
     options:

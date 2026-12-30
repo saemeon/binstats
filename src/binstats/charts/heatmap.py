@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
@@ -12,6 +12,7 @@ from matplotlib.colors import Normalize as ColorNorm
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 
+from .. import _chart_numbers
 from ._common import (
     COLORS,
     COORD_COLUMNS,
@@ -27,6 +28,7 @@ from ._common import (
     label_rows,
     merged,
     new_axes,
+    numbers_of,
     row_group_keys,
     row_labels,
     row_positions,
@@ -36,8 +38,12 @@ from ._common import (
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
+    import numpy.typing as npt
+    from narwhals.typing import IntoFrame
 
-__all__ = ["heatmap_table", "plot_heatmap"]
+    from .._chart_numbers import Base, Normalize
+
+__all__ = ["plot_heatmap"]
 
 
 def _level_name(k: int, lo: float, hi: float, levels: int) -> str:
@@ -54,7 +60,7 @@ def heatmap_table(
     vmax: float | None = None,
     levels: int | None = None,
     x_labels: Mapping[Any, str] | None = None,
-    percent: bool = True,
+    percent: bool = False,
 ) -> pd.DataFrame:
     """Return the table a heatmap is drawn from.
 
@@ -168,15 +174,22 @@ def heatmap_table(
 
 
 def plot_heatmap(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
+    edges: npt.ArrayLike | None = None,
     *,
+    x: str = "date",
+    freq: str | None = None,
+    weight: str = "count",
+    normalize: Normalize = "self",
+    base: Base = "first_of_year",
+    interpolate: bool = False,
     color: Any = COLORS["dark_blue"],
     vmax: float | None = None,
     levels: int | None = None,
     x_labels: Mapping[Any, str] | None = None,
-    percent: bool = True,
+    percent: bool = False,
     ax: plt.Axes | None = None,
-    subplots: Callable[..., Any] | None = None,
     cell_properties: dict | None = None,
     colorbar_ends: Literal["auto", "open", "closed"] = "auto",
     colorbar_properties: dict | None = None,
@@ -192,13 +205,14 @@ def plot_heatmap(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw.
         Shares to draw. A mapping from x values to pairs ``(edges, shares)``: the
         finite bin edges, as returned by ``np.histogram``, and the share of each bin,
         one entry per x value.
         A time as key gives a time axis, a number a numeric axis; strings are
         categories, evenly spaced in sorted order or in the order of `x_labels`.
-        Alternatively, a table returned by :func:`heatmap_table`.
 
         Example:
 
@@ -211,6 +225,32 @@ def plot_heatmap(
         }
         ```
 
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    edges : sequence of float, optional
+        Bin edges along `axis`, finite and strictly increasing. Needed with
+        `axis`.
+    x : str
+        Axis along which the distributions line up: a time axis (e.g. ``"date"``), a
+        category (e.g. ``"region"``) or an interval axis (e.g. ``"distance"``),
+        each value at the lower edge of its bin; an open bin's edge, ``-inf``,
+        cannot be placed.
+    freq : {None, 'Y', 'Q', 'M'}
+        Period of a time axis `x`: each time is replaced by the start of its year,
+        quarter or month. If None, the times as they are.
+    weight : str
+        Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    normalize : {'self', 'base', None}
+        What the shares are relative to. If 'self', the total of the same value of
+        `x`. If 'base', the total of the group's base period, see `base`. If None,
+        the weights themselves.
+    base : 'first_of_year' or callable
+        Base period for ``normalize='base'``: the first time of the same year in the
+        data, or a function from a time to its base time, which must be in the data.
+    interpolate : bool
+        If True, `edges` may cut through bins of the histogram, and such a bin's
+        weight is split evenly. If False, such an edge raises.
     color : color
         Colour of the cells: transparent at no share, opaque at `vmax`.
     vmax : float, optional
@@ -227,11 +267,6 @@ def plot_heatmap(
         and on the chart's y axis.
     ax : matplotlib.axes.Axes, optional
         Axes to draw on. If None, a new figure.
-    subplots : callable, optional
-        Creates the figure and axes when `ax` is None, called as
-        ``subplots(figsize=...)`` or ``subplots()``; a house style passes its own. If
-        None, :func:`matplotlib.pyplot.subplots`, an unset width (None) taken from
-        ``rcParams``.
     cell_properties : dict, optional
         Keyword arguments for :meth:`matplotlib.axes.Axes.bar`, drawing the cells;
         they override the defaults.
@@ -252,13 +287,17 @@ def plot_heatmap(
 
     Notes
     -----
-    Parameters `color` to `x_labels` shape the table, so they apply only when `data`
-    is a mapping; with a table, they must keep their defaults. `percent` labels both
-    the table and the y axis; with a table, it must be the one the table was made
-    with.
+    Parameters `edges` to `interpolate` say what is computed from a histogram, so they apply
+    only with `axis`.
 
     Examples
     --------
+    From a histogram ``h`` of train delays per day:
+
+    >>> fig = charts.plot_heatmap(h, "delay", np.linspace(-10, 50, 31), levels=5)
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
     >>> edges = np.linspace(0, 0.8, 21)
@@ -274,8 +313,20 @@ def plot_heatmap(
     """
     import matplotlib.pyplot as plt
 
-    coords = as_coords(
+    numbers = numbers_of(
         data,
+        axis,
+        _chart_numbers.heatmap,
+        edges=edges,
+        x=x,
+        freq=freq,
+        weight=weight,
+        normalize=normalize,
+        base=base,
+        interpolate=interpolate,
+    )
+    coords = as_coords(
+        numbers,
         heatmap_table,
         keep=("percent",),
         color=color,
@@ -289,7 +340,7 @@ def plot_heatmap(
         msg = "legend=True needs levels: the cells in classes of density"
         raise ValueError(msg)
     if ax is None:
-        _, ax = (subplots or new_axes)()
+        _, ax = new_axes()
     ax.bar(
         coords["x"],
         coords["dist"],
@@ -314,12 +365,12 @@ def plot_heatmap(
         n = round(top / (b - a)) if np.isfinite(b) else round(top / (top - a))
         k = np.arange(1, n + 1)
         lo, hi = (k - 1) * top / n, np.where(k == n, np.inf, k * top / n)
-        base = to_rgb(present["color"].iloc[0])
+        rgb = to_rgb(present["color"].iloc[0])
         level = pd.DataFrame(
             {
                 "bin_lo": lo,
                 "bin_hi": hi,
-                "color": [hex_color(base, alpha=float(kk) / n) for kk in k],
+                "color": [hex_color(rgb, alpha=float(kk) / n) for kk in k],
                 "level": [
                     _level_name(int(kk), float(low), float(high), n)
                     for kk, low, high in zip(k, lo, hi, strict=True)
@@ -338,10 +389,8 @@ def plot_heatmap(
         top = float(coords["vmax"].iloc[0])
         capped = float(coords["z"].max()) > top
         is_open = {"open": True, "closed": False, "auto": capped}[colorbar_ends]
-        base = to_rgb(coords["color"].iloc[0])
-        ramp = LinearSegmentedColormap.from_list(
-            "opacity", [(*base, 0.0), (*base, 1.0)]
-        )
+        rgb = to_rgb(coords["color"].iloc[0])
+        ramp = LinearSegmentedColormap.from_list("opacity", [(*rgb, 0.0), (*rgb, 1.0)])
         sm = plt.cm.ScalarMappable(cmap=ramp, norm=ColorNorm(0.0, top))
         defaults = {
             "fraction": 0.04,

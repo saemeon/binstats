@@ -144,7 +144,6 @@ def test_open_bins_close_only_on_request():
     [
         lambda f: binstats.mean(f, "yoy", by=["date", "size"]),
         lambda f: binstats.mean(f, "yoy", by=["date", "size"], k=1.5),
-        lambda f: binstats.whiskers(f, "yoy", by=["date", "size"]),
         lambda f: binstats.boxplot(f, "yoy", by=["date", "size"]),
         lambda f: binstats.huber(f, "yoy", by=["date", "size"]),
     ],

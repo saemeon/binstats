@@ -4,12 +4,12 @@ import math
 import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
-import pandas as pd
 import polars as pl
 
 from .. import _core as binstats
+from ..export import Drawing
 from ..spec import Card, Page, Step, distribution_of, time_of
 from ._base import (
     CURVE_POINTS,
@@ -443,9 +443,9 @@ def joint(
     )
 
 
-def _chart_table(table: pd.DataFrame, **columns: object) -> pl.DataFrame:
-    """Return a binstats.charts table as Polars, with constant ``columns`` added."""
-    return pl.from_pandas(table.assign(**columns))
+def _looks(page: Page, **looks: Any) -> dict[str, Any]:
+    """Return the options of a chart: the axis in percent where the page shows it so."""
+    return {"percent": distribution_of(page).format.endswith("%"), **looks}
 
 
 def band_edges(page: Page) -> list[float]:
@@ -462,13 +462,13 @@ def band_edges(page: Page) -> list[float]:
     ]
 
 
-def fan_table(h: pl.DataFrame, page: Page, *, quantiles: str = "many") -> pl.DataFrame:
-    """Return the fan chart table of the page's axis over time, the selection as one population (``binstats.prep_fan_plot``)."""
+def fan(h: pl.DataFrame, page: Page, *, quantiles: str = "many") -> Drawing:
+    """Return the fan chart of the page's axis over time, the selection as one population."""
     with warnings.catch_warnings():
         # quantiles in an open tail are capped at its edge
         warnings.simplefilter("ignore")
         content = distribution_of(page)
-        fan = binstats.prep_fan_plot(
+        numbers = binstats.chart_numbers.fan(
             h,
             content.axis,
             quantiles=quantiles,
@@ -477,39 +477,35 @@ def fan_table(h: pl.DataFrame, page: Page, *, quantiles: str = "many") -> pl.Dat
             spread=content.spread,
             tail=content.tail,
         )
-    return _chart_table(fan)
+    return Drawing("fan", numbers, _looks(page))
 
 
-def shares_table(
+def shares(
     h: pl.DataFrame,
     page: Page,
     *,
     pivot: float | None = None,
     normalize: Literal["self", "base"] | None = "self",
-) -> pl.DataFrame:
-    """Return the shares of the page's bins over time, stacked or diverging around ``pivot``, the selection as one population (``binstats.prep_shares_plot``)."""
-    table = binstats.prep_shares_plot(
+) -> Drawing:
+    """Return the shares of the page's bins over time, stacked or diverging around ``pivot``, the selection as one population."""
+    numbers = binstats.chart_numbers.shares(
         h,
         distribution_of(page).axis,
         band_edges(page),
         x=time_of(page).name,
         weight=page.weight,
-        pivot=pivot,
         normalize=normalize,
-        percent=distribution_of(page).format.endswith("%"),
         interpolate=True,
     )
-    return _chart_table(table)
+    return Drawing("shares", numbers, _looks(page, pivot=pivot))
 
 
-def heatmap_table(
-    h: pl.DataFrame, page: Page, *, merge: Merge = NO_MERGE
-) -> pl.DataFrame:
-    """Return the density of the page's axis per display bin over time, all groups together (``binstats.prep_heatmap_plot``)."""
+def heatmap(h: pl.DataFrame, page: Page, *, merge: Merge = NO_MERGE) -> Drawing:
+    """Return the density of the page's axis per display bin over time, all groups together."""
     edges = display_edges(page, h, merge)
     lower, upper = display_range(page, edges)
     inside = [e for e in edges if lower <= e <= upper and abs(e) != math.inf]
-    table = binstats.prep_heatmap_plot(
+    numbers = binstats.chart_numbers.heatmap(
         h,
         distribution_of(page).axis,
         inside,
@@ -517,13 +513,13 @@ def heatmap_table(
         weight=page.weight,
         interpolate=True,
     )
-    return _chart_table(table)
+    return Drawing("heatmap", numbers, _looks(page))
 
 
-def ridge_table(
+def ridge(
     h: pl.DataFrame, page: Page, *, freq: str = "Y", smooth: float = 0.0
-) -> pl.DataFrame:
-    """Return the density of the page's axis per period, one ridge each, the selection as one population (``binstats.prep_ridge_plot``).
+) -> Drawing:
+    """Return the density of the page's axis per period, one ridge each, the selection as one population.
 
     Parameters
     ----------
@@ -542,7 +538,7 @@ def ridge_table(
     # the grid stays out of the open outer bins
     lower, upper = max(lower, finite[0]), min(upper, finite[-1])
     grid = _points(lower, upper, edges)
-    table = binstats.prep_ridge_plot(
+    numbers = binstats.chart_numbers.ridge(
         h,
         distribution_of(page).axis,
         grid,
@@ -551,7 +547,7 @@ def ridge_table(
         weight=page.weight,
         smooth=smooth,
     )
-    return _chart_table(table)
+    return Drawing("ridge", numbers, _looks(page))
 
 
 def distance(

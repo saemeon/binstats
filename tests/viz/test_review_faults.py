@@ -74,8 +74,8 @@ def test_the_fan_closes_an_open_bin_as_the_page_says(tail, highest):
     h = _hist(
         [(JAN, "a", 0.0, 10.0, 80, 400.0), (JAN, "a", 10.0, float("inf"), 20, 400.0)]
     ).with_columns(min_delay=pl.lit(0.0), max_delay=pl.lit(30.0))
-    fan = compute.fan_table(h, _page(h, tail=tail), quantiles="deciles")
-    assert fan["value"].max() == pytest.approx(highest)
+    fan = compute.fan(h, _page(h, tail=tail), quantiles="deciles")
+    assert fan.table["value"].max() == pytest.approx(highest)
 
 
 @pytest.mark.parametrize(

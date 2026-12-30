@@ -1,6 +1,6 @@
 """# Make the Charts Interactive
 
-`charts.plotly_<kind>` draws the same table with plotly: point at the chart to read
+`charts.plotly_<kind>` draws the same chart with plotly: point at the chart to read
 values, drag to zoom. It needs the extra `plotly`.
 """
 
@@ -22,11 +22,11 @@ h = binstats.histogram(trains, {"date": None, "delay": edges})
 
 # %%
 # ## Fan
-table = binstats.prep_fan_plot(h, "delay", quantiles="deciles")
-charts.plotly_fan(table, title="Delay in minutes", percent=False, value_fmt=".0f")
+charts.plotly_fan(
+    h, "delay", quantiles="deciles", title="Delay in minutes", value_fmt=".0f"
+)
 
 # %%
 # ## Shares
 bands = [-np.inf, 0, 5, 15, np.inf]
-table = binstats.prep_shares_plot(h, "delay", bands, percent=False)
-charts.plotly_shares(table, title="Share of trains by delay in minutes")
+charts.plotly_shares(h, "delay", bands, title="Share of trains by delay in minutes")

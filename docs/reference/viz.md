@@ -87,7 +87,11 @@ What a page is described with. [Describe a page](../viewer/describe.md) shows th
     options:
       members: false
 
-::: binstats.viz.export.Renderers
+::: binstats.viz.Renderers
+    options:
+      members: false
+
+::: binstats.viz.Drawing
     options:
       members: false
 

@@ -190,7 +190,7 @@ def test_wrong_options_are_refused():
 
 def test_export_puts_a_missing_group_last():
     q = pd.DataFrame({"g": [None, "a"], "q": [0.5, 0.5], "value": [1.0, 2.0]})
-    assert [v[1][0] for v in binstats.export(q, "q", by="g").values()] == [2.0, 1.0]
+    assert [v[1][0] for v in binstats.to_arrays(q, "q", by="g").values()] == [2.0, 1.0]
 
 
 def test_the_boxplot_draws_after_the_documented_renaming():

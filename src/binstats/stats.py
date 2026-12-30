@@ -322,73 +322,6 @@ def _whiskers(
     ).select(*within, "whislo", "whishi")
 
 
-@output(sort=True)
-@native
-def whiskers(
-    h: IntoFrameT,
-    axis: str,
-    *,
-    by: str | Sequence[str] | None = None,
-    weight: str = "count",
-    k: float = 1.5,
-    spread: str = "uniform",
-    tail: str | None = None,
-) -> IntoFrameT:
-    """Return the boxplot whiskers of `axis` per group.
-
-    A whisker ends at the most extreme bin with weight that lies inside the fences,
-    the limits ``k`` interquartile ranges beyond the quartiles. A bin is placed at its
-    mean if known, else at its midpoint.
-
-    Parameters
-    ----------
-    h : DataFrame
-        Histogram: a pandas, Polars or PySpark frame.
-    axis : str
-        Axis to measure, e.g. ``"delay"``.
-    by : str or sequence of str, optional
-        Axes or columns that define the groups, e.g. ``"date"``; the other axes are
-        added up. If None, all cells form one group.
-    weight : str
-        Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
-    k : float
-        Distance of the fences beyond the quartiles, in interquartile ranges.
-    spread : {'uniform', 'mean_split'}
-        How the weight is spread within a bin. If 'uniform', evenly. If 'mean_split',
-        split at the bin's mean into two even parts that keep the bin's mean; needs
-        ``count`` and ``sum_<axis>``.
-    tail : {None, 'edge', 'minmax'}
-        How an open outer bin is handled. If 'edge', its weight is put on its finite
-        edge. If 'minmax', it is closed at the smallest or largest value
-        (``min_<axis>``, ``max_<axis>``). If None, it stays open: an open bin with
-        weight and no known mean makes that whisker null, unless it lies wholly
-        beyond the fence.
-    sort : bool
-        If True, sort the result by its keys. On a lazy frame, the sort is added to
-        the plan.
-
-    Returns
-    -------
-    DataFrame
-        In the library of `h`. One row per group:
-
-        - ``whislo``: the lower whisker;
-        - ``whishi``: the upper whisker.
-
-    Notes
-    -----
-    The fences are ``Q1 - k * IQR`` and ``Q3 + k * IQR`` (Tukey), with
-    ``IQR = Q3 - Q1``. A bin's mean is known from ``count`` and ``sum_<axis>``. Where
-    no bin lies inside a fence, the whisker is the quartile.
-    """
-    # @native passes h as a Narwhals frame and converts the result back
-    frame = cast("Frame", h)
-    d, keys, within, lo, hi = _bins(frame, axis, by, weight, spread, tail)
-    return cast(
-        "IntoFrameT", _whiskers(d, within, lo, hi, k).select(*keys, "whislo", "whishi")
-    )
-
-
 def _mean(
     d: Frame,
     within: list[str],
@@ -491,6 +424,7 @@ def boxplot(
     *,
     by: str | Sequence[str] | None = None,
     weight: str = "count",
+    k: float = 1.5,
     spread: str = "uniform",
     tail: str | None = None,
 ) -> IntoFrameT:
@@ -510,6 +444,8 @@ def boxplot(
         added up. If None, all cells form one group.
     weight : str
         Measure to weight with: ``count``, a ``sum_<x>`` or ``share``.
+    k : float
+        Distance of the fences beyond the quartiles, in interquartile ranges.
     spread : {'uniform', 'mean_split'}
         How the weight is spread within a bin. If 'uniform', evenly. If 'mean_split',
         split at the bin's mean into two even parts that keep the bin's mean; needs
@@ -518,8 +454,8 @@ def boxplot(
         How an open outer bin is handled. If 'edge', its weight is put on its finite
         edge. If 'minmax', it is closed at the smallest or largest value
         (``min_<axis>``, ``max_<axis>``). If None, it stays open: an open bin with
-        weight and no known mean makes a whisker or the mean null, as in
-        :func:`whiskers` and :func:`mean`.
+        weight and no known mean makes a whisker or the mean null, unless it lies
+        wholly beyond the fence.
     sort : bool
         If True, sort the result by its keys. On a lazy frame, the sort is added to
         the plan.
@@ -530,13 +466,16 @@ def boxplot(
         In the library of `h`. One row per group:
 
         - ``Q1``, ``Q2``, ``Q3``: the quartiles, as :func:`quantile`;
-        - ``whislo``, ``whishi``: the whiskers, as :func:`whiskers` with ``k=1.5``;
-        - ``mean``: the mean inside the fences, as :func:`mean` with ``k=1.5``; the
+        - ``whislo``, ``whishi``: the whiskers: the most extreme bins with weight
+          inside the fences, each at its mean if known, else at its midpoint; the
+          quartile where no bin lies inside;
+        - ``mean``: the mean inside the fences, as :func:`mean` with `k`; the
           median where no bin lies inside, null where the mean is unknown.
 
     Notes
     -----
-    Tukey's boxplot: the fences lie 1.5 interquartile ranges beyond the quartiles.
+    Tukey's boxplot: the fences are ``Q1 - k * IQR`` and ``Q3 + k * IQR``, with
+    ``IQR = Q3 - Q1``.
     """
     # @native passes h as a Narwhals frame and converts the result back
     source = cast("Frame", h)
@@ -547,8 +486,8 @@ def boxplot(
         *within, nw.col("Q1").alias("_q1"), nw.col("Q3").alias("_q3")
     )
     for frame in (
-        _whiskers(d, within, lo, hi, 1.5, quartiles),
-        _mean(d, within, lo, hi, 1.5, quartiles, flag=True),
+        _whiskers(d, within, lo, hi, k, quartiles),
+        _mean(d, within, lo, hi, k, quartiles, flag=True),
     ):
         out = _join(out, frame, on=within, how="left")
     # the median where no bin lies inside the fences; null where the mean is unknown

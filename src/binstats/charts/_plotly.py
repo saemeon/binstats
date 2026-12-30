@@ -1,18 +1,23 @@
-"""The charts of distributions with plotly, from the inputs or tables of the matplotlib ones."""
+"""The charts of distributions with plotly: the interactive counterparts of the matplotlib ones."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .. import _chart_numbers
 from .._extras import require
-from ._common import Curves, as_coords, is_time, row_ticks
+from ._common import Curves, as_coords, is_time, numbers_of, row_ticks, split_options
 from .fan import fan_table
 from .heatmap import heatmap_table
 from .ridge import ridge_table
 from .shares import shares_table
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import numpy.typing as npt
     import pandas as pd
+    from narwhals.typing import IntoFrame
 
     require("plotly", "plotly")
     import plotly.graph_objects as go
@@ -60,12 +65,28 @@ def _label_rows(figure: go.Figure, coords: pd.DataFrame) -> None:
         figure.update_xaxes(tickvals=ticks.to_list(), ticktext=ticks.index.to_list())
 
 
+def _coords(
+    data: Any,
+    axis: str | None,
+    compute: Callable[..., Curves],
+    make: Callable[..., pd.DataFrame],
+    options: dict[str, Any],
+) -> pd.DataFrame:
+    """Return the table to draw: ``options`` of the statistic go to ``compute``, the others to ``make``."""
+    statistic, looks = split_options(options, compute)
+    return as_coords(
+        numbers_of(data, axis, compute, **statistic), make, keep=("percent",), **looks
+    )
+
+
 def plotly_fan(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
     *,
     title: str | None = None,
-    percent: bool = True,
+    percent: bool = False,
     value_fmt: str | None = None,
+    **options: Any,
 ) -> go.Figure:
     """Plot a fan chart with plotly.
 
@@ -73,9 +94,12 @@ def plotly_fan(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
-        Quantiles to draw: a mapping as for :func:`plot_fan`, or a table returned by
-        :func:`fan_table`.
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw, a mapping as for :func:`plot_fan`.
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
     title : str, optional
         Title of the chart.
     percent : bool
@@ -83,13 +107,16 @@ def plotly_fan(
     value_fmt : str, optional
         Number format of the values in d3's syntax, e.g. ``',.0f'``; it replaces the
         one `percent` gives.
-
-    Notes
-    -----
-    To choose the colours or the labels, make the table with :func:`fan_table`.
+    **options
+        What is computed and how it looks: the parameters `quantiles` to `alpha` of
+        :func:`plot_fan`.
 
     Examples
     --------
+    >>> fig = charts.plotly_fan(h, "delay", quantiles="deciles")
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
     >>> samples = rng.normal(0.4, 0.1, (12, 1000))  # one row per week
@@ -100,7 +127,7 @@ def plotly_fan(
     require("plotly", "plotly")
     import plotly.graph_objects as go
 
-    coords = as_coords(data, fan_table)
+    coords = _coords(data, axis, _chart_numbers.fan, fan_table, {**options})
     figure = go.Figure()
     for label, band in coords.groupby("label", sort=False):
         band = band.sort_values("x")
@@ -162,11 +189,14 @@ def _bars(
 
 
 def plotly_shares(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
+    edges: npt.ArrayLike | None = None,
     *,
     title: str | None = None,
-    percent: bool = True,
+    percent: bool = False,
     legend: bool = True,
+    **options: Any,
 ) -> go.Figure:
     """Plot stacked or diverging shares with plotly, as bars.
 
@@ -174,9 +204,14 @@ def plotly_shares(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
-        Shares to stack: a mapping as for :func:`plot_shares`, or a table returned by
-        :func:`shares_table`.
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw, a mapping as for :func:`plot_shares`.
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    edges : sequence of float, optional
+        As for :func:`plot_shares`. Needed with `axis`.
     title : str, optional
         Title of the chart.
     percent : bool
@@ -184,28 +219,35 @@ def plotly_shares(
         The shares are in percent either way. A table has its labels already.
     legend : bool
         If True, a legend of the bins.
-
-    Notes
-    -----
-    To stack around a pivot, or to choose the colours or the labels, make the table
-    with :func:`shares_table`.
+    **options
+        What is computed and how it looks: the parameters `x` to `x_labels` of
+        :func:`plot_shares`.
 
     Examples
     --------
+    >>> fig = charts.plotly_shares(h, "delay", [-np.inf, 0, 6, np.inf], pivot=0.0)
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
     >>> edges = np.array([-60, 0, 6, 15, 60])
     >>> counts = [np.histogram(rng.normal(6, 8, 1000), edges)[0] for _ in weeks]
     >>> shares = np.array(counts) / 1000  # one row per week
     >>> data = {w: (edges, s) for w, s in zip(weeks, shares)}
-    >>> fig = charts.plotly_shares(data, percent=False)
+    >>> fig = charts.plotly_shares(data)
 
     Diverging at zero:
 
-    >>> table = charts.shares_table(data, pivot=0.0, percent=False)
-    >>> fig = charts.plotly_shares(table)
+    >>> fig = charts.plotly_shares(data, pivot=0.0)
     """
-    coords = as_coords(data, shares_table, keep=("percent",), percent=percent)
+    coords = _coords(
+        data,
+        axis,
+        _chart_numbers.shares,
+        shares_table,
+        {**options, "edges": edges, "percent": percent},
+    )
     names = coords["label"].astype(str)
     if coords.groupby(["bin_lo", "bin_hi"])["color"].nunique().max() > 1:
         # groups with their own colours get legend entries each
@@ -216,11 +258,14 @@ def plotly_shares(
 
 
 def plotly_heatmap(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
+    edges: npt.ArrayLike | None = None,
     *,
     title: str | None = None,
-    percent: bool = True,
+    percent: bool = False,
     value_fmt: str | None = None,
+    **options: Any,
 ) -> go.Figure:
     """Plot a heatmap with plotly.
 
@@ -229,9 +274,14 @@ def plotly_heatmap(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
-        Shares to draw: a mapping as for :func:`plot_heatmap`, or a table returned by
-        :func:`heatmap_table`.
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw, a mapping as for :func:`plot_heatmap`.
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    edges : sequence of float, optional
+        As for :func:`plot_heatmap`. Needed with `axis`.
     title : str, optional
         Title of the chart.
     percent : bool
@@ -240,14 +290,16 @@ def plotly_heatmap(
     value_fmt : str, optional
         Number format of the values on the y axis in d3's syntax, e.g. ``',.0f'``; it
         replaces the one `percent` gives.
-
-    Notes
-    -----
-    To choose the colour or classes of density, make the table with
-    :func:`heatmap_table`.
+    **options
+        What is computed and how it looks: the parameters `x` to `x_labels` of
+        :func:`plot_heatmap`.
 
     Examples
     --------
+    >>> fig = charts.plotly_heatmap(h, "delay", np.linspace(-10, 50, 31), levels=5)
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> weeks = pd.date_range("2025-01-06", periods=12, freq="W-MON")
     >>> edges = np.linspace(0, 0.8, 21)
@@ -255,18 +307,27 @@ def plotly_heatmap(
     >>> shares = np.array(counts) / 1000  # one row per week
     >>> fig = charts.plotly_heatmap({w: (edges, s) for w, s in zip(weeks, shares)})
     """
-    coords = as_coords(data, heatmap_table, keep=("percent",), percent=percent)
+    coords = _coords(
+        data,
+        axis,
+        _chart_numbers.heatmap,
+        heatmap_table,
+        {**options, "edges": edges, "percent": percent},
+    )
     figure = _bars(coords, coords["label"], title, _format(percent, value_fmt))
     figure.update_traces(showlegend=False)
     return figure
 
 
 def plotly_ridge(
-    data: Curves | pd.DataFrame,
+    data: IntoFrame | Curves,
+    axis: str | None = None,
+    grid: npt.ArrayLike | None = None,
     *,
     title: str | None = None,
-    percent: bool = True,
+    percent: bool = False,
     value_fmt: str | None = None,
+    **options: Any,
 ) -> go.Figure:
     """Plot a ridgeline with plotly.
 
@@ -274,9 +335,14 @@ def plotly_ridge(
 
     Parameters
     ----------
-    data : mapping or pandas.DataFrame
-        Curves to draw, one per line: a mapping as for :func:`plot_ridge`, or a table
-        returned by :func:`ridge_table`.
+    data : DataFrame or mapping
+        Histogram: a pandas, Polars or PySpark frame, with `axis`. Or, without `axis`,
+        the numbers to draw, a mapping as for :func:`plot_ridge`.
+    axis : str, optional
+        Axis of the histogram to measure, e.g. ``"delay"``. If None, `data` holds the
+        numbers to draw.
+    grid : array_like, optional
+        As for :func:`plot_ridge`. Needed with `axis`.
     title : str, optional
         Title of the chart.
     percent : bool
@@ -284,14 +350,16 @@ def plotly_ridge(
     value_fmt : str, optional
         Number format of the values in d3's syntax, e.g. ``',.0f'``; it replaces the
         one `percent` gives.
-
-    Notes
-    -----
-    To choose the height, the order or the colours of the lines, make the table with
-    :func:`ridge_table`.
+    **options
+        What is computed and how it looks: the parameters `x` to `colors` of
+        :func:`plot_ridge`.
 
     Examples
     --------
+    >>> fig = charts.plotly_ridge(h, "delay", np.linspace(-10, 50, 121), freq="Y")
+
+    From numbers of your own:
+
     >>> rng = np.random.default_rng(0)
     >>> edges = np.linspace(0, 0.8, 41)
     >>> mids = (edges[:-1] + edges[1:]) / 2
@@ -304,7 +372,9 @@ def plotly_ridge(
     require("plotly", "plotly")
     import plotly.graph_objects as go
 
-    coords = as_coords(data, ridge_table)
+    coords = _coords(
+        data, axis, _chart_numbers.ridge, ridge_table, {**options, "grid": grid}
+    )
     fmt = _format(percent, value_fmt)
     hover_x = f"%{{x:{fmt}}}" if fmt else "%{x}"
     several = coords["group"].drop_duplicates().size > 1

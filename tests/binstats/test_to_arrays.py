@@ -34,7 +34,7 @@ def _native(engine):
 @pytest.mark.parametrize("engine", ["pandas", "polars", "polars_lazy"])
 def test_export_splits_the_quantiles_per_group(engine):
     result = binstats.quantile(_native(engine), "x", Q, by=BY)
-    out = binstats.export(result, "q", by=BY)
+    out = binstats.to_arrays(result, "q", by=BY)
     long = binstats.quantile(H, "x", Q, by=BY, sort=True)
     for (date, g), (q, values) in out.items():
         assert q.tolist() == Q
@@ -43,7 +43,7 @@ def test_export_splits_the_quantiles_per_group(engine):
 
 
 def test_keys_are_numpy_sorted_and_keep_the_date_unit():
-    out = binstats.export(binstats.quantile(H, "x", Q, by=BY), "q", by=BY)
+    out = binstats.to_arrays(binstats.quantile(H, "x", Q, by=BY), "q", by=BY)
     keys = list(out)
     assert keys == sorted(keys)
     assert all(isinstance(d, np.datetime64) for d, _ in keys)
@@ -52,10 +52,10 @@ def test_keys_are_numpy_sorted_and_keep_the_date_unit():
 
 def test_null_values_are_nan_and_groups_add_missing_ones():
     result = binstats.quantile(H, "x", Q, by=BY)
-    _q, jan = binstats.export(result, "q", by=BY)[JAN_A]
+    _q, jan = binstats.to_arrays(result, "q", by=BY)[JAN_A]
     assert np.isnan(jan[0]) and np.isnan(jan[2]) and jan[1] == pytest.approx(0.5)
     groups = binstats.total(H, "x", by=BY)
-    every = binstats.export(result, "q", by=BY, groups=groups)
+    every = binstats.to_arrays(result, "q", by=BY, groups=groups)
     feb_b = every[(np.datetime64("2024-02-01", "ms"), "b")]
     assert feb_b[0].tolist() == Q and np.isnan(feb_b[1]).all()
 
@@ -63,7 +63,9 @@ def test_null_values_are_nan_and_groups_add_missing_ones():
 def test_any_statistic_and_without_by():
     grid = [0.25, 0.5, 0.75]
     dens = binstats.density(H, "x", grid)
-    (key, (points, values)), *rest = binstats.export(dens, "x", value="density").items()
+    (key, (points, values)), *rest = binstats.to_arrays(
+        dens, "x", value="density"
+    ).items()
     assert key == () and not rest
     assert points.tolist() == grid and np.isfinite(values).all()
 
@@ -71,12 +73,12 @@ def test_any_statistic_and_without_by():
 def test_duplicate_rows_raise():
     result = binstats.quantile(H, "x", Q, by=BY)
     with pytest.raises(ValueError, match="several rows"):
-        binstats.export(result, "q", by=["g"])
+        binstats.to_arrays(result, "q", by=["g"])
 
 
 def test_bins_as_along():
     m = binstats.mass(H, "x", [-np.inf, 0.0, 1.0, np.inf], by="g")
-    out = binstats.export(m, ("x_lo", "x_hi"), by="g", value="count")
+    out = binstats.to_arrays(m, ("x_lo", "x_hi"), by="g", value="count")
     bounds, values = out[("a",)]
     assert bounds.shape == (3, 2)
     assert bounds[:, 0].tolist() == [-np.inf, 0.0, 1.0]
