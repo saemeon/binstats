@@ -1,7 +1,8 @@
 """Plotly figures from a page's tables (``compute``), one line or bar colour per ``series``.
 
 Every figure takes a table and returns a ``go.Figure``; an empty table gives a note
-(``message``) instead. ``fmt`` is a number format (d3, as Plotly takes it), e.g.
+(``message``) instead. mplchartkit draws the contributions, waterfall, ridges and boxes;
+the lines, bars and maps are plotly's own. ``fmt`` is a number format (d3, as Plotly takes it), e.g.
 ``".1%"`` for fractions shown as percent, ``",.0f"`` for counts.
 """
 
@@ -191,33 +192,46 @@ def contributions(
     """
     if table.is_empty():
         return message(EMPTY)
-    panelled = "panel" in table.columns
-    figure = px.bar(
-        table.to_pandas(),
-        x=time,
-        y="contribution",
-        color="series",
-        category_orders=_order(table),
-        title=title,
-        labels={"contribution": "", time: ""},
-        facet_col="panel" if panelled else None,
-        facet_col_wrap=PANELS_PER_ROW if panelled else None,
+    from ..charts._plotly import kit
+
+    names = table["series"].unique(maintain_order=True).to_list()
+    panels = (
+        table["panel"].unique(maintain_order=True).to_list()
+        if "panel" in table.columns
+        else None
     )
-    if panelled:
-        _panelled(figure)
+    if panels is None:
+        figure = go.Figure()
     else:
-        total = table.group_by(time).agg(pl.col("contribution").sum()).sort(time)
-        figure.add_trace(
-            go.Scatter(
-                x=total[time].to_list(),
-                y=total["contribution"].to_list(),
-                name="Total",
-                mode="lines",
-                line={"color": "black", "width": 2},
-            )
+        figure = make_subplots(
+            rows=-(-len(panels) // PANELS_PER_ROW),
+            cols=PANELS_PER_ROW,
+            shared_yaxes="all",
+            subplot_titles=[str(panel) for panel in panels],
         )
-    figure.update_layout(barmode="relative", legend_title_text="", margin={"t": 60})
-    figure.update_yaxes(tickformat=fmt)
+    cycle = px.colors.qualitative.Plotly
+    for i, panel in enumerate(panels or [None]):
+        one = table if panel is None else table.filter(pl.col("panel") == panel)
+        # summed before the pivot, which would turn a missing part into a zero
+        sums = one.group_by(time, "series").agg(pl.col("contribution").sum())
+        wide = sums.pivot(on="series", index=time, values="contribution").sort(time)
+        shown = [name for name in names if name in wide.columns]
+        kit().contributions(
+            figure,
+            wide[time].to_numpy(),
+            wide.select(shown).to_numpy(),
+            labels=shown,
+            colors=[cycle[names.index(name) % len(cycle)] for name in shown],
+            total=panels is None,
+            number_format=fmt,
+            row=None if panels is None else i // PANELS_PER_ROW + 1,
+            col=None if panels is None else i % PANELS_PER_ROW + 1,
+        )
+    figure.update_traces(selector={"type": "scatter"}, mode="lines")  # no dots
+    figure.update_annotations(font_size=12)  # the names of the panels
+    figure.update_layout(
+        title=title, showlegend=True, legend_tracegroupgap=0, margin={"t": 60}
+    )
     return figure
 
 
@@ -768,21 +782,20 @@ def waterfall(
     """Return one period's parts as steps from zero to their total."""
     if parts.is_empty():
         return message(EMPTY)
-    names = [labels.get(p, p) for p in parts["part"].to_list()]
-    values = parts["contribution"].to_list()
-    figure = go.Figure(
-        go.Waterfall(
-            x=[*names, "Total"],
-            y=[*values, sum(values)],
-            measure=["relative"] * len(values) + ["total"],
-            texttemplate=f"%{{y:+{fmt.lstrip('+')}}}",
-            increasing={"marker": {"color": "#1baf7a"}},
-            decreasing={"marker": {"color": "#e34948"}},
-            totals={"marker": {"color": "#185fa5"}},
-        )
+    from ..charts._plotly import kit
+
+    names = [str(labels.get(p, p)) for p in parts["part"].to_list()]
+    figure = go.Figure()
+    kit().waterfall(
+        figure,
+        [*names, "Total"],
+        [*parts["contribution"].to_list(), np.nan],
+        totals=[-1],
+        colors=("#1baf7a", "#e34948", "#185fa5"),
+        number_format=f"+{fmt.lstrip('+')}",
     )
     figure.update_yaxes(tickformat=fmt)
-    figure.update_layout(title=title, margin={"t": 60}, showlegend=False)
+    figure.update_layout(title=title, margin={"t": 60})
     return figure
 
 
@@ -834,47 +847,39 @@ def ridges(
     """
     if curve.is_empty():
         return message(EMPTY)
+    from ..charts._plotly import kit
+
     names = curve["series"].unique(maintain_order=True).to_list()
-    peak = curve["density"].max() or 1.0
-    scale = overlap / peak  # ty: ignore[unsupported-operator]  # polars types Series.max as any literal; the density is a float
+    cycle = px.colors.qualitative.Plotly
+    colours = {name: cycle[i % len(cycle)] for i, name in enumerate(names)}
+    wide = curve.pivot(on="series", index="x", values="density").sort("x")
     figure = go.Figure()
-    colours = px.colors.qualitative.Plotly
-    for n, name in enumerate(reversed(names)):
-        one = curve.filter(pl.col("series") == name).sort("x")
-        base = float(n)
-        colour = colours[(len(names) - 1 - n) % len(colours)]
-        figure.add_trace(
-            go.Scatter(
-                x=one["x"].to_list(),
-                y=[base] * one.height,
-                line={"width": 0},
-                showlegend=False,
-                hoverinfo="skip",
-            )
-        )
-        figure.add_trace(
-            go.Scatter(
-                x=one["x"].to_list(), y=(base + one["density"] * scale).to_list(), fill="tonexty", line={"color": colour, "width": 1.5},
-                name=name, customdata=one["density"].to_list(), hovertemplate=f"{name}: %{{x:{fmt}}}<extra></extra>",
-            )
-        )  # fmt: skip
-        mark = peaks.filter(pl.col("series") == name)
-        if not mark.is_empty():
-            mode = mark["mode"][0]
-            figure.add_trace(
-                go.Scatter(
-                    x=[mode],
-                    y=[base],
-                    mode="markers",
-                    marker={"symbol": "line-ns-open", "size": 14, "color": colour},
-                    showlegend=False,
-                    hovertemplate=f"{name}: mode %{{x:{fmt}}}<extra></extra>",
-                )
-            )
-    figure.update_yaxes(
-        tickvals=list(range(len(names))), ticktext=list(reversed(names)), showgrid=False
+    kit().ridge(
+        figure,
+        wide["x"].to_numpy(),
+        wide.select(names).to_numpy().T,
+        labels=names,
+        height=overlap,
+        peak=curve["density"].max() or 1.0,  # the kit's own is a percentile
+        colors=[(colour, 0.5) for colour in colours.values()],
+        number_format=fmt,
     )
-    figure.update_xaxes(title=axis_label, tickformat=fmt)
+    for trace in figure.data:
+        if trace.fill:  # a hill, whose key is its name: the line in full colour
+            name = trace.customdata[0]
+            trace.update(name=name, line={"color": colours[name], "width": 1.5})
+    for place, name in enumerate(reversed(names)):
+        mode = peaks.filter(pl.col("series") == name)["mode"].drop_nulls()
+        if len(mode):
+            figure.add_scatter(
+                x=[mode[0]],
+                y=[place],
+                mode="markers",
+                marker={"symbol": "line-ns-open", "size": 14, "color": colours[name]},
+                hovertemplate=f"{name}: mode %{{x:{fmt}}}<extra></extra>",
+            )
+    figure.update_yaxes(showgrid=False)
+    figure.update_xaxes(title=axis_label)
     figure.update_layout(title=title, showlegend=False, margin={"t": 60})
     return figure
 
@@ -885,17 +890,19 @@ def boxes(
     """Return one box per ``series`` from binned quartiles, whiskers and mean (``compute.boxplot``)."""
     if table.is_empty():
         return message(EMPTY)
+    from ..charts._plotly import kit
+
     figure = go.Figure()
-    for row in table.iter_rows(named=True):
-        figure.add_trace(
-            go.Box(
-                x=[row["series"]], name=row["series"], q1=[row["Q1"]], median=[row["Q2"]], q3=[row["Q3"]],
-                lowerfence=[row["whislo"]], upperfence=[row["whishi"]], mean=[row["mean"]], boxmean=True,
-                marker_color="#2a78d6",
-            )
-        )  # fmt: skip
+    kit().boxes(
+        figure,
+        [str(name) for name in table["series"].to_list()],
+        table.select("whislo", "Q1", "Q2", "Q3", "whishi").to_numpy(),
+        color="#2a78d6",
+        number_format=fmt,
+        mean=table["mean"].to_list(),
+    )
     figure.update_xaxes(type="category")  # a group named by a number is no position
-    figure.update_yaxes(title=axis_label, tickformat=fmt)
+    figure.update_yaxes(title=axis_label)
     figure.update_layout(title=title, showlegend=False, margin={"t": 60})
     return figure
 

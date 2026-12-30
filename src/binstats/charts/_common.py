@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import datetime
 import inspect
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from typing import Any, Literal, cast
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Any
 
 import matplotlib as mpl
 import numpy as np
 import pandas as pd
 from matplotlib.cm import ScalarMappable
 from matplotlib.colorbar import Colorbar
-from matplotlib.colors import BoundaryNorm, ListedColormap, to_hex, to_rgba
+from matplotlib.colors import to_hex, to_rgba
+
+from .._extras import require
 
 #: The charts' default colours; a caller passes its own palette through each chart's
 #: colour arguments.
@@ -86,7 +88,7 @@ def check_coords(c: pd.DataFrame) -> pd.DataFrame:
     """
     missing = [col for col in COORD_COLUMNS if col not in c.columns]
     if missing:
-        msg = f"not the table of a chart, missing columns: {missing}; to draw a histogram, give its axis"
+        msg = f"missing columns: {missing}"
         raise ValueError(msg)
     ok = np.isclose(c["value"], c["floor"] + c["dist"], equal_nan=True)
     if not ok.all():
@@ -96,43 +98,12 @@ def check_coords(c: pd.DataFrame) -> pd.DataFrame:
 
 
 def as_coords(
-    data: pd.DataFrame | Mapping[Any, Any],
-    make: Callable[..., pd.DataFrame],
-    *,
-    keep: Collection[str] = (),
-    **options: Any,
+    numbers: Any, make: Callable[..., pd.DataFrame], **options: Any
 ) -> pd.DataFrame:
-    """Return ``data`` if it is a coords frame, else the coords ``make`` computes from it.
-
-    With a coords frame, an option of ``make`` set to other than its default would have
-    no effect and raises; the options in ``keep`` are allowed.
-
-    Parameters
-    ----------
-    data : pandas.DataFrame or mapping
-        Coords frame, or the inputs of ``make``.
-    make : callable
-        Export function, e.g. ``fan_table``.
-    keep : collection of str
-        Options of ``make`` that the plot uses too, allowed with a coords frame.
-    **options
-        Options of ``make``.
-    """
-    if isinstance(data, pd.DataFrame):
-        defaults = inspect.signature(make).parameters
-        unused = [
-            k
-            for k, v in options.items()
-            if k not in keep and not _is_default(v, defaults[k].default)
-        ]
-        if unused:
-            name = cast("Any", make).__name__  # a table function
-            msg = f"{unused} only apply to a mapping, not to a table of {name}; leave them out"
-            raise ValueError(msg)
-        return check_coords(data)
-    if isinstance(data, Mapping):
-        return make(data, **options)
-    msg = f"expected a histogram with its axis, or a mapping, got {type(data).__name__} without an axis"
+    """Return the coords ``make`` computes from the numbers of a chart, e.g. ``fan_table``."""
+    if isinstance(numbers, Mapping):
+        return make(numbers, **options)
+    msg = f"expected a mapping, got {type(numbers).__name__}; to draw a histogram, give its axis"
     raise TypeError(msg)
 
 
@@ -439,77 +410,35 @@ def label_rows(ax: Any, coords: pd.DataFrame) -> None:
         ax.set_xticks(ticks.to_numpy(), ticks.index.tolist())
 
 
-def bin_colorbar(
+def kit() -> Any:
+    """Return mplchartkit, which draws ``plot_<kind>``; the other charts do without it."""
+    require("charts", "mplchartkit")
+    import mplchartkit
+
+    return mplchartkit
+
+
+def by_bin(coords: pd.DataFrame, column: str) -> pd.DataFrame:
+    """Return ``column`` with one row per x and one column per bin, ``(bin_lo, bin_hi)``."""
+    keys = ["x", "bin_lo", "bin_hi"]
+    wide = coords.set_index(keys)[column].unstack(["bin_lo", "bin_hi"])  # noqa: PD010
+    return wide.sort_index().sort_index(axis=1)
+
+
+def add_colorbar(
     ax: Any,
-    bins: pd.DataFrame,
+    scale: ScalarMappable,
+    given: Mapping[str, Any] | None,
     *,
-    ends: Literal["auto", "open", "closed"] = "auto",
-    edge_fmt: Callable[[float, float], str] | None = None,
-    **kwargs: Any,
+    ticks: Mapping[float, str] | None = None,
 ) -> Colorbar:
-    """Add a colourbar with one equal block per bin, lowest bin first.
-
-    Ticks sit at the edges between bins; a bin with ``lo == hi`` is labelled at
-    its centre.
-
-    Parameters
-    ----------
-    ax : matplotlib.axes.Axes
-        Axes the colourbar belongs to.
-    bins : pandas.DataFrame
-        Columns ``bin_lo``, ``bin_hi`` and ``color``, e.g. a coords frame; rows
-        without edges are ignored.
-    ends : {'auto', 'open', 'closed'}
-        Outer blocks pointed (``'open'``) or square (``'closed'``); ``'auto'``:
-        pointed where the outer edge is infinite.
-    edge_fmt : callable, optional
-        Label function ``(lo, hi) -> str`` as from :func:`bin_label`; an edge
-        ``v`` reads ``edge_fmt(v, v)``. If None, ``bin_label()``.
-    **kwargs
-        Passed to :meth:`matplotlib.figure.Figure.colorbar`.
-    """
-    b = bins.dropna(subset=["bin_lo", "bin_hi"])
-    b = b.drop_duplicates(["bin_lo", "bin_hi"]).sort_values(["bin_lo", "bin_hi"])
-    lo, hi = b["bin_lo"].to_numpy(float), b["bin_hi"].to_numpy(float)
-    colors, n = b["color"].tolist(), len(b)
-    if n == 0:
-        msg = "no bins to show"
-        raise ValueError(msg)
-    lower = {"open": True, "closed": False, "auto": bool(np.isinf(lo[0]))}[ends]
-    upper = {"open": True, "closed": False, "auto": bool(np.isinf(hi[-1]))}[ends]
-    # a colorbar needs at least one square block
-    upper = upper and n - lower - upper >= 1
-    lower = lower and n - lower - upper >= 1
-
-    inner = colors[int(lower) : n - int(upper)]
-    k = len(inner)
-    cmap = ListedColormap(inner).with_extremes(
-        under=colors[0] if lower else None, over=colors[-1] if upper else None
-    )
-    extend = {(0, 0): "neither", (1, 0): "min", (0, 1): "max", (1, 1): "both"}
-    cbar = ax.figure.colorbar(
-        ScalarMappable(norm=BoundaryNorm(np.arange(k + 1), k), cmap=cmap),
-        ax=ax,
-        extend=extend[int(lower), int(upper)],
-        extendfrac=1 / k,
-        **kwargs,
-    )
+    """Add the colourbar of a chart: ``given`` overrides the defaults, ``ticks`` name its places."""
+    look = {"fraction": 0.04, "pad": 0.02}
+    if ticks is not None:  # blocks: the pointed ends are as long as the others
+        look["extendfrac"] = "auto"
+    cbar = ax.figure.colorbar(scale, ax=ax, **merged(look, given))
     cbar.outline.set_visible(False)
-
-    # bin i occupies [i - lower, i - lower + 1] on the colorbar's scale
-    fmt = edge_fmt or bin_label()
-    point = lo == hi
-    ticks = {}
-    for i in range(n):
-        pos = i - int(lower)
-        if point[i]:
-            ticks[pos + 0.5] = fmt(lo[i], lo[i])
-            continue
-        if i == 0 and np.isfinite(lo[i]):
-            ticks[pos] = fmt(lo[i], lo[i])
-        if np.isfinite(hi[i]) and not (i + 1 < n and point[i + 1]):
-            ticks[pos + 1] = fmt(hi[i], hi[i])
-    shown = {p: t for p, t in ticks.items() if 0 <= p <= k}
-    cbar.set_ticks(list(shown), labels=list(shown.values()))
-    cbar.minorticks_off()
+    if ticks is not None:
+        cbar.set_ticks(list(ticks), labels=list(ticks.values()))
+        cbar.minorticks_off()
     return cbar

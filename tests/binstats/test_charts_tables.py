@@ -9,6 +9,8 @@ import itertools
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.colors import to_hex
+from matplotlib.dates import date2num
 
 import binstats
 from binstats import _chart_numbers, charts
@@ -51,6 +53,11 @@ def table(kind, h, *args, axis="x", **options):
     return EXPORT[kind](compute(h, axis, **statistic), **looks)
 
 
+def drawn(chart, d, *args, **options):
+    """Return the axes of a chart of a dist-frame fixture."""
+    return getattr(charts, f"plot_{chart}")(_hist(d), "x", *args, **options).axes[0]
+
+
 def _prep_fan(d, **kwargs):
     return table("fan", _hist(d), **kwargs)
 
@@ -84,14 +91,12 @@ def test_fan(binned):
     assert set(c["label"]) == {"25-75%", "median"}
     band = c[c["label"] == "25-75%"]
     assert (band["dist"] >= 0).all()
-    plot_fan(c)
 
 
 def test_stacked_self_adds_to_one(binned):
     c = _prep_shares(one(binned), LIKERT)
     tops = c.groupby("x")["dist"].sum()
     assert np.allclose(tops, 1.0)
-    plot_shares(c)
 
 
 def test_stacked_base_shares(binned):
@@ -100,22 +105,96 @@ def test_stacked_base_shares(binned):
     # attrition: the stacks reach 1 in January, less after
     assert tops.iloc[0] == pytest.approx(1.0)
     assert (tops.iloc[1:] < 1).all()
-    plot_shares(c)
 
 
 def test_areas_and_steps_take_one_group(binned):
-    c = _prep_shares(binned, LIKERT)
     for kind in ("area", "step"):
         with pytest.raises(ValueError, match="one group"):
-            plot_shares(c, kind=kind)
-    plot_shares(c, kind="bar")
+            drawn("shares", binned, LIKERT, group="group", kind=kind)
+    drawn("shares", binned, LIKERT, group="group", kind="bar")
 
 
 @pytest.mark.parametrize("kind", ["area", "step", "bar"])
 def test_every_kind_draws_both_stackings(binned, kind):
     for pivot in (None, 0.0):
-        fig = plot_shares(_prep_shares(one(binned), LIKERT, pivot=pivot), kind=kind)
-        assert fig.axes[0].has_data()
+        assert drawn("shares", one(binned), LIKERT, pivot=pivot, kind=kind).has_data()
+
+
+def _spans(ax):
+    """Return the lower and upper end of what is drawn per x and colour."""
+    spans = {}
+    for bar in ax.patches:
+        key = (round(bar.get_x(), 6), to_hex(bar.get_facecolor(), keep_alpha=True))
+        ends = [bar.get_y(), bar.get_y() + bar.get_height(), *spans.get(key, [])]
+        spans[key] = [min(ends), max(ends)]
+    return spans
+
+
+@pytest.mark.parametrize(
+    ("pivot", "side"),
+    [(None, "positive"), (0.0, "positive"), (0.0, "negative"), (0.0, "center")],
+)
+def test_the_bars_are_those_of_the_table(binned, pivot, side):
+    # plotly_shares and the viewer's files draw from the table, so both must agree
+    options = {"pivot": pivot, "pivot_side": side}
+    c = _prep_shares(binned, LIKERT, **options)
+    spans = _spans(
+        drawn("shares", binned, LIKERT, group="group", kind="bar", **options)
+    )
+    assert len(spans) == len(c)
+    for x, color, floor, value in zip(
+        date2num(c["x"]), c["color"], c["floor"], c["value"], strict=True
+    ):
+        ends = spans[round(x, 6), color]
+        assert ends == pytest.approx(sorted([floor, value]))
+
+
+def test_the_cells_are_those_of_the_table(binned):
+    edges = [-0.1, -0.05, -ZERO_TOL, ZERO_TOL, 0.05, 0.1]
+    c = _prep_heatmap(one(binned), edges)
+    (mesh,) = drawn("heatmap", one(binned), edges).collections
+    density = np.ma.filled(mesh.get_array(), 0.0).reshape(len(edges) - 1, -1)
+    expected = c.pivot_table(index="bin_lo", columns="x", values="z")
+    assert np.allclose(density, expected)
+    corners = mesh.get_coordinates()
+    assert np.allclose(corners[:, 0, 1], edges)
+    assert np.allclose(corners[0, :-1, 0], date2num(expected.columns))
+
+
+def test_a_gap_between_the_cells_stays_empty():
+    data = {x: ([(0.0, 1.0), (2.0, 3.0)], [0.4, 0.6]) for x in range(2)}
+    (mesh,) = plot_heatmap(data).axes[0].collections
+    density = mesh.get_array().reshape(3, -1)
+    assert np.ma.getmaskarray(density).all(axis=1).tolist() == [False, True, False]
+    data[1] = ([0.0, 1.5, 3.0], [0.4, 0.6])
+    with pytest.raises(ValueError, match="must not overlap"):
+        plot_heatmap(data)
+
+
+def test_the_bands_are_those_of_the_table(binned):
+    c = _prep_fan(binned, quantiles="deciles")
+    ax = drawn("fan", binned, quantiles="deciles")
+    for band in ax.collections:
+        rows = c[c["label"] == band.get_label()].sort_values("x")
+        assert len(rows) > 0
+        points = band.get_paths()[0].vertices
+        for x, floor, value in zip(
+            date2num(rows["x"]), rows["floor"], rows["value"], strict=True
+        ):
+            heights = points[np.isclose(points[:, 0], x), 1]
+            assert (heights.min(), heights.max()) == pytest.approx((floor, value))
+
+
+@pytest.mark.parametrize("direction", ["up", "down"])
+def test_the_curves_are_those_of_the_table(binned, direction):
+    grid = np.linspace(-0.1, 0.1, 41)
+    options = {"direction": direction, "height": 1.5}
+    c = _prep_ridge(binned, grid, **options)
+    ax = drawn("ridge", binned, grid, group="group", zeroline=False, **options)
+    expected = [one["value"].to_numpy() for _, one in c.groupby(["floor", "sub"])]
+    assert len(ax.lines) == len(expected)
+    for line, value in zip(ax.lines, expected, strict=True):
+        assert line.get_ydata() == pytest.approx(value)
 
 
 def test_diverging_zero_bin_first_above_axis(binned):
@@ -130,7 +209,6 @@ def test_diverging_zero_bin_first_above_axis(binned):
     assert np.allclose(
         c.groupby(["x", "group"])["dist"].apply(lambda v: v.abs().sum()), 1.0
     )
-    plot_shares(c, kind="bar")
 
 
 def test_diverging_straddling_bin_is_the_pivot_bin(binned):
@@ -148,7 +226,6 @@ def test_heatmap(binned):
     assert np.allclose(
         c["z"] * (c["bin_hi"] - c["bin_lo"]), _prep_shares(one(binned), e)["dist"]
     )
-    plot_heatmap(c)
 
 
 def test_ridge_defaults(binned):
@@ -157,7 +234,6 @@ def test_ridge_defaults(binned):
     assert (c["dist"] >= 0).all()
     newest = c["row"].max()
     assert (c.loc[c["row"] == newest, "floor"] == 0).all()
-    plot_ridge(c)
 
 
 def test_ridge_drop_leaves_bins_out_of_the_curves(binned):
@@ -169,7 +245,6 @@ def test_ridge_drop_leaves_bins_out_of_the_curves(binned):
     # the zero bin is out of the curves, so they are lower there
     assert dropped.loc[at0, "dist"].max() < kept.loc[at0, "dist"].max()
     assert "bin_lo" not in dropped.columns
-    plot_ridge(dropped)
 
 
 def test_ridge_drop_must_fit_bins(binned):
@@ -198,7 +273,6 @@ def test_diverging_pivot_side_negative(binned):
     near = c[(c["bin_lo"] == -0.05) & (c["bin_hi"] == -ZERO_TOL)]
     near = near.set_index(["x", "group"])
     assert np.allclose(near["floor"], zero.set_index(["x", "group"])["value"])
-    plot_shares(c, kind="bar")
 
 
 def test_diverging_pivot_side_center(binned):
@@ -211,7 +285,6 @@ def test_diverging_pivot_side_center(binned):
     below = below.set_index(["x", "group"])
     assert np.allclose(above["floor"], zero["value"])
     assert np.allclose(below["floor"], zero["floor"])
-    plot_shares(c, kind="bar")
 
 
 def test_shares_x_is_the_period_start(binned):
@@ -236,29 +309,23 @@ def _cbar_axes(fig):
     return fig.axes[1:]
 
 
-@pytest.mark.parametrize(
-    ("ends", "extend"), [("auto", "both"), ("open", "both"), ("closed", "neither")]
-)
-def test_stacked_colorbar_ends(binned, ends, extend):
-    c = _prep_shares(one(binned), LIKERT)
-    ax = plot_shares(c, legend="colorbar", colorbar_ends=ends).axes[0]
+def test_stacked_colorbar_points_to_the_open_ends(binned):
+    ax = drawn("shares", one(binned), LIKERT)
     (cax,) = _cbar_axes(ax.figure)
-    assert cax._colorbar.extend == extend
+    assert cax._colorbar.extend == "both"
     assert ax.get_legend() is None
 
 
 def test_stacked_colorbar_auto_closed_for_finite_edges(binned):
-    c = _prep_shares(one(binned), [-0.2, -0.05, 0.05, 0.2])
-    (cax,) = _cbar_axes(plot_shares(c, legend="colorbar"))
+    ax = drawn("shares", one(binned), [-0.2, -0.05, 0.05, 0.2])
+    (cax,) = _cbar_axes(ax.figure)
     assert cax._colorbar.extend == "neither"
     labels = [t.get_text() for t in cax.get_yticklabels()]
     assert labels == ["-0.2", "-0.05", "0.05", "0.2"]
 
 
 def test_diverging_colorbar(binned):
-    ax = plot_shares(
-        _prep_shares(binned, LIKERT, pivot=0.0), legend="colorbar", kind="bar"
-    ).axes[0]
+    ax = drawn("shares", binned, LIKERT, group="group", pivot=0.0, kind="bar")
     (cax,) = _cbar_axes(ax.figure)
     assert cax._colorbar.extend == "both"
     assert ax.get_legend() is None
@@ -267,25 +334,25 @@ def test_diverging_colorbar(binned):
 
 
 def test_heatmap_colorbar_open_when_capped(binned):
-    c = _prep_heatmap(one(binned), [-0.2, -0.1, -ZERO_TOL, ZERO_TOL, 0.1, 0.2])
-    capped = _prep_heatmap(
-        one(binned), [-0.2, -0.1, -ZERO_TOL, ZERO_TOL, 0.1, 0.2], vmax=c["z"].max() / 2
-    )
-    (cax,) = _cbar_axes(plot_heatmap(capped))
-    assert cax._colorbar.extend == "max"
-    (cax,) = _cbar_axes(plot_heatmap(c))
-    assert cax._colorbar.extend == "neither"
+    edges = [-0.2, -0.1, -ZERO_TOL, ZERO_TOL, 0.1, 0.2]
+    highest = _prep_heatmap(one(binned), edges)["z"].max()
+    for vmax, extend in ((highest / 2, "max"), (None, "neither")):
+        ax = drawn("heatmap", one(binned), edges, vmax=vmax)
+        (cax,) = _cbar_axes(ax.figure)
+        assert cax._colorbar.extend == extend
 
 
-def test_ridge_shade_front_row_darkest(binned):
+@pytest.mark.parametrize(("direction", "front"), [("up", 0), ("down", -1)])
+def test_ridge_shade_front_row_darkest(binned, direction, front):
     grid = np.round(np.linspace(-0.1, 0.1, 81), 6)
-    ax = plot_ridge(
-        _prep_ridge(binned[binned["group"] == "a"], grid), fill="shade"
-    ).axes[0]
+    ax = drawn("ridge", one(binned), grid, fill="shade", direction=direction)
+    # bottom row first
     fills = sorted(ax.collections, key=lambda p: p.get_paths()[0].vertices[:, 1].min())
-    grey = [p.get_facecolor()[0][0] for p in fills]  # red channel, bottom row first
-    assert grey[0] == 0.0
-    assert grey == sorted(grey)
+    grey = [p.get_facecolor()[0][0] for p in fills]  # red channel
+    order = [p.get_zorder() for p in fills]
+    assert grey[front] == 0.0
+    assert grey == sorted(grey, reverse=front == -1)
+    assert order == sorted(order, reverse=front == 0)
 
 
 def test_fan_caps_a_quantile_in_an_open_tail():
@@ -304,7 +371,6 @@ def test_fan_caps_a_quantile_in_an_open_tail():
     band = c[c["label"].str.startswith("10-90%")]
     assert band["value"].iloc[0] == pytest.approx(0.1)  # the last finite edge
     assert np.isfinite(band["floor"]).all()
-    plot_fan(c)
 
 
 def test_fan_leaves_an_empty_period_empty():
@@ -364,7 +430,8 @@ def test_ridge_over_an_interval_axis(by_amount):
         "high": 2.0,
     }
     assert set(c["row"]) == set(names)  # the lower edges
-    plot_ridge(c)
+    ax = plot_ridge(by_amount, "x", grid, x="amount", line_labels=names).axes[0]
+    assert {t.get_text() for t in ax.get_yticklabels()} == {"low", "middle", "high"}
 
 
 def test_fan_shares_heatmap_over_a_category(binned):
@@ -372,13 +439,13 @@ def test_fan_shares_heatmap_over_a_category(binned):
     fan = table("fan", h, quantiles="quartiles", x="group", x_labels={"a": "A"})
     assert sorted(fan["x"].unique()) == [0.0, 1.0]
     assert set(fan["row"]) == {"A", "b"}
-    plot_fan(fan)
+    plot_fan(h, "x", quantiles="quartiles", x="group", x_labels={"a": "A"})
     shares = table("shares", h, LIKERT, x="group")
     assert np.allclose(shares.groupby("x")["dist"].sum(), 1.0)
-    plot_shares(shares, kind="bar")
+    plot_shares(h, "x", LIKERT, x="group", kind="bar")
     heat = table("heatmap", h, [-0.1, 0.0, 0.1], x="group", interpolate=True)
     assert set(heat["row"]) == {"a", "b"}
-    plot_heatmap(heat)
+    plot_heatmap(h, "x", [-0.1, 0.0, 0.1], x="group", interpolate=True)
 
 
 KINDS = ["fan", "ridge", "shares", "heatmap"]
@@ -458,18 +525,19 @@ DEFINING = {
 
 @pytest.mark.parametrize("draw", ["plot", "plotly"])
 @pytest.mark.parametrize("kind", KINDS)
-def test_a_chart_of_a_histogram_draws_its_table(binned, kind, draw):
+def test_a_chart_of_a_histogram_draws_its_numbers(binned, kind, draw):
     if draw == "plotly":
         pytest.importorskip("plotly")
     chart = getattr(charts, f"{draw}_{kind}")
     h = _hist(one(binned))
-    options = DEFINING[kind] | OPTION[kind]
-    direct, from_table = chart(h, "x", **options), chart(table(kind, h, **options))
+    numbers = getattr(_chart_numbers, kind)(h, "x", **DEFINING[kind])
+    direct = chart(h, "x", **DEFINING[kind], **OPTION[kind])
+    from_numbers = chart(numbers, **OPTION[kind])
     if draw == "plotly":
-        assert direct == from_table
+        assert direct == from_numbers
         return
     pixels = []
-    for figure in (direct, from_table):
+    for figure in (direct, from_numbers):
         figure.canvas.draw()
         pixels.append(np.asarray(figure.canvas.buffer_rgba()))
     assert np.array_equal(*pixels)
@@ -478,7 +546,7 @@ def test_a_chart_of_a_histogram_draws_its_table(binned, kind, draw):
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_chart_says_what_is_missing_or_unused(binned, kind):
     plot, h = getattr(charts, f"plot_{kind}"), _hist(one(binned))
-    with pytest.raises(ValueError, match="give its axis"):
+    with pytest.raises(TypeError, match="give its axis"):
         plot(h)
     with pytest.raises(TypeError, match="give its axis"):
         plot(_inputs(kind), weight="share")

@@ -30,7 +30,7 @@ does.
 
 from .._extras import require
 
-require("viz", "plotly", "matplotlib")
+require("viz", "plotly", "matplotlib", "mplchartkit")
 
 from . import comparers, statistics, steps
 from .compute import key_columns

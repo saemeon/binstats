@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import itertools
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -16,14 +15,15 @@ from ._common import (
     COLORS,
     COORD_COLUMNS,
     Curves,
+    add_colorbar,
     as_coords,
     as_rows,
-    bin_colorbar,
     bin_label,
     check_coords,
     draw_zeroline,
     hex_color,
     is_category,
+    kit,
     label_rows,
     merged,
     new_axes,
@@ -164,6 +164,20 @@ def fan_table(
     c = pd.concat(parts, ignore_index=True)
     extra = ["row"] if is_category(c["row"]) else []
     return check_coords(c[[*COORD_COLUMNS, "q_lo", "q_hi", *extra]])
+
+
+def by_level(coords: pd.DataFrame) -> pd.DataFrame:
+    """Return the quantiles of a fan's table with one row per x and one column per level."""
+    sides = [("q_lo", "floor"), ("q_hi", "value")]
+    long = pd.concat(
+        [
+            coords[["x", q, v]].set_axis(["x", "level", "value"], axis=1)
+            for q, v in sides
+        ]
+    )
+    # the median is both sides of its band
+    long = long.drop_duplicates(["x", "level"])
+    return long.pivot(index="x", columns="level", values="value")  # noqa: PD010
 
 
 def plot_fan(
@@ -315,63 +329,53 @@ def plot_fan(
     if ax is None:
         _, ax = new_axes()
 
-    # the median has one level, a band two
-    series = list(coords.groupby("label", sort=False))
-    bands = [(lab, s) for lab, s in series if (s["q_lo"] < s["q_hi"]).all()]
-    lines = [(lab, s) for lab, s in series if (s["q_lo"] == s["q_hi"]).all()]
-    bands.sort(key=lambda ls: ls[1]["q_lo"].iloc[0])  # widest first
-
-    for label, s in bands:
-        s = s.sort_values("x")
-        ax.fill_between(
-            s["x"],
-            s["floor"],
-            s["value"],
-            **merged(
-                {"color": s["color"].iloc[0], "lw": 0, "label": label}, band_properties
-            ),
+    bands = coords[coords["q_lo"] < coords["q_hi"]]
+    line = coords[coords["q_lo"] == coords["q_hi"]].sort_values("x")
+    if len(bands):
+        values = by_level(coords)
+        levels = values.columns.to_numpy(float)
+        *rgb, opacity = to_rgba(bands["color"].iloc[0])
+        drawn = kit().fan(
+            ax,
+            values.index.to_numpy(),
+            levels,
+            values.to_numpy(),
+            color=rgb,
+            alpha=opacity,
+            **(band_properties or {}),
         )
-    for label, s in lines:
-        s = s.sort_values("x")
-        ax.plot(
-            s["x"],
-            s["value"],
-            **merged(
-                {"color": s["color"].iloc[0], "lw": 1.2, "label": label},
-                median_properties,
-            ),
+        median_line = drawn.median
+        handles = drawn.handles
+        # the widest band first, as the kit draws them
+        names = bands.sort_values("q_lo")["label"].drop_duplicates().tolist()
+        for band, name in zip(drawn.bands, names, strict=True):
+            band.set_label(name)
+    else:
+        (median_line,) = ax.plot(line["x"], line["value"], lw=1.2)
+        handles, names = [median_line], []
+    if len(line):
+        look = merged(
+            {"color": line["color"].iloc[0], "label": line["label"].iloc[0]},
+            median_properties,
         )
+        median_line.set(**look)
+        names = [*names, str(median_line.get_label())]
     if zeroline:
         draw_zeroline(ax)
     label_rows(ax, coords)
-    if legend == "colorbar" and bands:
-        # one block between neighbouring levels, as dark as the bands overlapping it
-        bands = coords[coords["q_lo"] < coords["q_hi"]].drop_duplicates("label")
-        levels = sorted({*coords["q_lo"], *coords["q_hi"]})
-        r, g, b, a = to_rgba(bands["color"].iloc[0])
-        blocks = []
-        for lo, hi in itertools.pairwise(levels):
-            depth = int(((bands["q_lo"] <= lo) & (bands["q_hi"] >= hi)).sum())
-            blocks.append((lo, hi, hex_color((r, g, b), alpha=1 - (1 - a) ** depth)))
-        cbar = bin_colorbar(
-            ax,
-            pd.DataFrame(blocks, columns=["bin_lo", "bin_hi", "color"]),
-            edge_fmt=colorbar_fmt or bin_label(scale=100, unit="%"),
-            **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
-        )
-        # the median as on the chart; block i spans [i, i + 1], so a level sits at
-        # its index
-        median_rows = coords[coords["q_lo"] == coords["q_hi"]]
-        if len(median_rows):
+    if legend == "colorbar" and len(bands):
+        fmt = colorbar_fmt or bin_label(scale=100, unit="%")
+        ticks = {q: fmt(q, q) for q in levels}
+        cbar = add_colorbar(ax, drawn.scale, colorbar_properties, ticks=ticks)
+        if len(line):
             cbar.ax.axhline(
-                levels.index(float(median_rows["q_lo"].iloc[0])),
+                line["q_lo"].iloc[0],
                 **merged(
-                    {"color": median_rows["color"].iloc[0], "lw": 1.2},
-                    median_properties,
+                    {"color": line["color"].iloc[0], "lw": 1.2}, median_properties
                 ),
             )
     elif legend is True:
-        ax.legend()
+        ax.legend(handles, names)
     if percent:
         ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, symbol=""))
         ax.set_ylabel("%")

@@ -875,9 +875,8 @@ def ridges(state: ViewState) -> go.Figure:
     )
 
 
-def boxplot(state: ViewState) -> go.Figure:
-    """Draw a box per group in the period: quartiles, whiskers and mean."""
-    content = _content(state)
+def _boxplot(state: ViewState) -> tuple[None, pl.DataFrame]:
+    """Return the numbers of the boxes; no renderer draws them."""
     table = compute.boxplot(
         state.selection,
         state.page,
@@ -886,8 +885,14 @@ def boxplot(state: ViewState) -> go.Figure:
         state.grids,
         min_count=state.min_count,
     )
+    return None, table
+
+
+def boxplot(state: ViewState) -> go.Figure:
+    """Draw a box per group in the period: quartiles, whiskers and mean."""
+    content = _content(state)
     return figures.boxes(
-        table,
+        _boxplot(state)[1],
         f"{content.axis_label.capitalize()} by group{state.when}",
         content.axis_label,
         fmt=content.format,
@@ -1467,7 +1472,7 @@ VIEWS: Mapping[str, Mapping[str, View]] = {
                 ),
             ),
         ),
-        "boxplot": View("Boxplot by group", _needs(*_D), boxplot),
+        "boxplot": View("Boxplot by group", _needs(*_D), boxplot, export=_boxplot),
         "joint": View(
             "Joint: by another interval facet", _needs(*_D, "interval_facet"), joint
         ),

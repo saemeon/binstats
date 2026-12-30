@@ -23,13 +23,13 @@ dependencies = ["numpy", "pandas>=2.2", "polars", "narwhals"]
 
 [project.optional-dependencies]
 # binstats.viz, the Dash viewer; pyarrow: Polars reads text columns of pandas frames with it
-viz = ["dash", "plotly", "matplotlib", "pyarrow"]
+viz = ["binstats[plotly]", "dash", "pyarrow"]
 # PySpark frames as input; the code runs on Spark 3
 spark = ["pyspark==3.5.4"]
-# binstats.charts and the tables of binstats.prep_*_plot (imported there only)
-charts = ["matplotlib"]
-# binstats.charts.plotly_*, the same charts with plotly
-plotly = ["binstats[charts]", "plotly"]
+# binstats.charts, drawn by mplchartkit (imported there only)
+charts = ["matplotlib", "mplchartkit"]
+# binstats.charts.plotly_*, the same charts, drawn by mplchartkit.plotly
+plotly = ["binstats[charts]", "mplchartkit[plotly]", "plotly"]
 
 [project.urls]
 Homepage = "https://github.com/saemeon/binstats"
@@ -55,6 +55,10 @@ dev = [
     { include-group = "test" },
     { include-group = "doc" },
 ]
+
+[tool.uv.sources]
+# until the kit's release with mplchartkit.plotly; no release of binstats before that
+mplchartkit = { path = "../mplchartkit", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0", "setuptools-scm>=8.0"]

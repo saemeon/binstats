@@ -36,8 +36,8 @@ interactive = charts.plotly_ridge(h, "delay", grid, freq="Y")  # a plotly figure
 
 ![Ridges over time with plotly](../images/views/chart-ridges_over_time.webp)
 
-The matplotlib charts have more options for the look. For plotly, change the figure they
-return.
+Both are drawn by [mplchartkit](https://pypi.org/project/mplchartkit/). The matplotlib
+charts have more options for the look; for plotly, change the figure they return.
 
 ## Numbers of your own
 

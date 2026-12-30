@@ -1,22 +1,24 @@
-"""The charts of distributions with plotly: the interactive counterparts of the matplotlib ones."""
+"""The charts of distributions with plotly, drawn by ``mplchartkit.plotly``."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import pandas as pd
+
 from .. import _chart_numbers
 from .._extras import require
-from ._common import Curves, as_coords, is_time, numbers_of, row_ticks, split_options
-from .fan import fan_table
-from .heatmap import heatmap_table
-from .ridge import ridge_table
-from .shares import shares_table
+from ._common import Curves, as_coords, is_time, numbers_of, span, split_options
+from .fan import by_level, fan_table
+from .heatmap import heatmap_table, to_cells
+from .ridge import ridge_table, to_curves
+from .shares import shares_table, to_shares
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from types import ModuleType
 
     import numpy.typing as npt
-    import pandas as pd
     from narwhals.typing import IntoFrame
 
     require("plotly", "plotly")
@@ -24,22 +26,34 @@ if TYPE_CHECKING:
 
 __all__ = ["plotly_fan", "plotly_heatmap", "plotly_ridge", "plotly_shares"]
 
-#: One day in milliseconds, plotly's unit of a bar's width on a time axis.
-DAY_MS = 86_400_000
-#: Layout of the charts: white, with light grid lines.
-WHITE = {
-    "plot_bgcolor": "white",
-    "xaxis": {"gridcolor": "#e5e5e5"},
-    "yaxis": {"gridcolor": "#e5e5e5", "zerolinecolor": "#888780"},
-}
+#: Colour of the grid lines, and of the lines at zero.
+GRID, ZERO = "#e5e5e5", "#888780"
 
 
-def _rgba(colour: str, alpha: float | None = None) -> str:
-    """Return ``#rrggbb[aa]`` as ``rgba(...)``; ``alpha`` replaces the colour's own."""
-    hex_ = colour.lstrip("#")
-    r, g, b = (int(hex_[i : i + 2], 16) for i in (0, 2, 4))
-    own = int(hex_[6:8], 16) / 255 if len(hex_) == 8 else 1.0
-    return f"rgba({r},{g},{b},{own if alpha is None else alpha:.3f})"
+def kit() -> ModuleType:
+    """Return ``mplchartkit.plotly``, loaded with the first drawing."""
+    require("plotly", "plotly", "mplchartkit")
+    import mplchartkit.plotly
+
+    return mplchartkit.plotly
+
+
+def new_figure(title: str | None) -> go.Figure:
+    """Return an empty figure on a white page."""
+    require("plotly", "plotly")
+    import plotly.graph_objects as go
+
+    figure = go.Figure()
+    figure.update_layout(
+        title=title,
+        plot_bgcolor="white",
+        paper_bgcolor="white",
+        margin={"t": 60},
+        legend_tracegroupgap=0,
+    )
+    figure.update_xaxes(gridcolor=GRID, zeroline=False)
+    figure.update_yaxes(gridcolor=GRID, zerolinecolor=ZERO)
+    return figure
 
 
 def _format(percent: bool, value_fmt: str | None) -> str | None:
@@ -47,36 +61,23 @@ def _format(percent: bool, value_fmt: str | None) -> str | None:
     return value_fmt or (".1%" if percent else None)
 
 
-def _edge(x: pd.Series, y: pd.Series) -> dict[str, Any]:
-    """Return an invisible line, the lower edge of the area the next trace fills."""
-    return {
-        "x": x.to_list(),
-        "y": y.to_list(),
-        "line": {"width": 0},
-        "showlegend": False,
-        "hoverinfo": "skip",
-    }
+def _name_categories(figure: go.Figure, coords: pd.DataFrame) -> None:
+    """Write the names of the x values that are strings; the mouse shows them too."""
+    if "row" in coords.columns:
+        rows = coords.groupby("row", sort=False)["x"].mean()
+        figure.update_xaxes(tickvals=rows.to_list(), ticktext=rows.index.to_list())
 
 
-def _label_rows(figure: go.Figure, coords: pd.DataFrame) -> None:
-    """Name the x ticks after the rows, where the x values are categories."""
-    ticks = row_ticks(coords)
-    if ticks is not None:
-        figure.update_xaxes(tickvals=ticks.to_list(), ticktext=ticks.index.to_list())
-
-
-def _coords(
+def _table(
     data: Any,
     axis: str | None,
     compute: Callable[..., Curves],
     make: Callable[..., pd.DataFrame],
     options: dict[str, Any],
 ) -> pd.DataFrame:
-    """Return the table to draw: ``options`` of the statistic go to ``compute``, the others to ``make``."""
+    """Return the table a chart is drawn from."""
     statistic, looks = split_options(options, compute)
-    return as_coords(
-        numbers_of(data, axis, compute, **statistic), make, keep=("percent",), **looks
-    )
+    return as_coords(numbers_of(data, axis, compute, **statistic), make, **looks)
 
 
 def plotly_fan(
@@ -124,67 +125,40 @@ def plotly_fan(
     >>> values = np.quantile(samples, q, axis=1).T
     >>> fig = charts.plotly_fan({w: (q, v) for w, v in zip(weeks, values)})
     """
-    require("plotly", "plotly")
-    import plotly.graph_objects as go
-
-    coords = _coords(data, axis, _chart_numbers.fan, fan_table, {**options})
-    figure = go.Figure()
-    for label, band in coords.groupby("label", sort=False):
-        band = band.sort_values("x")
-        x, value, color = band["x"], band["value"].to_list(), band["color"].iloc[0]
-        if band["q_lo"].iloc[0] == band["q_hi"].iloc[0]:  # the median
-            line = {"color": _rgba(color, 1.0), "width": 2}
-            figure.add_trace(go.Scatter(x=x.to_list(), y=value, line=line, name=label))
-            continue
-        figure.add_trace(go.Scatter(_edge(x, band["floor"])))
-        figure.add_trace(
-            go.Scatter(
-                x=x.to_list(),
-                y=value,
-                line={"width": 0},
-                fill="tonexty",
-                fillcolor=_rgba(color),
-                name=label,
-            )
+    coords = _table(data, axis, _chart_numbers.fan, fan_table, {**options})
+    values = by_level(coords)
+    figure = new_figure(title)
+    color, fmt = coords["color"].iloc[0], _format(percent, value_fmt)
+    if values.shape[1] == 1:  # the median alone, which is no fan
+        figure.add_scatter(
+            x=values.index.to_numpy(),
+            y=values.iloc[:, 0],
+            mode="lines",
+            line_color=color[:7],
+            name="median",
         )
-    figure.update_traces(mode="lines")  # no markers on a short line
-    figure.update_yaxes(tickformat=_format(percent, value_fmt))
-    figure.update_layout(title=title, margin={"t": 60}, **WHITE)
-    _label_rows(figure, coords)
-    return figure
-
-
-def _bars(
-    coords: pd.DataFrame, names: pd.Series, title: str | None, fmt: str | None
-) -> go.Figure:
-    """Return segments from ``floor`` to ``value`` over ``[x, x + width)``, one trace per name."""
-    require("plotly", "plotly")
-    import plotly.graph_objects as go
-
-    unit = DAY_MS if is_time(coords["x"]) else 1
-    y = f"%{{y:{fmt}}}" if fmt else "%{y}"
-    figure = go.Figure()
-    for name, one in coords.groupby(names, sort=False):
-        figure.add_trace(
-            go.Bar(
-                x=one["x"].to_list(),
-                y=one["dist"].to_list(),
-                base=one["floor"].to_list(),
-                width=(one["width"] * unit).to_list(),
-                offset=0,
-                marker={
-                    "color": [_rgba(c) for c in one["color"]],
-                    "line": {"width": 0},
-                },
-                name=str(name),
-                hovertemplate=f"{name}<br>%{{x}}: {y}<extra></extra>",
-            )
+        figure.update_yaxes(tickformat=fmt)
+    else:
+        kit().fan(
+            figure,
+            values.index.to_numpy(),
+            values.columns.to_numpy(float),
+            values.to_numpy(),
+            color=color[:7],
+            alpha=int(color[7:] or "ff", 16) / 255,
+            number_format=fmt,
         )
-    figure.update_yaxes(tickformat=fmt)
-    figure.update_layout(
-        title=title, margin={"t": 60}, barmode="overlay", bargap=0, **WHITE
-    )
-    _label_rows(figure, coords)
+    # the levels, as in plot_fan, instead of the part between them
+    levels = coords.drop_duplicates("label")
+    names = {
+        f"Middle {100 * (hi - lo):.4g}%": label
+        for lo, hi, label in zip(
+            levels["q_lo"], levels["q_hi"], levels["label"], strict=True
+        )
+    }
+    figure.for_each_trace(lambda t: t.update(name=names.get(t.name, t.name.lower())))
+    _name_categories(figure, coords)
+    figure.update_layout(showlegend=True, legend_traceorder="reversed")  # median first
     return figure
 
 
@@ -216,7 +190,7 @@ def plotly_shares(
         Title of the chart.
     percent : bool
         If True, the values are fractions, shown in percent in the labels of the bins.
-        The shares are in percent either way. A table has its labels already.
+        The shares are in percent either way.
     legend : bool
         If True, a legend of the bins.
     **options
@@ -241,19 +215,43 @@ def plotly_shares(
 
     >>> fig = charts.plotly_shares(data, pivot=0.0)
     """
-    coords = _coords(
-        data,
-        axis,
-        _chart_numbers.shares,
-        shares_table,
-        {**options, "edges": edges, "percent": percent},
-    )
-    names = coords["label"].astype(str)
-    if coords.groupby(["bin_lo", "bin_hi"])["color"].nunique().max() > 1:
-        # groups with their own colours get legend entries each
-        names = coords["group"].astype(str) + ": " + names
-    figure = _bars(coords, names, title, ".0%")
-    figure.update_traces(showlegend=legend)
+    looks = {**options, "edges": edges, "percent": percent}
+    coords = _table(data, axis, _chart_numbers.shares, shares_table, looks)
+    groups = coords["group"].nunique()
+    palettes = coords.groupby(["bin_lo", "bin_hi"])["color"].nunique().max() > 1
+    sides = {"positive": "high", "negative": "low", "center": "both"}
+    figure = new_figure(title)
+    for sub, (name, part) in enumerate(coords.groupby("group", sort=False)):
+        bins = part.drop_duplicates(["bin_lo", "bin_hi"]).sort_values(
+            ["bin_lo", "bin_hi"]
+        )
+        spots = part.drop_duplicates("x").sort_values("x")
+        x, width, place = spots["x"], spots["width"].to_numpy(float), {}
+        if groups > 1:
+            # bars side by side: x is the period, which the mouse shows, and the
+            # offset their place around it
+            slot = width / (1 - options.get("gap", 0.15))
+            x = x - span(x, sub * slot)
+            start = span(x, (sub - groups / 2) * slot)
+            if is_time(x):
+                x, start = x.dt.round("s"), start / pd.Timedelta(milliseconds=1)
+            place = {"offset": start.to_numpy(float)}
+        prefix = f"{name}: " if palettes else ""
+        kit().shares(
+            figure,
+            x.to_numpy(),
+            bins[["bin_lo", "bin_hi"]].to_numpy(float),
+            to_shares(part),
+            pivot=options.get("pivot"),
+            pivot_side=sides[options.get("pivot_side", "positive")],
+            kind="bar",
+            width=width,
+            colors=bins["color"].tolist(),
+            labels=[f"{prefix}{label}" for label in bins["label"]],
+            **place,
+        )
+    _name_categories(figure, coords)
+    figure.update_layout(showlegend=legend)
     return figure
 
 
@@ -286,7 +284,7 @@ def plotly_heatmap(
         Title of the chart.
     percent : bool
         If True, the values are fractions, shown in percent in the labels of the bins
-        and on the y axis. With a table, it must be the one the table was made with.
+        and on the y axis.
     value_fmt : str, optional
         Number format of the values on the y axis in d3's syntax, e.g. ``',.0f'``; it
         replaces the one `percent` gives.
@@ -307,15 +305,24 @@ def plotly_heatmap(
     >>> shares = np.array(counts) / 1000  # one row per week
     >>> fig = charts.plotly_heatmap({w: (edges, s) for w, s in zip(weeks, shares)})
     """
-    coords = _coords(
-        data,
-        axis,
-        _chart_numbers.heatmap,
-        heatmap_table,
-        {**options, "edges": edges, "percent": percent},
+    looks = {**options, "edges": edges, "percent": percent}
+    coords = _table(data, axis, _chart_numbers.heatmap, heatmap_table, looks)
+    x, sides, cells = to_cells(coords)
+    names = dict(zip(coords["bin_lo"], coords["label"], strict=True))
+    figure = new_figure(title)
+    kit().heatmap(
+        figure,
+        x,
+        sides,
+        cells,
+        levels=options.get("levels"),
+        color=coords["color"].iloc[0][:7],
+        vmax=float(coords["vmax"].iloc[0]),
+        labels=[names.get(side, "") for side in sides[:-1]],
+        showscale=False,
     )
-    figure = _bars(coords, coords["label"], title, _format(percent, value_fmt))
-    figure.update_traces(showlegend=False)
+    _name_categories(figure, coords)
+    figure.update_yaxes(tickformat=_format(percent, value_fmt))
     return figure
 
 
@@ -369,50 +376,27 @@ def plotly_ridge(
     ... }
     >>> fig = charts.plotly_ridge(curves)
     """
-    require("plotly", "plotly")
-    import plotly.graph_objects as go
-
-    coords = _coords(
+    coords = _table(
         data, axis, _chart_numbers.ridge, ridge_table, {**options, "grid": grid}
     )
-    fmt = _format(percent, value_fmt)
-    hover_x = f"%{{x:{fmt}}}" if fmt else "%{x}"
-    several = coords["group"].drop_duplicates().size > 1
-    figure = go.Figure()
-    shown = set()
-    ticks: dict[float, str] = {}
-    # from the top down, so that a lower line's curve covers the one above
-    heads = coords.drop_duplicates(["floor", "sub"])
-    heads = heads.sort_values(["floor", "sub"], ascending=[False, True])
-    curves = dict(list(coords.groupby(["floor", "sub"])))
-    for floor, sub in zip(heads["floor"], heads["sub"], strict=True):
-        one = curves[floor, sub].sort_values("x")
-        label, group = one["label"].iloc[0], one["group"].iloc[0]
-        color = one["color"].iloc[0]
-        ticks[floor] = str(label)
-        figure.add_trace(go.Scatter(_edge(one["x"], one["floor"])))
-        figure.add_trace(
-            go.Scatter(
-                x=one["x"].to_list(),
-                y=one["value"].to_list(),
-                fill="tonexty",
-                fillcolor=_rgba(color, 0.55),
-                line={"color": _rgba(color, 1.0), "width": 1},
-                name=str(group),
-                legendgroup=str(group),
-                showlegend=several and group not in shown,
-                hovertemplate=f"{label} · {group}<br>{hover_x}<extra></extra>"
-                if several
-                else f"{label}<br>{hover_x}<extra></extra>",
-            )
-        )
-        shown.add(group)
-    figure.update_traces(mode="lines")  # no markers on a short line
-    figure.update_xaxes(tickformat=fmt)
-    figure.update_yaxes(
-        tickvals=list(ticks), ticktext=list(ticks.values()), showgrid=False
+    curves = to_curves(coords)
+    groups = coords.drop_duplicates("sub").sort_values("sub")
+    rows = coords.drop_duplicates("floor").sort_values("floor")
+    sign = -1.0 if options.get("direction") == "down" else 1.0
+    several = len(groups) > 1
+    figure = new_figure(title)
+    kit().ridge(
+        figure,
+        curves.columns.to_numpy(float),
+        sign * curves.to_numpy().reshape(len(rows), len(groups), -1),
+        labels=rows["label"].tolist(),
+        groups=[str(name) for name in groups["group"]] if several else None,
+        y=rows["floor"].to_numpy(),
+        height=sign,
+        peak=1.0,
+        colors=groups["color"].tolist(),
+        number_format=_format(percent, value_fmt),
     )
-    figure.update_layout(
-        title=title, margin={"t": 60}, height=max(400, 22 * len(ticks) + 140), **WHITE
-    )
+    figure.update_yaxes(showgrid=False)
+    figure.update_layout(showlegend=several, height=max(400, 22 * len(rows) + 140))
     return figure

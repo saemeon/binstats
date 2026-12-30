@@ -7,8 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 import pandas as pd
-from matplotlib.colors import LinearSegmentedColormap, to_rgb
-from matplotlib.colors import Normalize as ColorNorm
+from matplotlib.colors import to_rgb
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 
@@ -17,23 +16,23 @@ from ._common import (
     COLORS,
     COORD_COLUMNS,
     Curves,
+    add_colorbar,
     as_coords,
-    bin_colorbar,
     bin_label,
     bin_table,
+    by_bin,
     check_coords,
     draw_zeroline,
     hex_color,
     is_category,
+    kit,
     label_rows,
-    merged,
     new_axes,
     numbers_of,
     row_group_keys,
     row_labels,
     row_positions,
     row_widths,
-    span,
 )
 
 if TYPE_CHECKING:
@@ -173,6 +172,22 @@ def heatmap_table(
     return check_coords(c[columns])
 
 
+def to_cells(
+    coords: pd.DataFrame,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the x values, the edges and the shares (one row per x) of a heatmap's table."""
+    # share per bin; a gap between the bins is a column of its own
+    shares = by_bin(coords.assign(share=coords["z"] * coords["dist"]), "share")
+    lows, highs = (shares.columns.get_level_values(i).to_numpy(float) for i in (0, 1))
+    if np.any(highs[:-1] > lows[1:]):
+        msg = "the bins of a heatmap must not overlap: every key needs the same edges"
+        raise ValueError(msg)
+    sides = np.union1d(lows, highs)
+    cells = np.full((len(shares), len(sides) - 1), np.nan)
+    cells[:, np.searchsorted(sides, lows)] = shares.to_numpy()
+    return shares.index.to_numpy(), sides, cells
+
+
 def plot_heatmap(
     data: IntoFrame | Curves,
     axis: str | None = None,
@@ -191,7 +206,6 @@ def plot_heatmap(
     percent: bool = False,
     ax: plt.Axes | None = None,
     cell_properties: dict | None = None,
-    colorbar_ends: Literal["auto", "open", "closed"] = "auto",
     colorbar_properties: dict | None = None,
     colorbar_title: str | None = "share / unit",
     zeroline: bool = True,
@@ -268,12 +282,8 @@ def plot_heatmap(
     ax : matplotlib.axes.Axes, optional
         Axes to draw on. If None, a new figure.
     cell_properties : dict, optional
-        Keyword arguments for :meth:`matplotlib.axes.Axes.bar`, drawing the cells;
+        Keyword arguments for :meth:`matplotlib.axes.Axes.pcolormesh`, drawing the cells;
         they override the defaults.
-    colorbar_ends : {'auto', 'open', 'closed'}
-        Shape of the colourbar's ends: pointed if 'open' (with `levels`, both ends),
-        square if 'closed'. If 'auto', the top is pointed when some density exceeds
-        `vmax`, or with `levels`.
     colorbar_properties : dict, optional
         Keyword arguments for :meth:`matplotlib.figure.Figure.colorbar`; they
         override the defaults.
@@ -282,7 +292,8 @@ def plot_heatmap(
     zeroline : bool
         If True, draw a line at zero, above the cells.
     legend : bool or 'colorbar'
-        If 'colorbar', a colourbar of the density, in blocks with `levels`. If True, a
+        If 'colorbar', a colourbar of the density, in blocks with `levels`, its top
+        pointed when some density exceeds `vmax`. If True, a
         legend of the classes; needs `levels`. If False, neither.
 
     Notes
@@ -311,8 +322,6 @@ def plot_heatmap(
     ...     {w: (edges, s) for w, s in zip(weeks, shares)}, levels=5, legend=True
     ... )
     """
-    import matplotlib.pyplot as plt
-
     numbers = numbers_of(
         data,
         axis,
@@ -328,87 +337,53 @@ def plot_heatmap(
     coords = as_coords(
         numbers,
         heatmap_table,
-        keep=("percent",),
         color=color,
         vmax=vmax,
         levels=levels,
         x_labels=x_labels,
         percent=percent,
     )
-    classes = "level" in coords.columns
-    if legend is True and not classes:
+    if legend is True and levels is None:
         msg = "legend=True needs levels: the cells in classes of density"
         raise ValueError(msg)
     if ax is None:
         _, ax = new_axes()
-    ax.bar(
-        coords["x"],
-        coords["dist"],
-        bottom=coords["floor"],
-        width=span(coords["x"], coords["width"]),
-        align="edge",
-        **merged({"color": coords["color"], "lw": 0}, cell_properties),
+    at, sides, cells = to_cells(coords)
+    top = float(coords["vmax"].iloc[0])
+    mesh = kit().heatmap(
+        ax,
+        at,
+        sides,
+        cells,
+        levels=levels,
+        color=to_rgb(coords["color"].iloc[0]),
+        vmax=top,
+        **(cell_properties or {}),
     )
     if zeroline:
         draw_zeroline(ax)
     label_rows(ax, coords)
-    # for an exporter: the drawn cells keep no values
-    cast("Any", ax).binstats_heatmap = coords
 
-    # the colourbar and legend come from the table: its colour and its vmax
-    if classes:
-        # every class, also those without a cell: their number follows from vmax and
-        # the edges of any class present
-        present = coords[coords["level"] != ""]
-        top = float(coords["vmax"].iloc[0])
-        a, b = float(present["level_lo"].iloc[0]), float(present["level_hi"].iloc[0])
-        n = round(top / (b - a)) if np.isfinite(b) else round(top / (top - a))
-        k = np.arange(1, n + 1)
-        lo, hi = (k - 1) * top / n, np.where(k == n, np.inf, k * top / n)
-        rgb = to_rgb(present["color"].iloc[0])
-        level = pd.DataFrame(
-            {
-                "bin_lo": lo,
-                "bin_hi": hi,
-                "color": [hex_color(rgb, alpha=float(kk) / n) for kk in k],
-                "level": [
-                    _level_name(int(kk), float(low), float(high), n)
-                    for kk, low, high in zip(k, lo, hi, strict=True)
-                ],
+    if legend == "colorbar":
+        ticks = None
+        if levels is not None:
+            at = np.linspace(0, top, levels + 1)
+            ticks = {
+                b: f"{v:.3g}" for b, v in zip(mesh.norm.boundaries, at, strict=True)
             }
-        )
-    if legend == "colorbar" and classes:
-        cbar = bin_colorbar(
-            ax,
-            level[["bin_lo", "bin_hi", "color"]],
-            ends=colorbar_ends,
-            edge_fmt=lambda lo, hi: f"{lo:.3g}",  # as the class names
-            **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
-        )
-    elif legend == "colorbar":
-        top = float(coords["vmax"].iloc[0])
-        capped = float(coords["z"].max()) > top
-        is_open = {"open": True, "closed": False, "auto": capped}[colorbar_ends]
-        rgb = to_rgb(coords["color"].iloc[0])
-        ramp = LinearSegmentedColormap.from_list("opacity", [(*rgb, 0.0), (*rgb, 1.0)])
-        sm = plt.cm.ScalarMappable(cmap=ramp, norm=ColorNorm(0.0, top))
-        defaults = {
-            "fraction": 0.04,
-            "pad": 0.02,
-            "extend": "max" if is_open else "neither",
-        }
-        cbar = ax.figure.colorbar(sm, ax=ax, **merged(defaults, colorbar_properties))
-        cbar.outline.set_visible(False)
-    elif legend:
+        cbar = add_colorbar(ax, mesh, colorbar_properties, ticks=ticks)
+        if colorbar_title:
+            cbar.ax.set_title(colorbar_title, fontsize=7)
+    elif legend and levels is not None:
         # densest class first
-        level = level.sort_values("bin_lo", ascending=False)
         handles = [
-            Patch(color=color, label=name)
-            for color, name in zip(level["color"], level["level"], strict=True)
+            Patch(
+                color=mesh.cmap(k - 1),
+                label=_level_name(k, (k - 1) * top / levels, k * top / levels, levels),
+            )
+            for k in range(levels, 0, -1)
         ]
         ax.legend(handles=handles, title=colorbar_title)
-    if legend == "colorbar" and colorbar_title:
-        cbar.ax.set_title(colorbar_title, fontsize=7)
     if percent:
         ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, symbol=""))
         ax.set_ylabel("%")

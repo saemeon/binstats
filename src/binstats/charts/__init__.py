@@ -1,9 +1,9 @@
 """Charts of distributions: fan, ridgeline, shares, heatmap, with matplotlib or plotly.
 
 ``plot_<kind>`` draws a histogram, or numbers of your own, with matplotlib;
-``plotly_<kind>`` draws the same with plotly. ``drawn_with`` hands the numbers to
-another drawing function, e.g. a house style. Needs matplotlib
-(the ``charts`` extra), and plotly for ``plotly_<kind>`` (the ``plotly`` extra);
+``plotly_<kind>`` draws the same with plotly. ``drawn_with`` hands the
+numbers to another drawing function, e.g. a house style. Needs matplotlib and
+mplchartkit (the ``charts`` extra), and plotly for ``plotly_<kind>`` (the ``plotly`` extra);
 ``import binstats`` does not import this package.
 """
 

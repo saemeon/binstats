@@ -9,7 +9,6 @@ import matplotlib as mpl
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 
 from .. import _chart_numbers
@@ -17,16 +16,17 @@ from ._common import (
     COLORS,
     COORD_COLUMNS,
     Curves,
+    add_colorbar,
     as_coords,
-    bin_colorbar,
     bin_label,
     bin_table,
+    by_bin,
     check_coords,
     draw_zeroline,
     hex_color,
     is_category,
+    kit,
     label_rows,
-    merged,
     new_axes,
     numbers_of,
     row_group_keys,
@@ -276,28 +276,14 @@ def shares_table(
     return check_coords(c[[*COORD_COLUMNS, "bin_lo", "bin_hi", "width", *extra]])
 
 
-def _draw(ax: plt.Axes, s: pd.DataFrame, kind: str, **style: Any) -> None:
-    """Draw one band (one label and group) of a coords frame."""
-    s = s.sort_values("x")
-    if kind == "bar":
-        ax.bar(
-            s["x"],
-            s["dist"],
-            bottom=s["floor"],
-            width=span(s["x"], s["width"]),
-            align="edge",
-            **style,
-        )
-        return
-    step = {"area": None, "step": "post"}[kind]
-    x, floor, value = s["x"], s["floor"], s["value"]
-    if step:
-        # hold the last value to the end of its period
-        end = x.iloc[-1] + span(x, row_positions(x)[1])
-        x = pd.concat([x, pd.Series([end])], ignore_index=True)
-        floor = pd.concat([floor, floor.iloc[-1:]], ignore_index=True)
-        value = pd.concat([value, value.iloc[-1:]], ignore_index=True)
-    ax.fill_between(x, floor, value, step=step, **style)
+def to_shares(coords: pd.DataFrame) -> np.ndarray:
+    """Return the shares of one group's table, one row per x and one column per bin."""
+    values = by_bin(coords, "dist").abs()
+    # a bin that a period lacks has no share; a period without any stays empty
+    empty = values.isna().all(axis=1).to_numpy()
+    values = values.fillna(0.0).to_numpy(copy=True)
+    values[empty] = np.nan
+    return values
 
 
 def plot_shares(
@@ -324,7 +310,6 @@ def plot_shares(
     kind: Literal["area", "step", "bar"] = "area",
     ax: plt.Axes | None = None,
     legend: bool | Literal["colorbar"] = "colorbar",
-    colorbar_ends: Literal["auto", "open", "closed"] = "auto",
     colorbar_fmt: Callable[[float, float], str] | None = None,
     colorbar_properties: dict | None = None,
     zeroline: bool = True,
@@ -425,11 +410,9 @@ def plot_shares(
         Axes to draw on. If None, a new figure.
     legend : bool or 'colorbar'
         If 'colorbar', a colourbar of the bins, one per group if the groups have
-        their own `colors`. If True, a legend of the bins, top to bottom. If False,
+        their own `colors`; its open ends are pointed. It needs two finite edges and
+        bins without gaps or zero width; other bins get a legend. If True, a legend of the bins, top to bottom. If False,
         neither.
-    colorbar_ends : {'auto', 'open', 'closed'}
-        Shape of the colourbar's outer blocks: pointed if 'open', square if
-        'closed'. If 'auto', pointed where the outer edge is infinite.
     colorbar_fmt : callable, optional
         Function ``(lo, hi) -> str`` labelling the edges on the colourbar, called
         with ``lo == hi``. If None, the edge, in percent if `percent`.
@@ -485,7 +468,6 @@ def plot_shares(
     coords = as_coords(
         numbers,
         shares_table,
-        keep=("percent",),
         pivot=pivot,
         pivot_side=pivot_side,
         label_fmt=label_fmt,
@@ -503,46 +485,51 @@ def plot_shares(
     if ax is None:
         _, ax = new_axes()
 
-    for _, s in coords.groupby(["label", "group"], sort=False):
-        _draw(
+    # groups with their own colours get a colourbar or legend entries each
+    palettes = coords.groupby(["bin_lo", "bin_hi"])["color"].nunique().max() > 1
+    sides: dict[str, Literal["high", "low", "both"]] = {
+        "positive": "high",
+        "negative": "low",
+        "center": "both",
+    }
+    drawn = {}
+    for name, part in coords.groupby("group", sort=False):
+        values = to_shares(part)
+        bins = part.drop_duplicates(["bin_lo", "bin_hi"]).sort_values(
+            ["bin_lo", "bin_hi"]
+        )
+        prefix = f"{name}: " if palettes else ""
+        width = part.drop_duplicates("x").sort_values("x")["width"].to_numpy(float)
+        drawn[name] = kit().shares(
             ax,
-            s,
-            kind,
-            **merged({"color": s["color"].iloc[0], "lw": 0}, band_properties),
+            np.sort(part["x"].unique()),
+            bins[["bin_lo", "bin_hi"]].to_numpy(float),
+            values,
+            pivot=pivot,
+            pivot_side=sides[pivot_side],
+            kind=kind,
+            width=width if kind == "bar" else None,
+            colors=bins["color"].tolist(),
+            labels=[f"{prefix}{label}" for label in bins["label"]],
+            **(band_properties or {}),
         )
     if zeroline:
         draw_zeroline(ax)
 
     label_rows(ax, coords)
-    # groups with their own colours get a colourbar or legend entries each
-    palettes = coords.groupby(["bin_lo", "bin_hi"])["color"].nunique().max() > 1
-    if legend == "colorbar":
-        parts = coords.groupby("group", sort=False) if palettes else [(None, coords)]
-        for name, part in parts:
-            cbar = bin_colorbar(
-                ax,
-                part,
-                ends=colorbar_ends,
-                edge_fmt=colorbar_fmt
-                or (bin_label(scale=100, unit="%") if percent else bin_label()),
-                **merged({"fraction": 0.04, "pad": 0.02}, colorbar_properties),
-            )
-            if name is not None:
+    shown = drawn if palettes else dict(list(drawn.items())[:1])
+    if legend == "colorbar" and all(part.scale for part in shown.values()):
+        fmt = colorbar_fmt or (
+            bin_label(scale=100, unit="%") if percent else bin_label()
+        )
+        for name, part in shown.items():
+            ticks = {v: fmt(v, v) for v in part.scale.norm.boundaries}
+            cbar = add_colorbar(ax, part.scale, colorbar_properties, ticks=ticks)
+            if palettes:
                 cbar.ax.set_title(str(name), fontsize=7)
     elif legend:
         # top to bottom as in the chart, group by group
-        bins = coords.drop_duplicates(["group", "label"] if palettes else "label")
-        bins = bins.sort_values(
-            ["sub", "bin_lo", "bin_hi"], ascending=[True, False, False]
-        )
-        names = bins["label"]
-        if palettes:
-            names = bins["group"].astype(str) + ": " + bins["label"].astype(str)
-        handles = [
-            Patch(color=color, label=name)
-            for color, name in zip(bins["color"], names, strict=True)
-        ]
-        ax.legend(handles=handles)
+        ax.legend(handles=[b for part in shown.values() for b in part.bins[::-1]])
     ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, symbol=""))
     ax.set_ylabel("%")
     # the axes of a chart lie in a figure, not in a subfigure

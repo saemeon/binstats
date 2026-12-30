@@ -27,6 +27,7 @@ from binstats import _chart_numbers
 from binstats.viz import (
     compute,
     data,
+    export,
     figures,
     keys,
     spec,
@@ -1924,11 +1925,87 @@ def test_distribution_views_draw_the_numbers_of_the_charts():
 
 
 def test_boxes_of_several_groups_stand_side_by_side():
-    # without x, plotly draws every precomputed box at 0, one over the other
-    row = {"Q1": 1.0, "Q2": 2.0, "Q3": 3.0, "whislo": 0.0, "whishi": 4.0, "mean": 2.0}
-    table = pl.DataFrame([{"series": "a", **row}, {"series": "b", **row}])
+    # a group named by a number is a name too, not a position
+    row = {"Q1": 1.0, "Q2": 2.0, "Q3": 3.0, "whislo": 0.0, "whishi": 4.0, "mean": 2.5}
+    table = pl.DataFrame([{"series": "7", **row}, {"series": "3", **row}])
     figure = figures.boxes(table, "Title", "amount")
-    assert [list(trace.x) for trace in figure.data] == [["a"], ["b"]]
+    assert figure.layout.xaxis.type == "category"
+    box = next(t for t in figure.data if t.type == "box")
+    assert list(box.x) == ["7", "3"]
+    read = (box.lowerfence, box.q1, box.median, box.q3, box.upperfence, box.mean)
+    assert [v[0] for v in read] == [0.0, 1.0, 2.0, 3.0, 4.0, 2.5]
+    texts = next(t for t in figure.data if t.type == "bar").hovertemplate
+    assert "Mean" in texts and "Median" in texts
+
+
+CONTRIBUTIONS = pl.DataFrame(
+    [
+        (datetime.date(2025, month, 1), name, value)
+        for month, values in ((1, (0.03, -0.01)), (2, (0.02, None)))
+        for name, value in zip(("Wind", "Gas"), values, strict=True)
+        if value is not None
+    ],
+    schema=["date", "series", "contribution"],
+    orient="row",
+)
+
+
+def test_contributions_stack_and_their_total_is_the_sum():
+    figure = figures.contributions(CONTRIBUTIONS, "Title")
+    drawn = {t.name: t for t in figure.data}
+    assert list(drawn["Wind"].y) == [0.03, 0.02]
+    assert list(drawn["Total"].y) == pytest.approx([0.02, 0.02])
+    assert figure.layout.barmode == "relative"
+    assert figure.layout.yaxis.tickformat == ".1%"
+
+
+def test_the_saved_contributions_are_the_ones_of_the_table():
+    # a part that a period lacks is empty, not zero
+    _, saved = export.traces_table(figures.contributions(CONTRIBUTIONS, "Title"))
+    parts = saved.filter(pl.col("series") != "Total")
+    rows = [(s, x[:10], y) for s, x, y in parts.rows() if np.isfinite(y)]
+    expected = [(n, str(d), v) for d, n, v in CONTRIBUTIONS.iter_rows()]
+    assert sorted(rows) == sorted(expected)
+
+
+def test_contributions_within_groups_have_a_chart_each_on_one_scale():
+    table = pl.concat(
+        CONTRIBUTIONS.with_columns(panel=pl.lit(name)) for name in ("North", "South")
+    )
+    figure = figures.contributions(table, "Title")
+    assert {a.text for a in figure.layout.annotations} == {"North", "South"}
+    assert figure.layout.yaxis2.matches == "y"
+    assert figure.data[-1].xaxis == "x2"
+    named = [t.name for t in figure.data if t.showlegend is not False]
+    assert sorted(named) == ["Gas", "Wind"]  # once in the legend, not once per chart
+    assert figure.layout.yaxis2.tickformat == ".1%"
+
+
+def test_a_waterfall_ends_at_the_sum_of_its_parts():
+    parts = pl.DataFrame({"part": ["wind", "gas"], "contribution": [0.03, -0.01]})
+    figure = figures.waterfall(parts, {"wind": "Wind"}, "Title")
+    (steps,) = figure.data
+    assert list(steps.x) == ["Wind", "gas", "Total"]
+    assert list(steps.y) == pytest.approx([0.03, -0.01, 0.02])
+    assert list(steps.measure) == ["relative", "relative", "absolute"]
+    assert steps.texttemplate == "%{text:+.1%}"
+
+
+def test_ridges_mark_the_mode_of_each_density():
+    curve = pl.DataFrame(
+        [(s, x, y) for s, top in (("a", 1.0), ("b", 2.0)) for x, y in ((0.0, 0.0), (1.0, top), (2.0, 0.0))],
+        schema=["series", "x", "density"], orient="row",
+    )  # fmt: skip
+    peaks = pl.DataFrame({"series": ["a", "b"], "mode": [1.0, 2.0]})
+    figure = figures.ridges(curve, peaks, "Title", "delay", fmt=".1f")
+    hills = {t.name: t for t in figure.data if t.fill}
+    foot = dict(
+        zip(figure.layout.yaxis.ticktext, figure.layout.yaxis.tickvals, strict=True)
+    )
+    assert max(hills["b"].y) - foot["b"] == pytest.approx(1.5)  # fills the overlap
+    assert max(hills["a"].y) - foot["a"] == pytest.approx(0.75)
+    marks = [(t.x[0], t.y[0]) for t in figure.data if t.mode == "markers"]
+    assert sorted(marks) == [(1.0, foot["a"]), (2.0, foot["b"])]
 
 
 def test_a_grid_of_whole_numbers_selects_the_histograms_bins():

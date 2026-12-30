@@ -20,6 +20,7 @@ from ._common import (
     check_coords,
     group_colors,
     hex_color,
+    kit,
     merged,
     named_colors,
     new_axes,
@@ -82,8 +83,8 @@ def ridge_table(
         Height in lines (1: up to the line above) of the 99.5th percentile of all
         values with ``scale='common'``, or of each curve's peak with 'peak'.
     direction : {'up', 'down'}
-        If 'up', the curves rise above their baseline; if 'down', they hang below
-        it.
+        If 'up', the curves rise above their baseline, the lower lines in front; if
+        'down', they hang below it, the upper lines in front.
     order : {'newest_first', 'oldest_first'}
         If 'newest_first', the last line is at the bottom; if 'oldest_first', the
         first.
@@ -162,6 +163,21 @@ def ridge_table(
     return check_coords(c[[*COORD_COLUMNS, "row"]])
 
 
+def to_curves(coords: pd.DataFrame) -> pd.DataFrame:
+    """Return the curves of a ridgeline's table in lines, one per baseline and group; hanging ones are negative."""
+    n_groups = coords["group"].nunique()
+    if n_groups > 1 or coords["x"].duplicated().any():
+        sizes = coords.groupby(["floor", "sub"])["x"].nunique()
+        if (sizes != coords["x"].nunique()).any():
+            msg = "the curves of a ridgeline need the same x values"
+            raise ValueError(msg)
+    curves = coords.pivot(index=["floor", "sub"], columns="x", values="dist")  # noqa: PD010
+    feet = np.sort(coords["floor"].unique())
+    return curves.reindex(
+        pd.MultiIndex.from_product([feet, range(n_groups)]), axis=0
+    ).sort_index(axis=1)
+
+
 def plot_ridge(
     data: IntoFrame | Curves,
     axis: str | None = None,
@@ -184,12 +200,10 @@ def plot_ridge(
     color: Any = COLORS["dark_gray"],
     colors: Any = None,
     ax: plt.Axes | None = None,
-    front: Literal["lower", "upper"] = "lower",
     fill: Any = "shade",
     shade: tuple[Any, Any] = (COLORS["black"], COLORS["light_gray"]),
     fill_properties: dict | None = None,
     line_properties: dict | None = None,
-    baseline_properties: dict | None = None,
     tick_every: int = 1,
     legend: bool = True,
     zeroline: bool = True,
@@ -263,8 +277,8 @@ def plot_ridge(
         Height in lines (1: up to the line above) of the 99.5th percentile of all
         values with ``scale='common'``, or of each curve's peak with 'peak'.
     direction : {'up', 'down'}
-        If 'up', the curves rise above their baseline; if 'down', they hang below
-        it.
+        If 'up', the curves rise above their baseline, the lower lines in front; if
+        'down', they hang below it, the upper lines in front.
     order : {'newest_first', 'oldest_first'}
         If 'newest_first', the last line is at the bottom; if 'oldest_first', the
         first.
@@ -283,9 +297,6 @@ def plot_ridge(
     ax : matplotlib.axes.Axes, optional
         Axes to draw on. If None, a new figure, its height fitted to the number of
         lines.
-    front : {'lower', 'upper'}
-        Lines drawn in front where curves overlap: 'lower' suits rising curves,
-        'upper' hanging ones.
     fill : color, 'auto', 'shade' or None
         Fill between each curve and its baseline. If a colour, that colour. If
         'shade', a shade from the first colour of `shade` in front to the second at
@@ -300,9 +311,6 @@ def plot_ridge(
     line_properties : dict, optional
         Keyword arguments for :meth:`matplotlib.axes.Axes.plot`, drawing the curves;
         they override the defaults.
-    baseline_properties : dict, optional
-        Keyword arguments for :meth:`matplotlib.axes.Axes.plot`, drawing the
-        baselines; they override the defaults. ``{"visible": False}`` hides them.
     tick_every : int
         Label every `tick_every`-th line.
     legend : bool
@@ -371,30 +379,28 @@ def plot_ridge(
         n = coords["floor"].nunique()
         _, ax = new_axes(figsize=(None, min(15, max(4, 0.3 * n + 1))))
     n_groups = coords["group"].nunique()
-    toward = {"lower": -1.0, "upper": 1.0}[front]  # front rows get the higher zorder
+    curves = to_curves(coords)
+    feet = np.sort(coords["floor"].unique())
+    sign = -1.0 if direction == "down" else 1.0
+    drawn = kit().ridge(
+        ax,
+        curves.columns.to_numpy(float),
+        sign * curves.to_numpy().reshape(len(feet), n_groups, -1),
+        y=feet,
+        height=sign,
+        peak=1.0,
+        alpha=None,  # the colours hold it
+    )
 
-    shade_of = {}
-    if fill == "shade":
-        # front row first: the lowest baseline with front='lower'
-        rows = sorted(coords["floor"].unique(), reverse=toward > 0)
-        ramp = LinearSegmentedColormap.from_list("shade", list(shade))
-        steps = np.linspace(0.0, 1.0, len(rows)) if len(rows) > 1 else [0.0]
-        shade_of = {r: hex_color(ramp(v)) for r, v in zip(rows, steps, strict=True)}
-
-    # every ridge above the grid lines (zorder < 1), stacked by ``front``; within a
-    # ridge the fill, then the baseline, then the curve, groups in order
-    z0 = float(coords["floor"].abs().max()) + 1.0
-    labelled = set()
-    for _, s in coords.groupby(["floor", "sub"], sort=True):
-        s = s.sort_values("x")
-        group = s["group"].iloc[0]
-        # one legend entry per group: only its first curve is labelled
-        label = f"_{group}" if group in labelled else group
-        labelled.add(group)
-        fl = float(s["floor"].iloc[0])
-        z = z0 + toward * fl + 1e-3 * int(s["sub"].iloc[0])
-        line = s["color"].iloc[0]
-        face = fill
+    line_colors = coords.drop_duplicates("sub").sort_values("sub")["color"].tolist()
+    names = coords.drop_duplicates("sub").sort_values("sub")["group"].tolist()
+    ramp = LinearSegmentedColormap.from_list("shade", list(shade))
+    steps = np.linspace(0.0, 1.0, len(feet)) if len(feet) > 1 else np.zeros(1)
+    # the front line first: the lowest, or the highest where the curves hang down
+    shades = [hex_color(ramp(v)) for v in (steps if sign > 0 else steps[::-1])]
+    for k, (area, curve) in enumerate(zip(drawn.areas, drawn.lines, strict=True)):
+        row, sub = divmod(k, n_groups)
+        line, face = line_colors[sub], fill
         if fill == "auto" and n_groups > 1:
             # where all groups overlap, as dark as two groups at 0.18
             face = hex_color(line, alpha=1 - (1 - 0.18) ** (2 / n_groups))
@@ -402,28 +408,15 @@ def plot_ridge(
             face = COLORS["white"]
         elif fill == "shade":
             # with several groups, the lines keep the groups' colours
-            face = shade_of[fl]
+            face = shades[row]
             line = face if n_groups == 1 else line
-        if face is not None:
-            ax.fill_between(
-                s["x"],
-                fl,
-                s["value"],
-                **merged({"facecolor": face, "lw": 0}, fill_properties),
-                zorder=z,
-            )
-        ax.plot(
-            s["x"],
-            s["value"],
-            **merged({"color": line, "lw": 0.9, "label": label}, line_properties),
-            zorder=z + 5e-4,
+        area.set(
+            **merged({"facecolor": "none" if face is None else face}, fill_properties)
         )
-        ax.plot(
-            [s["x"].min(), s["x"].max()],
-            [fl, fl],
-            **merged({"color": COLORS["light_gray"], "lw": 0.6}, baseline_properties),
-            zorder=z + 2e-4,
-        )
+        # one legend entry per group: only its first curve is labelled
+        label = f"_{names[sub]}" if row else names[sub]
+        look = {"color": line, "lw": 0.9, "label": label}
+        curve.set(**merged(look, line_properties))
 
     ticks = coords.drop_duplicates("floor").sort_values("floor")[["floor", "label"]]
     ticks = ticks.iloc[::tick_every]  # always keeps the bottom row

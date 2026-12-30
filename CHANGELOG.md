@@ -21,6 +21,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **Breaking**: the charts take the histogram: `charts.plot_fan(h, "delay")` instead of `charts.plot_fan(binstats.prep_fan_plot(h, "delay"))`, the same for shares, heatmap and ridges. `prep_<kind>_plot` and `charts.<kind>_table` are removed.
+- [mplchartkit](https://pypi.org/project/mplchartkit/) draws the charts, `plot_<kind>` with matplotlib and `plotly_<kind>` with plotly, and the viewer's contributions, waterfall, ridges and boxes. The extras `charts`, `plotly` and `viz` install it.
+- The live heatmap is one trace with a cell around each period; the legend of the shares runs from the top as the stack does; the numbers of a waterfall stand outside its bars.
+- The viewer saves the numbers of the boxes.
+- The heatmap is one mesh (`cell_properties` are those of `pcolormesh`) and fills its axes; the legend of a fan shows each band as dark as it looks; hanging ridges have the upper line in front.
+- `plot_shares` gives bins with a gap, with zero width or with fewer than two finite edges a legend instead of a colourbar.
+- **Breaking**: the curves of `plot_ridge` need the same x values, and the bins of `plot_heatmap` must not overlap.
 - **Breaking**: the charts show plain numbers; pass `percent=True` for an axis of fractions. Percent was the default.
 - **Breaking**: `binstats.export` is `binstats.to_arrays`; it had the name of its module.
 - **Breaking**: a renderer of saved figures gets a `Drawing` (numbers and looks) for a fan, shares, heatmap or ridges, not a table.
@@ -38,6 +44,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `fixed_composition_quantile`: use `reweight`, then `quantile`.
 - `quantile_edges`, `axes` and `measures`.
 - The parameter `subplots` of `charts.plot_<kind>`: use `drawn_with`, or pass `ax`.
+- The options `colorbar_ends` of `plot_shares` and `plot_heatmap`, and `front` and `baseline_properties` of `plot_ridge`.
 - `plot_ridge` no longer takes `normalize="peak"`; use `scale="peak"`.
 
 ### Fixed

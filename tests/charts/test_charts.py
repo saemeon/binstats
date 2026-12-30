@@ -22,7 +22,7 @@ from binstats.charts import (
     plot_ridge,
     plot_shares,
 )
-from binstats.charts._common import COLORS, bin_colorbar, bin_label
+from binstats.charts._common import COLORS
 from binstats.charts.fan import fan_table
 from binstats.charts.heatmap import heatmap_table
 from binstats.charts.ridge import ridge_table
@@ -39,20 +39,28 @@ def _cbar_axes(fig):
     return fig.axes[1:]
 
 
-def test_bin_colorbar_point_mass():
-    _, ax = plt.subplots()
-    bins = pd.DataFrame(
-        {
-            "bin_lo": [-np.inf, -0.05, 0.0, 0.0],
-            "bin_hi": [-0.05, 0.0, 0.0, np.inf],
-            "color": ["red", "pink", "yellow", "blue"],
-        }
-    )
-    cbar = bin_colorbar(ax, bins, edge_fmt=bin_label(scale=100, unit="%"))
-    assert cbar.extend == "both"
-    # open ends unlabelled, the point mass labelled once at its centre
-    assert [t.get_text() for t in cbar.ax.get_yticklabels()] == ["-5%", "0%"]
-    assert list(cbar.get_ticks()) == [0.0, 1.5]
+@pytest.mark.parametrize(
+    "bins",
+    [
+        [(-np.inf, 0.0), (0.0, 0.0), (0.0, np.inf)],  # a bin of zero width
+        [(-np.inf, 0.0), (0.0, np.inf)],  # one finite edge
+        [(0.0, 1.0), (2.0, 3.0)],  # a gap
+    ],
+)
+def test_bins_without_a_colorbar_get_a_legend(bins):
+    share = [1 / len(bins)] * len(bins)
+    fig = plot_shares(dict.fromkeys(range(3), (bins, share)))
+    assert not _cbar_axes(fig)
+    assert len(fig.axes[0].get_legend().get_texts()) == len(bins)
+    plt.close(fig)
+
+
+def test_shares_colorbar_labels_the_edges_in_percent():
+    bins = [-np.inf, -0.05, 0.0, np.inf]
+    fig = plot_shares({x: (bins, [0.2, 0.5, 0.3]) for x in range(3)}, percent=True)
+    (cbar,) = _cbar_axes(fig)
+    assert [t.get_text() for t in cbar.get_yticklabels()] == ["-5%", "0%"]
+    plt.close(fig)
 
 
 def test_layout_fan_from_samples():
@@ -137,12 +145,12 @@ def test_colorbar_properties_override_the_defaults():
         for r in pd.date_range("2024-01-01", periods=3, freq="MS")
     }
     fig = plot_heatmap(
-        heatmap_table(shares),
+        shares,
         colorbar_properties={"label": "density"},
     )
     assert fig.axes[1].get_ylabel() == "density"
     fig = plot_shares(
-        shares_table(shares),
+        shares,
         colorbar_properties={"label": "band"},
     )
     assert fig.axes[1].get_ylabel() == "band"
@@ -181,38 +189,13 @@ def _inputs(kind):
     }[kind]
 
 
-def _pixels(fig):
-    fig.canvas.draw()
-    pixels = np.asarray(fig.canvas.buffer_rgba()).copy()
-    plt.close(fig)
-    return pixels
-
-
 @pytest.mark.parametrize("kind", KINDS)
-def test_plot_from_inputs_draws_as_from_coords(kind):
-    data, option = _inputs(kind), OPTION[kind]
-    make, plot = (
-        EXPORT[kind],
-        getattr(charts, f"plot_{kind}"),
-    )
-    one_step = _pixels(plot(data, **option))
-    two_steps = _pixels(plot(make(data, **option)))
-    assert np.array_equal(one_step, two_steps)
-
-
-@pytest.mark.parametrize("kind", KINDS)
-def test_plot_rejects_coords_options_with_coords(kind):
-    data = _inputs(kind)
-    make, plot = (
-        EXPORT[kind],
-        getattr(charts, f"plot_{kind}"),
-    )
-    labels = "line_labels" if kind == "ridge" else "x_labels"
-    with pytest.raises(ValueError, match="only apply to a mapping"):
-        plot(make(data), **{labels: {}})
-    plot(make(data), **{labels: None})  # a default is no option
-    with pytest.raises(TypeError, match="with its axis, or a mapping"):
-        plot([1, 2, 3])
+def test_plot_takes_a_mapping_or_a_histogram(kind):
+    plot = getattr(charts, f"plot_{kind}")
+    plot(_inputs(kind), **OPTION[kind])
+    for other in ([1, 2, 3], EXPORT[kind](_inputs(kind))):
+        with pytest.raises(TypeError, match="expected a mapping"):
+            plot(other)
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -263,8 +246,8 @@ def test_properties_reach_their_artists():
     fig = plot_shares(shares, band_properties={"alpha": 0.5}, legend=True)
     assert fig.axes[0].collections[0].get_alpha() == 0.5
     plt.close(fig)
-    fig = plot_heatmap(shares, cell_properties={"alpha": 0.5})
-    assert fig.axes[0].patches[0].get_alpha() == 0.5
+    fig = plot_heatmap(shares, cell_properties={"edgecolor": "red"})
+    assert fig.axes[0].collections[0].get_edgecolor()[0].tolist() == [1, 0, 0, 1]
     plt.close(fig)
 
     densities = {
@@ -309,8 +292,8 @@ def test_fan_colorbar_of_the_quantile_levels():
     (cbar,) = _cbar_axes(fig)
     ticks = [t.get_text() for t in cbar.get_yticklabels()]
     assert ticks == ["10%", "25%", "50%", "75%", "90%"]
-    (median,) = cbar.get_lines()  # at 50%, the level with index 2
-    assert list(median.get_ydata()) == [2, 2]
+    (median,) = cbar.get_lines()
+    assert list(median.get_ydata()) == [0.5, 0.5]
     assert fig.axes[0].get_legend() is None
     plt.close(fig)
     fig = plot_fan(quantiles, median=False)
@@ -411,6 +394,21 @@ def test_ridge_shade_keeps_the_group_colours():
     plt.close(fig)
 
 
+def test_ridge_curves_need_the_same_x_values():
+    data = {"a": ([0.0, 1.0, 2.0], [0, 1, 0]), "b": ([0.0, 1.5, 2.0], [0, 1, 0])}
+    with pytest.raises(ValueError, match="same x values"):
+        plot_ridge(data)
+
+
+def test_ridge_leaves_a_missing_group_out():
+    curve = ([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])
+    data = {("a", "x"): curve, ("a", "y"): curve, ("b", "x"): curve}
+    fig = plot_ridge(data, zeroline=False)
+    drawn = [line for line in fig.axes[0].lines if len(line.get_xdata())]
+    assert len(drawn) == 3
+    plt.close(fig)
+
+
 def test_ridge_nan_stays_in_its_curve():
     grid = np.linspace(-1, 1, 5)
     c = EXPORT["ridge"](
@@ -428,9 +426,9 @@ def test_ridge_time_labels_are_unique_by_default():
 
 def test_numeric_x_gets_matplotlib_ticks():
     q = [0.1, 0.5, 0.9]
-    c = EXPORT["fan"]({float(i): (q, [-0.01, 0.0, 0.01]) for i in range(40)})
-    assert "row" not in c.columns
-    fig = plot_fan(c, legend=False)
+    data = {float(i): (q, [-0.01, 0.0, 0.01]) for i in range(40)}
+    assert "row" not in EXPORT["fan"](data).columns
+    fig = plot_fan(data, legend=False)
     assert len(fig.axes[0].get_xticks()) < 40
     plt.close(fig)
 
@@ -465,24 +463,30 @@ def test_dates_and_periods_are_times_and_mixed_keys_raise():
 def test_bars_and_cells_start_at_x_ticks_in_the_middle():
     edges = np.array([-1.0, 0.0, 1.0])
     data = {"a": (edges, [0.5, 0.5]), "b": (edges, [0.5, 0.5])}
-    for fig in (plot_shares(data, kind="bar"), plot_heatmap(data)):
-        ax = fig.axes[0]
-        x0, width = ax.patches[0].get_x(), ax.patches[0].get_width()
-        assert x0 == 0.0
-        assert ax.get_xticks()[0] == pytest.approx(width / 2)
-        plt.close(fig)
+    ax = plot_shares(data, kind="bar").axes[0]
+    assert ax.patches[0].get_x() == 0.0
+    assert ax.get_xticks()[0] == pytest.approx(ax.patches[0].get_width() / 2)
+    ax = plot_heatmap(data).axes[0]
+    assert ax.collections[0].get_coordinates()[0, :, 0].tolist() == [0.0, 1.0, 2.0]
+    assert ax.get_xticks().tolist() == [0.5, 1.5]
+    plt.close("all")
 
 
-def test_heatmap_colorbar_comes_from_the_table():
+def test_heatmap_colorbar_ends_at_vmax():
     edges = np.array([-0.04, 0.0, 0.04])
     data = {x: (edges, [0.4, 0.6]) for x in range(3)}
-    table = EXPORT["heatmap"](data, vmax=2.0, color="#94282f")
-    fig = plot_heatmap(table)
+    fig = plot_heatmap(data, vmax=2.0, color="#94282f")
     (cax,) = _cbar_axes(fig)
     assert cax._colorbar.norm.vmax == 2.0
     plt.close(fig)
-    with pytest.raises(ValueError, match="only apply to a mapping"):
-        plot_heatmap(table, vmax=3.0)
+
+
+def test_heatmap_colorbar_names_the_edges_of_the_classes():
+    data = {x: ([0.0, 1.0, 2.0], [0.2, 0.8]) for x in range(3)}
+    (cax,) = _cbar_axes(plot_heatmap(data, levels=4))
+    labels = [t.get_text() for t in cax.get_yticklabels()]
+    assert labels == ["0", "0.2", "0.4", "0.6", "0.8"]
+    plt.close("all")
 
 
 def test_heatmap_levels_give_classes_and_a_legend():
@@ -496,7 +500,7 @@ def test_heatmap_levels_give_classes_and_a_legend():
         0.75,
         1.0,
     }
-    fig = plot_heatmap(table, legend=True)
+    fig = plot_heatmap(data, levels=4, legend=True)
     labels = [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
     assert labels[0].startswith("≥")  # densest class first
     plt.close(fig)
@@ -531,9 +535,6 @@ def test_ridge_color_sets_a_single_group():
     data = {r: (grid, [0, 1, 2, 1, 0]) for r in "ab"}
     assert set(ridge_table(data)["color"]) == {COLORS["dark_gray"]}
     assert set(ridge_table(data, color="#e84133")["color"]) == {"#e84133"}
-    table = ridge_table(data)
-    with pytest.raises(ValueError, match="color"):
-        plot_ridge(table, color="#e84133")
 
 
 def test_default_colours_are_the_palette():
@@ -551,6 +552,16 @@ def test_default_colours_are_the_palette():
     )
     heat = heatmap_table({0: ([-1.0, 0.0, 1.0], [0.4, 0.6])})
     assert heat["color"].str[:7].eq(COLORS["dark_blue"]).all()
+
+
+def test_a_house_style_runs_without_the_kit():
+    # drawn_with computes the numbers for another library, so it needs no mplchartkit
+    code = (
+        "import sys; sys.modules['mplchartkit'] = None\n"
+        f"from {charts.__name__} import drawn_with\n"
+        "assert drawn_with('fan', len)({0: ([0.5], [1])}) == 1"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 def test_charts_import_without_pyplot():
