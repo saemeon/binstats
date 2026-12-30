@@ -15,10 +15,10 @@
         <link rel="canonical" href="https://saemeon.github.io/binstats/latest/generated/gallery/">
       
       
-        <link rel="prev" href="../../viz_composition/">
+        <link rel="prev" href="../../howto/which_function/">
       
       
-        <link rel="next" href="1_binstats/plot_1_charts_from_a_histogram/">
+        <link rel="next" href="1_statistics/plot_1_compare_two_years/">
       
       
         
@@ -57,13 +57,13 @@
     
       <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
     
-      <link rel="stylesheet" href="../../sg_gallery.css">
-    
-      <link rel="stylesheet" href="../../sg_gallery-binder.css">
-    
       <link rel="stylesheet" href="../../sg_gallery-dataframe.css">
     
+      <link rel="stylesheet" href="../../sg_gallery.css">
+    
       <link rel="stylesheet" href="../../sg_gallery-rendered-html.css">
+    
+      <link rel="stylesheet" href="../../sg_gallery-binder.css">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -90,7 +90,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#examples" class="md-skip">
+        <a href="#how-to-examples" class="md-skip">
           Skip to content
         </a>
       
@@ -278,7 +278,205 @@
   
   
     <li class="md-nav__item">
-      <a href="../../histogram/" class="md-nav__link">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Get started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/histogram/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first histogram
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first viewer page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/histogram/" class="md-nav__link">
         
   
   
@@ -297,22 +495,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../histogram_api/" class="md-nav__link">
+      <a href="../../concepts/bins/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    API design note
+    Open bins and spread
   
 
     
@@ -324,22 +523,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../viz_composition/" class="md-nav__link">
+      <a href="../../concepts/comparing/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Viewer (binstats.viz)
+    Comparing with a reference
   
 
     
@@ -351,9 +551,100 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../howto/which_function/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which function?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
     
@@ -371,6 +662,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -379,7 +674,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -401,14 +696,14 @@
             </a>
             
               
-              <label class="md-nav__link md-nav__link--active" for="__nav_4" id="__nav_4_label" tabindex="0">
+              <label class="md-nav__link md-nav__link--active" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -434,7 +729,7 @@
   <span class="md-ellipsis">
     
   
-    Examples
+    How-to examples
   
 
     
@@ -443,6 +738,153 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2_3" id="__nav_4_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Statistics
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Statistics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="1_statistics/plot_1_compare_two_years/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compare Two Years
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="1_statistics/plot_2_explain_a_change/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Explain a Change
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="1_statistics/plot_3_reweight_to_a_target/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reweight to a Target
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -469,17 +911,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_4" >
         
           
-          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_4" id="__nav_4_2_4_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    binstats: statistics and charts of a histogram
+    Charts
   
 
     
@@ -490,12 +932,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_3">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_4">
             <span class="md-nav__icon md-icon"></span>
             
   
-    binstats: statistics and charts of a histogram
+    Charts
   
 
           </label>
@@ -508,14 +950,14 @@
   
   
     <li class="md-nav__item">
-      <a href="1_binstats/plot_1_charts_from_a_histogram/" class="md-nav__link">
+      <a href="2_charts/plot_1_a_distribution_over_time/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    🛠 Charts of a Histogram
+    Draw a Distribution over Time
   
 
     
@@ -536,14 +978,14 @@
   
   
     <li class="md-nav__item">
-      <a href="1_binstats/plot_1_histogram_and_statistics/" class="md-nav__link">
+      <a href="2_charts/plot_2_interactive_charts/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    🛠 Build a Histogram and Compute Statistics
+    Make the Charts Interactive
   
 
     
@@ -560,6 +1002,513 @@
           </ul>
         </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2_5" id="__nav_4_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="3_data/plot_1_use_binned_data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use Data That Is Binned Already
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="3_data/plot_2_large_data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Work with Large Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Viewer
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Viewer
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../viewer/describe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Describe a page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../viewer/use/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use a page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../viewer/extend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extend the viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../viewer/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../viewer/views/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/binstats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    binstats
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/charts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    binstats.charts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/viz/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    binstats.viz
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -599,10 +1548,32 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#binstats-statistics-and-charts-of-a-histogram" class="md-nav__link">
+  <a href="#statistics" class="md-nav__link">
     <span class="md-ellipsis">
       
-        binstats: statistics and charts of a histogram
+        Statistics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#charts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
       
     </span>
   </a>
@@ -626,7 +1597,7 @@
 
 
   
-    <a href="https://github.com/saemeon/binstats/edit/master/examples/binstats/README.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+    <a href="https://github.com/saemeon/binstats/edit/main/examples/binstats/README.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
       
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0 8a5 5 0 0 1-5-5 5 5 0 0 1 5-5 5 5 0 0 1 5 5 5 5 0 0 1-5 5m0-12.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5"/></svg>
     </a>
@@ -634,27 +1605,24 @@
   
 
 
-<h1 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h1>
-<p>Statistics of binned data with <strong>binstats</strong>: build a histogram, compute statistics from
-it, and turn it into a chart's table with <code>binstats.prep_*_plot</code>, which
-<code>binstats.charts</code> draws with matplotlib (the charts also take plain numpy inputs).</p>
-<p>Each example runs on its own, from this repository with the <code>charts</code> extra installed:
+<h1 id="how-to-examples">How-to examples<a class="headerlink" href="#how-to-examples" title="Permanent link">&para;</a></h1>
+<p>Each example solves one task on synthetic train delays. It runs on its own: download it,
+or run it from the repository with the extra <code>plotly</code> installed:
 <code>uv run python examples/binstats/&lt;folder&gt;/&lt;file&gt;.py</code>.</p>
+<p><a href="../../howto/which_function/">Which function?</a> lists the functions by question.</p>
 <div class="mkd-glr-clear"></div>
 
 <!-- docs_generated_gallery -->
 
-<h2 id="binstats-statistics-and-charts-of-a-histogram">binstats: statistics and charts of a histogram<a class="headerlink" href="#binstats-statistics-and-charts-of-a-histogram" title="Permanent link">&para;</a></h2>
-<p>A histogram holds counts (and sums) per cell of its axes. binstats computes statistics
-from it on any engine (pandas, Polars, Spark), and <code>binstats.prep_&lt;kind&gt;_plot</code>
-returns the table of a <code>binstats.charts</code> chart from it.</p>
-<div class="mkd-glr-thumbcontainer" tooltip="binstats.prep_&lt;kind&gt;_plot computes the statistic a chart needs from a histogram (quantiles, den...">
+<h2 id="statistics">Statistics<a class="headerlink" href="#statistics" title="Permanent link">&para;</a></h2>
+<p>Compare, explain and adjust.</p>
+<div class="mkd-glr-thumbcontainer" tooltip="Did trains get later, by how much, and where in the distribution? Three functions answer this f...">
     <!--div class="figure align-default" id="id1"-->
-        <img alt="🛠 Charts of a Histogram" src="1_binstats/images/thumb/mkd_glr_plot_1_charts_from_a_histogram_thumb.png" />
+        <img alt="Compare Two Years" src="1_statistics/images/thumb/mkd_glr_plot_1_compare_two_years_thumb.png" />
         <p class="caption">
             <span class="caption-text">
-                <a class="reference internal" href="1_binstats/plot_1_charts_from_a_histogram">
-                    <span class="std std-ref">🛠 Charts of a Histogram</span>
+                <a class="reference internal" href="1_statistics/plot_1_compare_two_years">
+                    <span class="std std-ref">Compare Two Years</span>
                 </a>
             </span>
             <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
@@ -662,13 +1630,27 @@ returns the table of a <code>binstats.charts</code> chart from it.</p>
     <!--/div-->
 </div>
 
-<div class="mkd-glr-thumbcontainer" tooltip="A panel of units (one row each) becomes a histogram: counts and sums per cell of month, size cl...">
+<div class="mkd-glr-thumbcontainer" tooltip="The median delay rose. Did the trains get later, or are there more trains of the kind that is o...">
     <!--div class="figure align-default" id="id1"-->
-        <img alt="🛠 Build a Histogram and Compute Statistics" src="1_binstats/images/thumb/mkd_glr_plot_1_histogram_and_statistics_thumb.png" />
+        <img alt="Explain a Change" src="1_statistics/images/thumb/mkd_glr_plot_2_explain_a_change_thumb.png" />
         <p class="caption">
             <span class="caption-text">
-                <a class="reference internal" href="1_binstats/plot_1_histogram_and_statistics">
-                    <span class="std std-ref">🛠 Build a Histogram and Compute Statistics</span>
+                <a class="reference internal" href="1_statistics/plot_2_explain_a_change">
+                    <span class="std std-ref">Explain a Change</span>
+                </a>
+            </span>
+            <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
+        </p>
+    <!--/div-->
+</div>
+
+<div class="mkd-glr-thumbcontainer" tooltip="The records hold too many trains of one line. reweight gives each group the share it should hav...">
+    <!--div class="figure align-default" id="id1"-->
+        <img alt="Reweight to a Target" src="1_statistics/images/thumb/mkd_glr_plot_3_reweight_to_a_target_thumb.png" />
+        <p class="caption">
+            <span class="caption-text">
+                <a class="reference internal" href="1_statistics/plot_3_reweight_to_a_target">
+                    <span class="std std-ref">Reweight to a Target</span>
                 </a>
             </span>
             <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
@@ -678,7 +1660,75 @@ returns the table of a <code>binstats.charts</code> chart from it.</p>
 
 <div class="mkd-glr-clear"></div>
 
-<!-- docs_generated_gallery_1_binstats -->
+<!-- docs_generated_gallery_1_statistics -->
+
+<h2 id="charts">Charts<a class="headerlink" href="#charts" title="Permanent link">&para;</a></h2>
+<p>A distribution over time, with matplotlib or plotly.</p>
+<div class="mkd-glr-thumbcontainer" tooltip="Four charts show how a distribution changes. Each takes the histogram and the axis to measure.">
+    <!--div class="figure align-default" id="id1"-->
+        <img alt="Draw a Distribution over Time" src="2_charts/images/thumb/mkd_glr_plot_1_a_distribution_over_time_thumb.png" />
+        <p class="caption">
+            <span class="caption-text">
+                <a class="reference internal" href="2_charts/plot_1_a_distribution_over_time">
+                    <span class="std std-ref">Draw a Distribution over Time</span>
+                </a>
+            </span>
+            <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
+        </p>
+    <!--/div-->
+</div>
+
+<div class="mkd-glr-thumbcontainer" tooltip="charts.plotly_&lt;kind&gt; draws the same chart with plotly: point at the chart to read values, drag ...">
+    <!--div class="figure align-default" id="id1"-->
+        <img alt="Make the Charts Interactive" src="2_charts/images/thumb/mkd_glr_plot_2_interactive_charts_thumb.png" />
+        <p class="caption">
+            <span class="caption-text">
+                <a class="reference internal" href="2_charts/plot_2_interactive_charts">
+                    <span class="std std-ref">Make the Charts Interactive</span>
+                </a>
+            </span>
+            <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
+        </p>
+    <!--/div-->
+</div>
+
+<div class="mkd-glr-clear"></div>
+
+<!-- docs_generated_gallery_2_charts -->
+
+<h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
+<p>Tables that are binned already, and data too large for memory.</p>
+<div class="mkd-glr-thumbcontainer" tooltip="Published statistics often come as counts per band. Name the columns as binstats expects, and e...">
+    <!--div class="figure align-default" id="id1"-->
+        <img alt="Use Data That Is Binned Already" src="3_data/images/thumb/mkd_glr_plot_1_use_binned_data_thumb.png" />
+        <p class="caption">
+            <span class="caption-text">
+                <a class="reference internal" href="3_data/plot_1_use_binned_data">
+                    <span class="std std-ref">Use Data That Is Binned Already</span>
+                </a>
+            </span>
+            <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
+        </p>
+    <!--/div-->
+</div>
+
+<div class="mkd-glr-thumbcontainer" tooltip="Records that do not fit in memory are read once, by Polars or Spark. The histogram is small; ev...">
+    <!--div class="figure align-default" id="id1"-->
+        <img alt="Work with Large Data" src="3_data/images/thumb/mkd_glr_plot_2_large_data_thumb.png" />
+        <p class="caption">
+            <span class="caption-text">
+                <a class="reference internal" href="3_data/plot_2_large_data">
+                    <span class="std std-ref">Work with Large Data</span>
+                </a>
+            </span>
+            <!--a class="headerlink" href="#id1" title="Permalink to this image"></a-->
+        </p>
+    <!--/div-->
+</div>
+
+<div class="mkd-glr-clear"></div>
+
+<!-- docs_generated_gallery_3_data -->
 
 <div id="download_links"></div>
 
